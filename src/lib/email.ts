@@ -10,7 +10,10 @@ type AuthEmail = {
 };
 
 export function isSmtpConfigured() {
-  return Boolean(process.env.SMTP_HOST && process.env.AUTH_EMAIL_FROM);
+  const hasUser = Boolean(process.env.SMTP_USER?.trim());
+  const hasPassword = Boolean(process.env.SMTP_PASSWORD);
+  return Boolean(process.env.SMTP_HOST?.trim() && process.env.AUTH_EMAIL_FROM?.trim()) &&
+    hasUser === hasPassword;
 }
 
 export function authEmailErrorMessage(error: unknown) {

@@ -53,6 +53,20 @@ Platform undangan pernikahan digital bertema budaya Nusantara.
    SPF, DKIM, DMARC, dan reputasi IP agar OTP dapat diterima dengan baik.
    Jangan memakai Mailpit untuk pengiriman produksi.
 
+   Untuk Resend SMTP, verifikasi domain terlebih dahulu dan gunakan konfigurasi
+   berikut di `.env.local` (lokal) atau environment deployment (production):
+
+   ```env
+   SMTP_HOST="smtp.resend.com"
+   SMTP_PORT="465"
+   SMTP_SECURE="true"
+   SMTP_USER="resend"
+   SMTP_PASSWORD="YOUR_RESEND_API_KEY"
+   AUTH_EMAIL_FROM="Nusantara Wedding <noreply@your-verified-domain>"
+   ```
+
+   Jangan masukkan API key asli ke `.env.example`, README, Git, atau chat.
+
 5. Untuk PostgreSQL lokal baru, terapkan migration dan isi tema awal:
 
    ```bash

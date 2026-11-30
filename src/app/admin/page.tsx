@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import AdminNav from "./admin-nav";
 import { getAdminSession } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
+import { isSmtpConfigured } from "@/lib/email";
 
 function formatCurrency(value: number | null) {
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value ?? 0);
@@ -83,7 +84,7 @@ async function AdminDashboardContent() {
   ];
 
   const integrations = [
-    { name: "Email OTP", configured: Boolean(process.env.SMTP_HOST && process.env.AUTH_EMAIL_FROM), detail: "SMTP_HOST + SMTP_PORT + AUTH_EMAIL_FROM" },
+    { name: "Email OTP", configured: isSmtpConfigured(), detail: "SMTP_HOST + SMTP_PORT + SMTP_USER + SMTP_PASSWORD + AUTH_EMAIL_FROM" },
     { name: "Midtrans", configured: Boolean(process.env.MIDTRANS_SERVER_KEY), detail: "MIDTRANS_SERVER_KEY" },
     { name: "Cloudinary", configured: Boolean(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET), detail: "Cloud name + API credentials" },
   ];

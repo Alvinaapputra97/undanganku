@@ -157,7 +157,7 @@ export default function LoginForm({
             Masuk dengan kode akses
           </button>
         )}
-        {!emailEnabled && <p className="text-center text-xs leading-5 text-[#827866]">Login OTP dan reset password memerlukan SMTP_HOST serta AUTH_EMAIL_FROM. Login dengan password tetap bisa digunakan.</p>}
+        {!emailEnabled && <p className="text-center text-xs leading-5 text-[#827866]">Login OTP dan reset password memerlukan konfigurasi SMTP lengkap, termasuk kredensial pengirim. Login dengan password tetap bisa digunakan.</p>}
         <Link href="/daftar" className="block w-full rounded-xl bg-[#f8eef3] px-5 py-3 text-center text-sm font-medium text-[#a00058] hover:bg-[#f3e3ec]">Buat akun baru</Link>
       </div>
     </section>

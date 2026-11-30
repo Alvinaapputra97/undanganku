@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import LoginForm from "./login-form";
 import { getAccountSession } from "@/lib/account-auth";
+import { isSmtpConfigured } from "@/lib/email";
 
 async function LoginContent({ searchParams }: { searchParams: Promise<{ error?: string; registered?: string; reset?: string }> }) {
   await connection();
@@ -11,7 +12,7 @@ async function LoginContent({ searchParams }: { searchParams: Promise<{ error?: 
   const { error, registered, reset } = await searchParams;
   return (
     <LoginForm
-      emailEnabled={Boolean(process.env.SMTP_HOST && process.env.AUTH_EMAIL_FROM)}
+      emailEnabled={isSmtpConfigured()}
       authMessage={error ? "Login tidak berhasil. Silakan coba lagi." : null}
       notice={
         registered === "success"
