@@ -1,69 +1,147 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+import { Suspense } from "react";
+import {
+  ArrowRight,
+  Check,
+  Heart,
+  LayoutTemplate,
+  Palette,
+  QrCode,
+  Sparkles,
+  Users,
+} from "lucide-react";
+import Link from "next/link";
+import ThemeGallery from "./theme-gallery";
+import { connection } from "next/server";
+import { getWeddingThemes } from "@/lib/themes";
+
+async function ThemeSection() {
+  await connection();
+  const themes = await getWeddingThemes();
+  return <ThemeGallery themes={themes} />;
+}
 
 export default function Home() {
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
+    <main className="min-h-screen overflow-hidden">
+      <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-6 md:px-10">
+        <Link href="/" className="flex items-center gap-3">
+          <span className="grid size-9 place-items-center rounded-full border border-[#b49a66]/60 bg-white">
+            <Heart className="size-4 fill-[#9b4e3f] text-[#9b4e3f]" />
+          </span>
+          <span className="font-[family-name:var(--font-cormorant)] text-xl font-semibold tracking-wide">
+            Nusantara Wedding
+          </span>
+        </Link>
+        <div className="hidden items-center gap-8 text-sm text-[#675d51] md:flex">
+          <a href="#tema" className="transition hover:text-[#9b4e3f]">Tema</a>
+          <a href="#fitur" className="transition hover:text-[#9b4e3f]">Fitur</a>
+          <Link href="/tentang-kami" className="transition hover:text-[#9b4e3f]">Tentang kami</Link>
+        </div>
+        <div className="flex items-center gap-2">
+          <Link href="/login" className="rounded-full bg-[#2d261f] px-5 py-2.5 text-sm text-white shadow-lg shadow-[#2d261f]/10">
+            Masuk / Daftar
+          </Link>
+        </div>
+      </nav>
+
+      <section className="relative mx-auto grid max-w-7xl items-center gap-10 px-6 pb-20 pt-10 md:px-10 lg:grid-cols-[1.05fr_.95fr] lg:pb-28 lg:pt-16">
+        <div className="relative z-10">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#b49a66]/40 bg-white/70 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#766b5a]">
+            <Sparkles className="size-3.5 text-[#b49a66]" />
+            Undangan untuk setiap adat
+          </div>
+          <h1 className="max-w-3xl font-[family-name:var(--font-cormorant)] text-5xl leading-[0.95] font-semibold tracking-tight md:text-7xl lg:text-[5.5rem]">
+            Rayakan cinta dengan{" "}
+            <em className="font-medium text-[#9b4e3f]">keindahan Nusantara.</em>
           </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="mt-7 max-w-xl text-base leading-7 text-[#70685d] md:text-lg">
+            Buat undangan pernikahan digital yang elegan, personal, dan penuh makna.
+            Pilih tema adat, kelola tamu, dan bagikan dalam hitungan menit.
           </p>
+          <div className="mt-9 flex flex-wrap items-center gap-4">
+            <Link href="/login" className="flex items-center gap-2 rounded-full bg-[#9b4e3f] px-6 py-3.5 text-sm font-semibold text-white shadow-xl shadow-[#9b4e3f]/20 transition hover:-translate-y-0.5">
+              Buat Undangan
+              <ArrowRight className="size-4" />
+            </Link>
+            <a href="#tema" className="rounded-full border border-[#cfc5b5] bg-white/60 px-6 py-3.5 text-sm font-semibold text-[#514940]">
+              Lihat Tema
+            </a>
+          </div>
+          <div className="mt-10 flex flex-wrap gap-x-6 gap-y-3 text-sm text-[#716858]">
+            {["Tanpa kartu kredit", "RSVP & tamu personal", "Siap dibagikan"].map((item) => (
+              <span key={item} className="flex items-center gap-2">
+                <span className="grid size-5 place-items-center rounded-full bg-[#dfe8d8]">
+                  <Check className="size-3 text-[#5f7255]" />
+                </span>
+                {item}
+              </span>
+            ))}
+          </div>
         </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="relative mx-auto w-full max-w-[520px] lg:mr-0">
+          <div className="absolute -inset-10 rounded-full bg-[#e8dcc7]/50 blur-3xl" />
+          <div className="relative rounded-[2.2rem] border border-[#d8ccb8] bg-[#f1eadc] p-3 shadow-[0_30px_80px_rgba(73,58,39,.14)]">
+            <div className="relative aspect-[4/5] overflow-hidden rounded-[1.7rem] bg-[#7d3d36]">
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,#c79c70_0%,#9b5d50_38%,#65352f_100%)]" />
+              <div className="absolute inset-x-0 top-0 h-32 border-b border-white/10 opacity-70" style={{ backgroundImage: "repeating-linear-gradient(45deg, transparent 0 14px, rgba(255,255,255,.09) 14px 15px)" }} />
+              <div className="absolute inset-0 flex flex-col items-center justify-center px-8 text-center text-[#fffaf1]">
+                <p className="mb-8 text-[10px] uppercase tracking-[0.5em]">The Wedding of</p>
+                <div className="rounded-full border border-[#dac49d]/70 p-2">
+                  <div className="grid size-36 place-items-center rounded-full border border-[#dac49d]/40 bg-[#6e3933]/30 text-center backdrop-blur-sm">
+                    <div>
+                      <p className="font-[family-name:var(--font-cormorant)] text-4xl leading-none">Andi</p>
+                      <p className="my-1 text-xs">&amp;</p>
+                      <p className="font-[family-name:var(--font-cormorant)] text-4xl leading-none">Siti</p>
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-8 font-[family-name:var(--font-cormorant)] text-lg">Sabtu, 12 Desember 2026</p>
+                <p className="mt-2 text-[10px] uppercase tracking-[0.25em] text-[#eadbc1]">Yogyakarta</p>
+              </div>
+            </div>
+          </div>
+          <div className="absolute -bottom-5 -left-3 rounded-2xl border border-white/80 bg-white/95 p-3 shadow-xl md:-left-10">
+            <div className="flex items-center gap-3">
+              <div className="grid size-11 place-items-center rounded-xl bg-[#f1e8d8]">
+                <QrCode className="size-5 text-[#9b4e3f]" />
+              </div>
+              <div>
+                <p className="text-xs text-[#918679]">Undangan personal</p>
+                <p className="text-sm font-semibold">Siap dibagikan</p>
+              </div>
+            </div>
+          </div>
         </div>
-      </main>
-    </div>
+      </section>
+
+      <Suspense
+        fallback={
+          <section id="tema" className="border-y border-[#dfd5c4] bg-white/50 px-6 py-16 text-center text-sm text-[#756e63]">
+            Memuat tema dari database...
+          </section>
+        }
+      >
+        <ThemeSection />
+      </Suspense>
+
+      <section id="fitur" className="mx-auto max-w-7xl px-6 py-20 md:px-10">
+        <div className="grid gap-10 md:grid-cols-3">
+          {[
+            { icon: LayoutTemplate, title: "Editor mudah", text: "Susun informasi, foto, acara, dan musik dari satu halaman." },
+            { icon: Users, title: "Kelola tamu", text: "Catat kunjungan, konfirmasi kehadiran, dan kirim link personal." },
+            { icon: Palette, title: "Desain bermakna", text: "Tema budaya yang dirancang elegan dan tetap menghormati adat." },
+          ].map((feature) => (
+            <div key={feature.title} className="rounded-3xl border border-[#ded4c2] bg-white/55 p-7">
+              <span className="grid size-11 place-items-center rounded-2xl bg-[#efe6d7]">
+                <feature.icon className="size-5 text-[#9b4e3f]" />
+              </span>
+              <h3 className="mt-5 font-[family-name:var(--font-cormorant)] text-2xl font-semibold">{feature.title}</h3>
+              <p className="mt-2 text-sm leading-6 text-[#756e63]">{feature.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </main>
   );
 }

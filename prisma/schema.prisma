@@ -1,0 +1,458 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  CUSTOMER
+  ADMIN
+}
+
+enum InvitationStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum RsvpStatus {
+  PENDING
+  ATTENDING
+  NOT_ATTENDING
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id            String         @id @default(cuid())
+  name          String
+  email         String         @unique
+  emailVerified DateTime?
+  passwordHash  String?
+  whatsapp      String?
+  image         String?
+  role          UserRole       @default(CUSTOMER)
+  accounts      Account[]
+  sessions      Session[]
+  invitations   Invitation[]
+  subscriptions Subscription[]
+  auditLogs     AuditLog[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  deletedAt     DateTime?
+
+  @@index([role])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refreshToken      String?
+  accessToken       String?
+  expiresAt         Int?
+  tokenType         String?
+  scope             String?
+  idToken           String?
+  sessionState      String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model EmailLoginCode {
+  email       String   @id
+  codeHash    String
+  expiresAt   DateTime
+  resendAfter DateTime
+  attempts    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([expiresAt])
+  @@map("email_login_codes")
+}
+
+model EmailRegistrationCode {
+  email       String   @id
+  name        String
+  passwordHash String
+  codeHash    String
+  expiresAt   DateTime
+  resendAfter DateTime
+  attempts    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([expiresAt])
+  @@map("email_registration_codes")
+}
+
+model PasswordResetToken {
+  email       String   @id
+  tokenHash   String
+  expiresAt   DateTime
+  resendAfter DateTime
+  attempts    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model Invitation {
+  id             String            @id @default(cuid())
+  ownerId        String
+  slug           String            @unique
+  title          String
+  status         InvitationStatus  @default(DRAFT)
+  brideName      String?
+  brideNickname  String?
+  groomName      String?
+  groomNickname  String?
+  brideFather    String?
+  brideMother    String?
+  groomFather    String?
+  groomMother    String?
+  coverPhotoUrl  String?
+  openingMessage String?
+  musicUrl       String?
+  couplePhotoUrl String?
+  loveStory      String?
+  description    String?
+  dressCode      String?
+  rsvpEnabled    Boolean           @default(true)
+  wishesEnabled  Boolean           @default(true)
+  walletEnabled  Boolean           @default(false)
+  maxGuests      Int               @default(2)
+  publishedAt    DateTime?
+  owner          User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  themeId        String?
+  theme          InvitationTheme?  @relation(fields: [themeId], references: [id], onDelete: SetNull)
+  events         InvitationEvent[]
+  photos         InvitationPhoto[]
+  stories        InvitationStory[]
+  music          InvitationMusic[]
+  guests         Guest[]
+  wishes         Wish[]
+  gifts          WeddingGift[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  deletedAt      DateTime?
+
+  @@index([ownerId, status])
+  @@index([status, publishedAt])
+  @@map("invitations")
+}
+
+model InvitationEvent {
+  id           String     @id @default(cuid())
+  invitationId String
+  name         String
+  startsAt     DateTime
+  endsAt       DateTime?
+  venueName    String?
+  address      String?
+  mapsUrl      String?
+  sortOrder    Int        @default(0)
+  invitation   Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([invitationId, startsAt])
+  @@map("invitation_events")
+}
+
+model InvitationPhoto {
+  id           String     @id @default(cuid())
+  invitationId String
+  url          String
+  publicId     String?
+  kind         String
+  altText      String?
+  sortOrder    Int        @default(0)
+  invitation   Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@index([invitationId, sortOrder])
+  @@map("invitation_photos")
+}
+
+model InvitationStory {
+  id           String     @id @default(cuid())
+  invitationId String
+  title        String
+  description  String
+  date         DateTime?
+  sortOrder    Int        @default(0)
+  invitation   Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([invitationId, sortOrder])
+  @@map("invitation_stories")
+}
+
+model ThemeCategory {
+  id          String            @id @default(cuid())
+  name        String            @unique
+  slug        String            @unique
+  description String?
+  sortOrder   Int               @default(0)
+  themes      InvitationTheme[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@map("theme_categories")
+}
+
+model InvitationTheme {
+  id             String        @id @default(cuid())
+  categoryId     String
+  name           String
+  slug           String        @unique
+  description    String?
+  primaryColor   String
+  secondaryColor String?
+  fontFamily     String?
+  isActive       Boolean       @default(true)
+  previewUrl     String?
+  config         Json
+  category       ThemeCategory @relation(fields: [categoryId], references: [id])
+  invitations    Invitation[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  deletedAt      DateTime?
+
+  @@index([categoryId, isActive])
+  @@map("invitation_themes")
+}
+
+model MusicLibrary {
+  id          String            @id @default(cuid())
+  title       String
+  artist      String?
+  category    String
+  audioUrl    String
+  coverUrl    String?
+  isLicensed  Boolean           @default(false)
+  isActive    Boolean           @default(true)
+  invitations InvitationMusic[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  deletedAt   DateTime?
+
+  @@index([category, isActive])
+  @@map("music_library")
+}
+
+model InvitationMusic {
+  invitationId String
+  musicId      String
+  volume       Int          @default(50)
+  autoplay     Boolean      @default(false)
+  loop         Boolean      @default(true)
+  invitation   Invitation   @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  music        MusicLibrary @relation(fields: [musicId], references: [id])
+
+  @@id([invitationId, musicId])
+  @@map("invitation_music")
+}
+
+model Guest {
+  id            String       @id @default(cuid())
+  invitationId  String
+  name          String
+  phone         String?
+  token         String       @unique
+  maxCompanions Int          @default(2)
+  invitation    Invitation   @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  visits        GuestVisit[]
+  rsvp          Rsvp?
+  checkIn       GuestCheckIn?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  deletedAt     DateTime?
+
+  @@index([invitationId, name])
+  @@map("guests")
+}
+
+model GuestCheckIn {
+  id            String   @id @default(cuid())
+  guestId       String   @unique
+  attendeeCount Int      @default(1)
+  checkedInAt   DateTime @default(now())
+  guest         Guest    @relation(fields: [guestId], references: [id], onDelete: Cascade)
+
+  @@index([checkedInAt])
+  @@map("guest_check_ins")
+}
+
+model GuestVisit {
+  id        String   @id @default(cuid())
+  guestId   String?
+  guest     Guest?   @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  ipHash    String?
+  userAgent String?
+  openedAt  DateTime @default(now())
+
+  @@index([guestId, openedAt])
+  @@map("guest_visits")
+}
+
+model Rsvp {
+  id             String     @id @default(cuid())
+  guestId        String     @unique
+  status         RsvpStatus @default(PENDING)
+  companionCount Int        @default(0)
+  note           String?
+  confirmedAt    DateTime?
+  guest          Guest      @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  @@index([status, confirmedAt])
+  @@map("rsvps")
+}
+
+model Wish {
+  id           String     @id @default(cuid())
+  invitationId String
+  name         String
+  message      String
+  attendance   RsvpStatus @default(PENDING)
+  isApproved   Boolean    @default(false)
+  isHidden     Boolean    @default(false)
+  invitation   Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([invitationId, isApproved, createdAt])
+  @@map("wishes")
+}
+
+model WeddingGift {
+  id              String     @id @default(cuid())
+  invitationId    String
+  bankName        String?
+  accountName     String?
+  accountNumber   String?
+  shippingAddress String?
+  sortOrder       Int        @default(0)
+  invitation      Invitation @relation(fields: [invitationId], references: [id], onDelete: Cascade)
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([invitationId, sortOrder])
+  @@map("wedding_gifts")
+}
+
+model SubscriptionPlan {
+  id            String         @id @default(cuid())
+  name          String         @unique
+  slug          String         @unique
+  description   String?
+  price         Int
+  currency      String         @default("IDR")
+  interval      String         @default("MONTH")
+  guestLimit    Int            @default(100)
+  discountType  String?
+  discountValue Int?
+  discountStartsAt DateTime?
+  discountEndsAt DateTime?
+  isActive      Boolean        @default(true)
+  subscriptions Subscription[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@map("subscription_plans")
+}
+
+model Subscription {
+  id        String           @id @default(cuid())
+  userId    String
+  planId    String
+  startsAt  DateTime
+  endsAt    DateTime
+  isActive  Boolean          @default(true)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan      SubscriptionPlan @relation(fields: [planId], references: [id])
+  payments  Payment[]
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@index([userId, isActive])
+  @@map("subscriptions")
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  subscriptionId String
+  amount         Int
+  currency       String        @default("IDR")
+  status         PaymentStatus @default(PENDING)
+  provider       String?
+  providerRef    String?
+  checkoutUrl    String?
+  paidAt         DateTime?
+  subscription   Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([subscriptionId, status])
+  @@unique([provider, providerRef])
+  @@map("payments")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  ipAddress String?
+  userAgent String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([entity, entityId])
+  @@map("audit_logs")
+}

@@ -1,0 +1,224 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+
+type Plan = {
+  id: string;
+  name: string;
+  guestLimit: number;
+  interval: string;
+  price: number;
+  currency: string;
+  isActive: boolean;
+  description: string | null;
+  discountType: string | null;
+  discountValue: number | null;
+  discountStartsAt: Date | string | null;
+  discountEndsAt: Date | string | null;
+};
+
+type PlanDraft = {
+  price: string;
+  isActive: boolean;
+  discountType: "" | "PERCENT" | "FIXED";
+  discountValue: string;
+  discountStartsAt: string;
+  discountEndsAt: string;
+};
+
+function localDateTime(value: Date | string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  const offset = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+function toDraft(plan: Plan): PlanDraft {
+  return {
+    price: String(plan.price),
+    isActive: plan.isActive,
+    discountType: plan.discountType === "PERCENT" || plan.discountType === "FIXED" ? plan.discountType : "",
+    discountValue: plan.discountValue === null ? "" : String(plan.discountValue),
+    discountStartsAt: localDateTime(plan.discountStartsAt),
+    discountEndsAt: localDateTime(plan.discountEndsAt),
+  };
+}
+
+export default function PlanManager({ plans }: { plans: Plan[] }) {
+  const router = useRouter();
+  const [createPending, setCreatePending] = useState(false);
+  const [createError, setCreateError] = useState("");
+  const [createNotice, setCreateNotice] = useState("");
+  const [drafts, setDrafts] = useState(
+    Object.fromEntries(plans.map((plan) => [plan.id, toDraft(plan)])),
+  );
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [savingId, setSavingId] = useState("");
+
+  async function createPlan(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setCreateError("");
+    setCreateNotice("");
+    setCreatePending(true);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    try {
+      const response = await fetch("/api/admin/plans", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: formData.get("name"),
+          description: formData.get("description"),
+          guestLimit: Number(formData.get("guestLimit")),
+          interval: formData.get("interval"),
+          price: Number(formData.get("price")),
+          isActive: formData.get("isActive") === "on",
+        }),
+      });
+      const body = await response.text();
+      let result: { error?: string } = {};
+      if (body) {
+        try {
+          result = JSON.parse(body) as { error?: string };
+        } catch {
+          result = {};
+        }
+      }
+      if (!response.ok) throw new Error(result.error ?? `Paket gagal dibuat (HTTP ${response.status}).`);
+      setCreateNotice("Paket baru berhasil dibuat.");
+      form.reset();
+      router.refresh();
+    } catch (createPlanError) {
+      setCreateError(createPlanError instanceof Error ? createPlanError.message : "Paket gagal dibuat.");
+    } finally {
+      setCreatePending(false);
+    }
+  }
+
+  async function savePlan(plan: Plan) {
+    setNotice("");
+    setError("");
+    setSavingId(plan.id);
+    try {
+      const draft = drafts[plan.id];
+      const response = await fetch(`/api/admin/plans/${plan.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          price: Number(draft.price),
+          isActive: draft.isActive,
+          discountType: draft.discountType || null,
+          discountValue: draft.discountType ? Number(draft.discountValue) : null,
+          discountStartsAt: draft.discountStartsAt ? new Date(draft.discountStartsAt).toISOString() : null,
+          discountEndsAt: draft.discountEndsAt ? new Date(draft.discountEndsAt).toISOString() : null,
+        }),
+      });
+      const body = await response.text();
+      const result = body ? JSON.parse(body) as { error?: string } : {};
+      if (!response.ok) throw new Error(result.error ?? "Plan gagal diperbarui.");
+      setNotice(`${plan.name} berhasil diperbarui.`);
+      router.refresh();
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Plan gagal diperbarui.");
+    } finally {
+      setSavingId("");
+    }
+  }
+
+  return (
+    <main className="mx-auto max-w-5xl px-5 py-8">
+      <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#9b4e3f]">Master plan</p>
+      <h1 className="mt-1 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Paket dan harga</h1>
+      <p className="mt-2 text-sm text-[#756e63]">Atur harga, diskon persentase/nominal, dan periode promo untuk paket 100, 200, atau 500 tamu.</p>
+      {notice && <p role="status" className="mt-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+      {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      <form onSubmit={createPlan} className="mt-6 rounded-3xl border border-[#dfd5c4] bg-white p-5">
+        <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Buat paket baru</h2>
+        <p className="mt-1 text-xs text-[#827866]">Paket akan tampil ke pelanggan jika diaktifkan dan harganya lebih dari Rp0.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="block text-sm">Nama paket
+            <input name="name" required minLength={2} maxLength={80} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" placeholder="Contoh: Paket Premium" />
+          </label>
+          <label className="block text-sm">Kuota undangan tamu
+            <input name="guestLimit" type="number" min={1} max={100000} required defaultValue={100} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" />
+          </label>
+          <label className="block text-sm">Periode
+            <select name="interval" defaultValue="MONTH" className="mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3 py-2.5">
+              <option value="MONTH">Bulanan</option>
+              <option value="YEAR">Tahunan</option>
+            </select>
+          </label>
+          <label className="block text-sm">Harga normal (IDR)
+            <input name="price" type="number" min={0} max={1000000000} step={1000} required defaultValue={0} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" />
+          </label>
+          <label className="block text-sm sm:col-span-2">Deskripsi
+            <input name="description" maxLength={500} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" placeholder="Manfaat dan detail paket (opsional)" />
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input name="isActive" type="checkbox" />
+            Langsung aktifkan
+          </label>
+        </div>
+        {createError && <p role="alert" className="mt-3 text-sm text-red-700">{createError}</p>}
+        {createNotice && <p role="status" className="mt-3 text-sm text-green-800">{createNotice}</p>}
+        <button disabled={createPending} className="mt-4 rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+          {createPending ? "Membuat paket..." : "Buat paket"}
+        </button>
+      </form>
+      <div className="mt-6 space-y-4">
+        <h2 className="font-semibold">Paket tersedia ({plans.length})</h2>
+        {plans.map((plan) => {
+          const draft = drafts[plan.id];
+          return (
+            <section key={plan.id} className="rounded-3xl border border-[#dfd5c4] bg-white p-5">
+              <div className="grid gap-4 sm:grid-cols-[1fr_180px_auto] sm:items-center">
+                <div>
+                <h2 className="font-semibold">{plan.name}</h2>
+                <p className="mt-1 text-xs text-[#827866]">{plan.guestLimit} tamu personal · {plan.interval === "YEAR" ? "12 bulan" : "1 bulan"}</p>
+                {plan.description && <p className="mt-1 text-xs text-[#827866]">{plan.description}</p>}
+                </div>
+                <label className="block text-sm">Harga normal (IDR)
+                  <input type="number" min={0} step={1000} value={draft.price} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, price: event.target.value } }))} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" />
+                </label>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={draft.isActive} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, isActive: event.target.checked } }))} />
+                  Aktif
+                </label>
+              </div>
+              <div className="mt-4 grid gap-3 rounded-2xl bg-[#fbf8f2] p-4 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="block text-sm">Jenis diskon
+                  <select value={draft.discountType} onChange={(event) => {
+                    const value = event.target.value;
+                    const discountType = value === "PERCENT" || value === "FIXED" ? value : "";
+                    setDrafts((current) => ({ ...current, [plan.id]: { ...draft, discountType, discountValue: discountType ? draft.discountValue : "" } }));
+                  }} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3 py-2.5">
+                    <option value="">Tanpa diskon</option>
+                    <option value="PERCENT">Persentase (%)</option>
+                    <option value="FIXED">Potongan nominal (IDR)</option>
+                  </select>
+                </label>
+                <label className="block text-sm">Nilai diskon
+                  <input type="number" min={1} max={draft.discountType === "PERCENT" ? 99 : 1_000_000_000} step={draft.discountType === "PERCENT" ? 1 : 1000} disabled={!draft.discountType} value={draft.discountValue} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, discountValue: event.target.value } }))} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5 disabled:bg-[#f1eee8]" />
+                </label>
+                <label className="block text-sm">Promo mulai (opsional)
+                  <input type="datetime-local" value={draft.discountStartsAt} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, discountStartsAt: event.target.value } }))} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3 py-2.5" />
+                </label>
+                <label className="block text-sm">Promo berakhir (opsional)
+                  <input type="datetime-local" value={draft.discountEndsAt} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, discountEndsAt: event.target.value } }))} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3 py-2.5" />
+                </label>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-[#827866]">Diskon berlaku otomatis saat checkout pada periode yang ditentukan.</p>
+                <button disabled={savingId === plan.id} onClick={() => savePlan(plan)} className="rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+                  {savingId === plan.id ? "Menyimpan..." : "Simpan perubahan"}
+                </button>
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </main>
+  );
+}

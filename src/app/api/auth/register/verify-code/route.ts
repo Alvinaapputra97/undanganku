@@ -1,0 +1,81 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { Prisma } from "@prisma/client";
+import { z } from "zod";
+import { createAccountSession } from "@/lib/account-auth";
+import { isSameOrigin, sessionSecret } from "@/lib/admin-auth";
+import { prisma } from "@/lib/prisma";
+
+const verifySchema = z.object({
+  email: z.string().trim().email().max(254),
+  code: z.string().regex(/^\d{6}$/),
+});
+
+function hashCode(email: string, code: string) {
+  return createHmac("sha256", sessionSecret()).update(`${email}:${code}`).digest();
+}
+
+export async function POST(request: Request) {
+  if (!isSameOrigin(request)) {
+    return Response.json({ error: "Permintaan tidak valid." }, { status: 403 });
+  }
+
+  let payload: unknown;
+  try {
+    payload = await request.json();
+  } catch {
+    return Response.json({ error: "Email atau kode tidak valid." }, { status: 400 });
+  }
+
+  const parsed = verifySchema.safeParse(payload);
+  if (!parsed.success) {
+    return Response.json({ error: "Masukkan email dan kode 6 digit yang valid." }, { status: 400 });
+  }
+
+  const email = parsed.data.email.toLowerCase();
+  const submittedHash = hashCode(email, parsed.data.code);
+  try {
+    const user = await prisma.$transaction(async (tx) => {
+      const record = await tx.emailRegistrationCode.findUnique({ where: { email } });
+      if (!record || record.expiresAt <= new Date() || record.attempts >= 5) {
+        if (record) await tx.emailRegistrationCode.delete({ where: { email } });
+        return null;
+      }
+
+      const expectedHash = Buffer.from(record.codeHash, "hex");
+      const valid = expectedHash.length === submittedHash.length && timingSafeEqual(expectedHash, submittedHash);
+      if (!valid) {
+        await tx.emailRegistrationCode.update({ where: { email }, data: { attempts: { increment: 1 } } });
+        return null;
+      }
+
+      const consumed = await tx.emailRegistrationCode.deleteMany({
+        where: { email, codeHash: record.codeHash, expiresAt: { gt: new Date() }, attempts: { lt: 5 } },
+      });
+      if (consumed.count !== 1) return null;
+
+      return tx.user.create({
+        data: {
+          name: record.name,
+          email,
+          passwordHash: record.passwordHash,
+          emailVerified: new Date(),
+          role: "CUSTOMER",
+        },
+        select: { id: true },
+      });
+    });
+
+    if (!user) {
+      return Response.json({ error: "Kode tidak valid atau sudah kedaluwarsa." }, { status: 401 });
+    }
+
+    await createAccountSession(user.id);
+    return Response.json({ ok: true, redirectTo: "/akun" }, { status: 201 });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return Response.json({ error: "Email sudah terdaftar. Silakan masuk." }, { status: 409 });
+    }
+    console.error("Could not verify customer registration:", error);
+    return Response.json({ error: "Verifikasi pendaftaran gagal. Coba kembali." }, { status: 500 });
+  }
+}
