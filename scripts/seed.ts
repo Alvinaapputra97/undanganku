@@ -1,6 +1,14 @@
-import { PrismaClient } from "@prisma/client";
+import "dotenv/config";
 
-const prisma = new PrismaClient();
+import postgres from "postgres";
+import { drizzle } from "drizzle-orm/postgres-js";
+import * as schema from "../src/lib/db/schema";
+
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) throw new Error("DATABASE_URL must be set to seed the database.");
+
+const client = postgres(databaseUrl, { prepare: false });
+const db = drizzle(client, { schema });
 
 const themes = [
   {
@@ -89,18 +97,31 @@ const plans = [100, 200, 500].flatMap((guestLimit) =>
 
 async function main() {
   for (const themeData of themes) {
-    const category = await prisma.themeCategory.upsert({
-      where: { slug: themeData.category.slug },
-      update: {
-        name: themeData.category.name,
-        description: themeData.category.description,
-      },
-      create: themeData.category,
-    });
+    const [category] = await db.insert(schema.themeCategories).values(themeData.category)
+      .onConflictDoUpdate({
+        target: schema.themeCategories.slug,
+        set: {
+          name: themeData.category.name,
+          description: themeData.category.description,
+        },
+      })
+      .returning({ id: schema.themeCategories.id });
+    if (!category) throw new Error(`Could not save theme category ${themeData.category.slug}.`);
 
-    await prisma.invitationTheme.upsert({
-      where: { slug: themeData.slug },
-      update: {
+    await db.insert(schema.invitationThemes).values({
+      categoryId: category.id,
+      name: themeData.name,
+      slug: themeData.slug,
+      description: themeData.description,
+      primaryColor: themeData.primaryColor,
+      secondaryColor: themeData.secondaryColor,
+      fontFamily: themeData.fontFamily,
+      previewUrl: themeData.previewUrl,
+      config: themeData.config,
+    }).onConflictDoUpdate({
+      target: schema.invitationThemes.slug,
+      set: {
+        categoryId: category.id,
         name: themeData.name,
         description: themeData.description,
         primaryColor: themeData.primaryColor,
@@ -108,40 +129,24 @@ async function main() {
         fontFamily: themeData.fontFamily,
         previewUrl: themeData.previewUrl,
         config: themeData.config,
-        categoryId: category.id,
         isActive: true,
-      },
-      create: {
-        name: themeData.name,
-        slug: themeData.slug,
-        description: themeData.description,
-        primaryColor: themeData.primaryColor,
-        secondaryColor: themeData.secondaryColor,
-        fontFamily: themeData.fontFamily,
-        previewUrl: themeData.previewUrl,
-        config: themeData.config,
-        categoryId: category.id,
       },
     });
   }
 
   for (const plan of plans) {
-    await prisma.subscriptionPlan.upsert({
-      where: { slug: plan.slug },
-      update: {
-        guestLimit: plan.guestLimit,
-        interval: plan.interval,
-      },
-      create: plan,
+    await db.insert(schema.subscriptionPlans).values(plan).onConflictDoUpdate({
+      target: schema.subscriptionPlans.slug,
+      set: { guestLimit: plan.guestLimit, interval: plan.interval },
     });
   }
 }
 
-main()
-  .catch((error) => {
-    console.error("Database seed failed:", error);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+try {
+  await main();
+} catch (error) {
+  console.error("Database seed failed:", error);
+  process.exitCode = 1;
+} finally {
+  await client.end();
+}

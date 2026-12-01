@@ -1,0 +1,333 @@
+"use client";
+
+import { sessionFetch } from "@/lib/session-fetch";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import FeedbackDialog from "@/components/feedback-dialog";
+import { formatDate } from "@/lib/date-format";
+import { groupThemesByCategory } from "@/lib/theme-groups";
+
+type Plan = {
+  id: string;
+  name: string;
+  description: string | null;
+  price: number;
+  currency: string;
+  interval: string;
+  guestLimit: number;
+  invitationLimit: number | null;
+  effectivePrice?: number;
+  originalPrice?: number;
+  discountAmount?: number;
+  discountActive?: boolean;
+};
+
+type ActiveSubscription = {
+  endsAt: string;
+  plan: Plan;
+} | null;
+
+type PendingPayment = {
+  id: string;
+  checkoutUrl: string | null;
+  plan: Plan;
+};
+
+type ThemeOption = {
+  id: string;
+  name: string;
+  category: { name: string };
+};
+
+type InvitationSummary = {
+  id: string;
+  title: string;
+  slug: string;
+  status: string;
+};
+
+function formatPrice(amount: number, currency: string) {
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+export default function PackageDashboard({
+  email,
+  activeSubscription,
+  pendingPayments,
+  plans,
+  midtransEnabled,
+  themes,
+  invitations: initialInvitations,
+}: {
+  email: string;
+  activeSubscription: ActiveSubscription;
+  pendingPayments: PendingPayment[];
+  plans: Plan[];
+  midtransEnabled: boolean;
+  themes: ThemeOption[];
+  invitations: InvitationSummary[];
+}) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [checkoutUrl, setCheckoutUrl] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [title, setTitle] = useState("");
+  const [themeId, setThemeId] = useState(themes[0]?.id ?? "");
+  const themesByCategory = groupThemesByCategory(themes);
+  const invitations = initialInvitations;
+
+  async function logout() {
+    const response = await fetch("/api/auth/logout", { method: "POST" });
+    if (!response.ok) {
+      setError("Logout gagal. Silakan coba kembali.");
+      return;
+    }
+    router.push("/");
+    router.refresh();
+  }
+
+  async function selectPlan(planId: string) {
+    setPending(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await sessionFetch(midtransEnabled ? "/api/account/checkout" : "/api/account/select-plan", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ planId }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Paket gagal dipilih.");
+      if (midtransEnabled) {
+        setCheckoutUrl(result.redirectUrl);
+      } else {
+        setNotice("Paket berhasil dipilih dan kini aktif.");
+        router.refresh();
+      }
+    } catch (selectionError) {
+      setError(selectionError instanceof Error ? selectionError.message : "Paket gagal dipilih.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function createInvitation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPending(true);
+    setError("");
+    try {
+      const response = await sessionFetch("/api/account/invitations", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title, themeId }),
+      });
+      const result = (await response.json()) as {
+        error?: unknown;
+        invitation?: { id?: unknown };
+      };
+      const invitationId = result.invitation?.id;
+      if (!response.ok || typeof invitationId !== "string") {
+        throw new Error(typeof result.error === "string" ? result.error : "Undangan gagal dibuat.");
+      }
+      router.push(`/akun/undangan/${encodeURIComponent(invitationId)}`);
+      router.refresh();
+    } catch (createError) {
+      setError(createError instanceof Error ? createError.message : "Undangan gagal dibuat.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-[#f8f4ec]">
+      <nav className="sticky top-0 z-50 flex flex-wrap items-center justify-between gap-4 border-b border-[#dfd5c4] bg-white/95 px-5 py-4 backdrop-blur">
+        <Link href="/" className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Nusantara Wedding</Link>
+        <div className="flex items-center gap-3 text-sm">
+          <span className="text-[#756e63]">{email}</span>
+          <Button type="button" onClick={logout} className="rounded-full border border-[#d7cbb7] px-4 py-2">Keluar</Button>
+        </div>
+      </nav>
+      <div className="mx-auto max-w-6xl px-5 py-8">
+        <header className="mb-7">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#9b4e3f]">Dashboard pelanggan</p>
+          <h1 className="mt-1 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">
+            {activeSubscription ? "Buat undangan" : "Pilih paket undangan"}
+          </h1>
+          <p className="mt-2 text-sm text-[#756e63]">
+            {activeSubscription
+              ? "Paketmu sudah aktif. Buat undangan baru atau sesuaikan undangan yang sudah ada."
+              : midtransEnabled
+                ? "Pilih paket dan selesaikan pembayaran Midtrans untuk mengaktifkan langganan."
+                : "Pilih paket untuk langsung mengaktifkan langganan."}
+          </p>
+        </header>
+
+        {notice && <p role="status" className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+        {checkoutUrl && (
+          <a href={checkoutUrl} className="mb-4 inline-block rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white">
+            Lanjutkan ke pembayaran Midtrans
+          </a>
+        )}
+
+        {activeSubscription ? (
+          <div className="space-y-6">
+            <section className="rounded-3xl border border-[#d9e4d3] bg-[#f1f6ee] p-6">
+              <p className="text-xs uppercase tracking-[0.16em] text-[#52644b]">Paket aktif</p>
+              <h2 className="mt-1 font-[family-name:var(--font-cormorant)] text-3xl font-semibold text-[#334c2c]">
+                {activeSubscription.plan.name}
+              </h2>
+              <p className="mt-2 text-sm text-[#52644b]">
+                Maksimal {activeSubscription.plan.guestLimit} tamu · berlaku sampai{" "}
+                {formatDate(activeSubscription.endsAt)}
+              </p>
+              <p className="mt-1 text-sm text-[#52644b]">
+                {activeSubscription.plan.interval === "MONTH"
+                  ? "Maksimal 1 undangan pada paket bulanan."
+                  : activeSubscription.plan.invitationLimit === null
+                    ? "Pembuatan undangan unlimited."
+                    : `Maksimal ${activeSubscription.plan.invitationLimit} undangan.`}
+              </p>
+              <p className="mt-2 text-xs text-[#52644b]">Paket sudah aktif dan tidak dapat diubah dari dashboard.</p>
+            </section>
+
+            <section className="rounded-3xl border border-[#dfd5c4] bg-white p-6">
+              <h2 className="font-[family-name:var(--font-cormorant)] text-3xl font-semibold">Buat undangan baru</h2>
+              <p className="mt-1 text-sm text-[#756e63]">Buat undangan, lalu lengkapi detail acara dan pasangan di halaman pengaturan.</p>
+              {themes.length === 0 ? (
+                <p className="mt-4 rounded-xl bg-[#fbf8f2] p-4 text-sm text-[#756e63]">Belum ada tema yang tersedia. Silakan hubungi administrator.</p>
+              ) : (
+                <form onSubmit={(event) => void createInvitation(event)} className="mt-4 grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                  <label className="block text-sm">
+                    Nama undangan
+                    <Input
+                      required
+                      minLength={2}
+                      maxLength={120}
+                      value={title}
+                      onChange={(event) => setTitle(event.target.value)}
+                      className="mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#9b4e3f]"
+                      placeholder="Contoh: Pernikahan Ayu & Raka"
+                    />
+                  </label>
+                  <label className="block text-sm">
+                    Pilih tema
+                    <NativeSelect
+                      required
+                      value={themeId}
+                      onChange={(event) => setThemeId(event.target.value)}
+                      className="mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#9b4e3f]"
+                    >
+                      {Object.entries(themesByCategory).map(([category, options]) => (
+                        <optgroup key={category} label={category}>
+                          {options.map((theme) => <option key={theme.id} value={theme.id}>{theme.name}</option>)}
+                        </optgroup>
+                      ))}
+                    </NativeSelect>
+                  </label>
+                  <Button
+                    disabled={pending || !themeId}
+                    className="rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60"
+                  >
+                    {pending ? "Membuat..." : "Buat undangan"}
+                  </Button>
+                </form>
+              )}
+            </section>
+
+            {invitations.length > 0 && (
+              <section className="rounded-3xl border border-[#dfd5c4] bg-white p-6">
+                <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Undangan saya</h2>
+                <div className="mt-3 divide-y divide-[#eee8de]">
+                  {invitations.map((invitation) => (
+                    <div key={invitation.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                      <div>
+                        <p className="font-medium">{invitation.title}</p>
+                        <p className="text-xs text-[#827866]">{invitation.status === "PUBLISHED" ? "Terbit" : "Draf"}</p>
+                      </div>
+                      <Link href={`/akun/undangan/${encodeURIComponent(invitation.id)}`} className="rounded-full border border-[#d7cbb7] px-4 py-2 text-sm font-semibold text-[#514940]">
+                        Sesuaikan undangan
+                      </Link>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        ) : (
+          <>
+            {plans.length === 0 ? (
+              <p className="rounded-2xl border border-[#dfd5c4] bg-white p-5 text-sm text-[#756e63]">
+                Paket belum tersedia. Admin perlu mengatur harga dan mengaktifkan paket terlebih dahulu.
+              </p>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {plans.map((plan) => (
+                  <article key={plan.id} className="rounded-3xl border border-[#dfd5c4] bg-white p-5">
+                    <p className="text-xs font-semibold uppercase tracking-[0.15em] text-[#9b4e3f]">
+                      {plan.interval === "YEAR" ? "Tahunan" : "Bulanan"}
+                    </p>
+                    <h2 className="mt-2 font-[family-name:var(--font-cormorant)] text-3xl font-semibold">
+                      {plan.guestLimit} tamu
+                    </h2>
+                    <p className="mt-1 text-xs text-[#827866]">
+                      {plan.interval === "MONTH"
+                        ? "Maksimal 1 undangan"
+                        : plan.invitationLimit === null
+                          ? "Undangan unlimited"
+                          : `Maksimal ${plan.invitationLimit} undangan`}
+                    </p>
+                    <p className="mt-2 text-2xl font-semibold">{formatPrice(plan.effectivePrice ?? plan.price, plan.currency)}</p>
+                    {plan.discountActive && (
+                      <p className="mt-1 text-xs text-[#827866]">
+                        <span className="line-through">{formatPrice(plan.originalPrice ?? plan.price, plan.currency)}</span>
+                        <span className="ml-2 font-semibold text-[#9b4e3f]">
+                          Hemat {formatPrice(plan.discountAmount ?? 0, plan.currency)}
+                        </span>
+                      </p>
+                    )}
+                    <p className="mt-1 text-xs text-[#827866]">per {plan.interval === "YEAR" ? "tahun" : "bulan"}</p>
+                    {plan.description && <p className="mt-3 text-sm text-[#756e63]">{plan.description}</p>}
+                    <Button
+                      disabled={pending || pendingPayments.length > 0}
+                      onClick={() => void selectPlan(plan.id)}
+                      className="mt-5 w-full rounded-full bg-[#9b4e3f] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
+                    >
+                      {pending ? "Memproses..." : midtransEnabled ? "Pilih & bayar dengan Midtrans" : "Pilih paket"}
+                    </Button>
+                  </article>
+                ))}
+              </div>
+            )}
+
+            {pendingPayments.length > 0 && (
+              <section className="mt-6 rounded-3xl border border-[#ead9b5] bg-[#fff9eb] p-5">
+                <h2 className="font-semibold">Pembayaran tertunda</h2>
+                <p className="mt-1 text-sm text-[#756e63]">Selesaikan pembayaran yang tertunda sebelum memilih paket lain.</p>
+                {pendingPayments.map((payment) => (
+                  <div key={payment.id} className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                    <span>{payment.plan.name}</span>
+                    {payment.checkoutUrl && (
+                      <a href={payment.checkoutUrl} className="rounded-full bg-[#9b4e3f] px-4 py-2 font-semibold text-white">
+                        Lanjutkan pembayaran
+                      </a>
+                    )}
+                  </div>
+                ))}
+              </section>
+            )}
+          </>
+        )}
+      </div>
+      {error && <FeedbackDialog title="Terjadi kesalahan" message={error} onClose={() => setError("")} />}
+    </main>
+  );
+}

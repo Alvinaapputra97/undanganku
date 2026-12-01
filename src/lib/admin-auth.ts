@@ -2,7 +2,9 @@ import "server-only";
 
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
-import { prisma } from "@/lib/prisma";
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { sessions } from "@/lib/db/schema";
 
 export const ADMIN_SESSION_COOKIE = "nusantara_admin_session";
 const SESSION_DURATION_MS = 12 * 60 * 60 * 1000;
@@ -41,12 +43,10 @@ export async function createAdminSession(userId: string) {
   const token = randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + SESSION_DURATION_MS);
 
-  await prisma.session.create({
-    data: {
-      userId,
-      sessionToken: hashSessionToken(token),
-      expires,
-    },
+  await db.insert(sessions).values({
+    userId,
+    sessionToken: hashSessionToken(token),
+    expires,
   });
 
   const cookieStore = await cookies();
@@ -62,11 +62,15 @@ export async function createAdminSession(userId: string) {
 export async function getAdminSession() {
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
-  if (!token || !/^[A-Za-z0-9_-]{40,60}$/.test(token)) return null;
+  if (!token) return null;
+  if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) {
+    cookieStore.delete(ADMIN_SESSION_COOKIE);
+    return null;
+  }
 
-  const session = await prisma.session.findUnique({
-    where: { sessionToken: hashSessionToken(token) },
-    include: { user: true },
+  const session = await db.query.sessions.findFirst({
+    where: eq(sessions.sessionToken, hashSessionToken(token)),
+    with: { user: true },
   });
 
   if (
@@ -75,6 +79,8 @@ export async function getAdminSession() {
     session.user.role !== "ADMIN" ||
     session.user.deletedAt
   ) {
+    await db.delete(sessions).where(eq(sessions.sessionToken, hashSessionToken(token)));
+    cookieStore.delete(ADMIN_SESSION_COOKIE);
     return null;
   }
 
@@ -85,9 +91,7 @@ export async function destroyAdminSession() {
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
   if (token && /^[A-Za-z0-9_-]{40,60}$/.test(token)) {
-    await prisma.session.deleteMany({
-      where: { sessionToken: hashSessionToken(token) },
-    });
+    await db.delete(sessions).where(eq(sessions.sessionToken, hashSessionToken(token)));
   }
   cookieStore.delete(ADMIN_SESSION_COOKIE);
 }

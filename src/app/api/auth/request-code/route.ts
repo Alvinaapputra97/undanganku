@@ -1,8 +1,10 @@
 import { createHmac, randomInt } from "node:crypto";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { isSameOrigin, sessionSecret } from "@/lib/admin-auth";
 import { authEmailErrorMessage, isSmtpConfigured, sendAuthEmail } from "@/lib/email";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { emailLoginCodes } from "@/lib/db/schema";
 
 const requestSchema = z.object({
   email: z.string().trim().email().max(254),
@@ -31,13 +33,13 @@ export async function POST(request: Request) {
     return Response.json({ error: "Masukkan alamat email yang valid." }, { status: 400 });
   }
 
-  if (!isSmtpConfigured()) {
+  if (!(await isSmtpConfigured())) {
     return Response.json({ error: "Layanan email belum dikonfigurasi. Hubungi administrator." }, { status: 503 });
   }
 
   const email = parsed.data.email.toLowerCase();
   const now = new Date();
-  const existing = await prisma.emailLoginCode.findUnique({ where: { email } });
+  const [existing] = await db.select().from(emailLoginCodes).where(eq(emailLoginCodes.email, email)).limit(1);
   if (existing && existing.resendAfter > now) {
     return Response.json(
       { error: "Tunggu sebentar sebelum meminta kode baru." },
@@ -50,11 +52,11 @@ export async function POST(request: Request) {
   const expiresAt = new Date(now.getTime() + 10 * 60 * 1000);
   const resendAfter = new Date(now.getTime() + 60 * 1000);
 
-  await prisma.emailLoginCode.upsert({
-    where: { email },
-    update: { codeHash, expiresAt, resendAfter, attempts: 0 },
-    create: { email, codeHash, expiresAt, resendAfter },
-  });
+  await db.insert(emailLoginCodes).values({ email, codeHash, expiresAt, resendAfter })
+    .onConflictDoUpdate({
+      target: emailLoginCodes.email,
+      set: { codeHash, expiresAt, resendAfter, attempts: 0 },
+    });
 
   try {
     await sendAuthEmail({
@@ -64,7 +66,8 @@ export async function POST(request: Request) {
       text: `Kode masuk Nusantara Wedding: ${code}. Kode berlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.`,
     });
   } catch (error) {
-    await prisma.emailLoginCode.deleteMany({ where: { email, codeHash } });
+    await db.delete(emailLoginCodes)
+      .where(and(eq(emailLoginCodes.email, email), eq(emailLoginCodes.codeHash, codeHash)));
     console.error("Could not send login verification email:", error);
     return Response.json({ error: authEmailErrorMessage(error) }, { status: 502 });
   }

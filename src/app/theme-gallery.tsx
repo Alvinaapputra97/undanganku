@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -27,14 +28,14 @@ export default function ThemeGallery({ themes }: { themes: WeddingTheme[] }) {
       <div className="mx-auto max-w-7xl px-6 py-16 md:px-10">
         <div className="mb-8">
           <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-[#9b4e3f]">
-            Tema Nusantara
+            Tema undangan
           </p>
           <h2 className="font-[family-name:var(--font-cormorant)] text-4xl font-semibold md:text-5xl">
             Pilih nuansa perayaanmu
           </h2>
           <p className="mt-3 max-w-2xl text-sm leading-6 text-[#756e63]">
-            Pilih kartu untuk menentukan tema undangan. Kamu bisa menggantinya
-            kapan saja.
+            Pilih tema Nusantara atau modern untuk menentukan tampilan undangan.
+            Kamu bisa menggantinya kapan saja.
           </p>
         </div>
 
@@ -43,7 +44,7 @@ export default function ThemeGallery({ themes }: { themes: WeddingTheme[] }) {
           aria-label="Filter kategori tema"
         >
           {categories.map((item) => (
-            <button
+            <Button
               key={item}
               type="button"
               onClick={() => setCategory(item)}
@@ -55,7 +56,7 @@ export default function ThemeGallery({ themes }: { themes: WeddingTheme[] }) {
               }`}
             >
               {item}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -64,7 +65,7 @@ export default function ThemeGallery({ themes }: { themes: WeddingTheme[] }) {
             const isSelected = selectedThemeSlug === theme.slug;
 
             return (
-              <button
+              <Button
                 key={theme.slug}
                 type="button"
                 onClick={() => setSelectedThemeSlug(theme.slug)}
@@ -77,19 +78,35 @@ export default function ThemeGallery({ themes }: { themes: WeddingTheme[] }) {
                 }`}
               >
                 <span
-                  className="relative grid aspect-[1.55] place-items-center overflow-hidden rounded-2xl"
-                  style={{
+                  className={`relative grid aspect-[1.55] place-items-center overflow-hidden rounded-2xl ${theme.adatKey ? "wi-root" : ""}`}
+                  data-adat={theme.adatKey ?? undefined}
+                  style={theme.adatKey ? undefined : {
                     backgroundImage: `linear-gradient(135deg, ${theme.primaryColor}, ${theme.accentColor})`,
                   }}
                 >
-                  <Image
-                    src={theme.image}
-                    alt=""
-                    fill
-                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                    className="object-cover transition duration-500 group-hover:scale-105"
-                  />
-                  <span className="absolute inset-0 bg-gradient-to-t from-black/35 to-transparent" />
+                  {theme.adatKey ? (
+                    <span
+                      className="relative z-10 rounded-full border border-[var(--wi-accent-2)] px-4 py-2 text-sm font-semibold"
+                      style={{
+                        color: "var(--wi-heading)",
+                        backgroundColor: "var(--wi-surface)",
+                        fontFamily: "var(--wi-font-display)",
+                      }}
+                    >
+                      {theme.region}
+                    </span>
+                  ) : (
+                    <>
+                      <Image
+                        src={theme.image}
+                        alt=""
+                        fill
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                        className="object-cover transition duration-500 group-hover:scale-105"
+                      />
+                      <span className="absolute inset-0 bg-gradient-to-t from-black/35 to-transparent" />
+                    </>
+                  )}
                   {isSelected && (
                     <span className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[#7a4036]">
                       <Check className="size-3.5" />
@@ -118,7 +135,7 @@ export default function ThemeGallery({ themes }: { themes: WeddingTheme[] }) {
                     )}
                   </span>
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>

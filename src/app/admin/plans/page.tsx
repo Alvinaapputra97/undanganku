@@ -1,16 +1,18 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
+import { asc } from "drizzle-orm";
 import AdminNav from "../admin-nav";
 import PlanManager from "./plan-manager";
 import { getAdminSession } from "@/lib/admin-auth";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { subscriptionPlans } from "@/lib/db/schema";
 
 async function PlansContent() {
   await connection();
   if (!(await getAdminSession())) redirect("/admin/login");
-  const plans = await prisma.subscriptionPlan.findMany({
-    orderBy: [{ guestLimit: "asc" }, { interval: "asc" }],
+  const plans = await db.query.subscriptionPlans.findMany({
+    orderBy: [asc(subscriptionPlans.guestLimit), asc(subscriptionPlans.interval)],
   });
   return <><AdminNav /><PlanManager plans={plans} /></>;
 }

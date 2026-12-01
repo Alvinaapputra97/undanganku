@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { and, desc, eq, gt, sql } from "drizzle-orm";
 import { getAccountSession } from "@/lib/account-auth";
 import { isSameOrigin } from "@/lib/admin-auth";
 import { addPlanPeriod, midtransAuthorization, midtransBaseUrl } from "@/lib/midtrans";
-import { prisma } from "@/lib/prisma";
+import { getMidtransConfig, isMidtransEnabled } from "@/lib/integration-settings";
+import { db } from "@/lib/db";
+import { payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
 import { getPlanPrice } from "@/lib/plan-pricing";
 
 const checkoutSchema = z.object({ planId: z.string().min(1).max(64) });
@@ -18,7 +21,11 @@ export async function POST(request: Request) {
   if (!user) {
     return Response.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
   }
-  const serverKey = process.env.MIDTRANS_SERVER_KEY;
+  if (!(await isMidtransEnabled())) {
+    return Response.json({ error: "Pembayaran Midtrans sedang tidak digunakan." }, { status: 409 });
+  }
+  const midtrans = await getMidtransConfig();
+  const serverKey = midtrans.serverKey;
   if (!serverKey) {
     return Response.json({ error: "Pembayaran belum dikonfigurasi. Hubungi administrator." }, { status: 503 });
   }
@@ -34,9 +41,11 @@ export async function POST(request: Request) {
     return Response.json({ error: "Paket tidak valid." }, { status: 400 });
   }
 
-  const plan = await prisma.subscriptionPlan.findFirst({
-    where: { id: parsed.data.planId, isActive: true, price: { gt: 0 } },
-  });
+  const [plan] = await db.select().from(subscriptionPlans).where(and(
+    eq(subscriptionPlans.id, parsed.data.planId),
+    eq(subscriptionPlans.isActive, true),
+    gt(subscriptionPlans.price, 0),
+  )).limit(1);
   if (!plan) {
     return Response.json({ error: "Plan tidak tersedia atau belum memiliki harga." }, { status: 404 });
   }
@@ -64,54 +73,54 @@ export async function POST(request: Request) {
   const endsAt = addPlanPeriod(startsAt, plan.interval);
   let checkout: { kind: "created"; subscriptionId: string; paymentId: string } | { kind: "reused"; redirectUrl: string };
   try {
-    checkout = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id} FOR UPDATE`;
+    checkout = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT id FROM users WHERE id = ${user.id} FOR UPDATE`);
 
-      const activeSubscription = await tx.subscription.findFirst({
-        where: { userId: user.id, isActive: true, endsAt: { gt: startsAt } },
-        select: { id: true },
-      });
+      const [activeSubscription] = await tx.select({ id: subscriptions.id }).from(subscriptions).where(and(
+        eq(subscriptions.userId, user.id),
+        eq(subscriptions.isActive, true),
+        gt(subscriptions.endsAt, startsAt),
+      )).limit(1);
       if (activeSubscription) throw new Error("ACTIVE_PLAN_EXISTS");
 
-      const pendingSubscription = await tx.subscription.findFirst({
-        where: {
-          userId: user.id,
-          isActive: false,
-          payments: { some: { provider: "MIDTRANS", status: "PENDING" } },
-        },
-        include: {
-          plan: { select: { id: true } },
-          payments: { where: { provider: "MIDTRANS", status: "PENDING" }, select: { checkoutUrl: true }, take: 1 },
-        },
-        orderBy: { createdAt: "desc" },
-      });
+      const [pendingSubscription] = await tx.select({
+        planId: subscriptions.planId,
+        checkoutUrl: payments.checkoutUrl,
+      }).from(subscriptions)
+        .innerJoin(payments, eq(payments.subscriptionId, subscriptions.id))
+        .where(and(
+          eq(subscriptions.userId, user.id),
+          eq(subscriptions.isActive, false),
+          eq(payments.provider, "MIDTRANS"),
+          eq(payments.status, "PENDING"),
+        ))
+        .orderBy(desc(subscriptions.createdAt))
+        .limit(1);
       if (pendingSubscription) {
-        if (pendingSubscription.plan.id === plan.id && pendingSubscription.payments[0]?.checkoutUrl) {
-          return { kind: "reused", redirectUrl: pendingSubscription.payments[0].checkoutUrl };
+        if (pendingSubscription.planId === plan.id && pendingSubscription.checkoutUrl) {
+          return { kind: "reused", redirectUrl: pendingSubscription.checkoutUrl };
         }
         throw new Error("PENDING_CHECKOUT_EXISTS");
       }
 
-      const created = await tx.subscription.create({
-        data: {
-          userId: user.id,
-          planId: plan.id,
-          startsAt,
-          endsAt,
-          isActive: false,
-          payments: {
-            create: {
-              amount: price,
-              currency: plan.currency,
-              status: "PENDING",
-              provider: "MIDTRANS",
-              providerRef: orderId,
-            },
-          },
-        },
-        include: { payments: { select: { id: true } } },
-      });
-      return { kind: "created", subscriptionId: created.id, paymentId: created.payments[0].id };
+      const [created] = await tx.insert(subscriptions).values({
+        userId: user.id,
+        planId: plan.id,
+        startsAt,
+        endsAt,
+        isActive: false,
+      }).returning({ id: subscriptions.id });
+      if (!created) throw new Error("SUBSCRIPTION_CREATION_FAILED");
+      const [payment] = await tx.insert(payments).values({
+        subscriptionId: created.id,
+        amount: price,
+        currency: plan.currency,
+        status: "PENDING",
+        provider: "MIDTRANS",
+        providerRef: orderId,
+      }).returning({ id: payments.id });
+      if (!payment) throw new Error("PAYMENT_CREATION_FAILED");
+      return { kind: "created", subscriptionId: created.id, paymentId: payment.id };
     });
   } catch (error) {
     if (error instanceof Error && error.message === "ACTIVE_PLAN_EXISTS") {
@@ -128,7 +137,7 @@ export async function POST(request: Request) {
 
   let response: Response;
   try {
-    response = await fetch(`${midtransBaseUrl()}/snap/v1/transactions`, {
+    response = await fetch(`${midtransBaseUrl(midtrans.isProduction)}/snap/v1/transactions`, {
       method: "POST",
       headers: {
         Authorization: midtransAuthorization(serverKey),
@@ -155,7 +164,7 @@ export async function POST(request: Request) {
       }),
     });
   } catch (error) {
-    await prisma.subscription.delete({ where: { id: checkout.subscriptionId } });
+    await db.delete(subscriptions).where(eq(subscriptions.id, checkout.subscriptionId));
     console.error("Could not reach Midtrans:", error);
     return Response.json({ error: "Layanan pembayaran tidak dapat dijangkau." }, { status: 502 });
   }
@@ -173,14 +182,12 @@ export async function POST(request: Request) {
     typeof result.token !== "string" ||
     !result.redirect_url.startsWith("https://")
   ) {
-    await prisma.subscription.delete({ where: { id: checkout.subscriptionId } });
+    await db.delete(subscriptions).where(eq(subscriptions.id, checkout.subscriptionId));
     console.error("Midtrans rejected a Snap transaction with status:", response.status);
     return Response.json({ error: "Midtrans gagal membuat halaman pembayaran." }, { status: 502 });
   }
 
-  await prisma.payment.update({
-    where: { id: checkout.paymentId },
-    data: { checkoutUrl: result.redirect_url },
-  });
+  await db.update(payments).set({ checkoutUrl: result.redirect_url })
+    .where(eq(payments.id, checkout.paymentId));
   return Response.json({ redirectUrl: result.redirect_url });
 }

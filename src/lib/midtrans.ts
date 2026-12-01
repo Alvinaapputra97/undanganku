@@ -1,13 +1,13 @@
 import "server-only";
 
-export function midtransBaseUrl() {
-  return process.env.MIDTRANS_IS_PRODUCTION === "true"
+export function midtransBaseUrl(isProduction: boolean) {
+  return isProduction
     ? "https://app.midtrans.com"
     : "https://app.sandbox.midtrans.com";
 }
 
-export function midtransApiBaseUrl() {
-  return process.env.MIDTRANS_IS_PRODUCTION === "true"
+export function midtransApiBaseUrl(isProduction: boolean) {
+  return isProduction
     ? "https://api.midtrans.com"
     : "https://api.sandbox.midtrans.com";
 }

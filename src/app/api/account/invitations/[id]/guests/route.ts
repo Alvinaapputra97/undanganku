@@ -1,9 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { getAccountSession } from "@/lib/account-auth";
+import { and, asc, count, desc, eq, gt, isNull, sql } from "drizzle-orm";
+import { getAccountSession, hasActiveAccountSubscription } from "@/lib/account-auth";
 import { isSameOrigin } from "@/lib/admin-auth";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { guestCheckIns, guests, invitations, subscriptionPlans, subscriptions } from "@/lib/db/schema";
 
 const guestSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -17,27 +18,36 @@ export async function GET(
 ) {
   const user = await getAccountSession();
   if (!user) return Response.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+  if (!(await hasActiveAccountSubscription(user.id))) {
+    return Response.json({ error: "Masa aktif paket berakhir. Perpanjang paket untuk mengelola tamu." }, { status: 402 });
+  }
   const { id } = await params;
-  const invitation = await prisma.invitation.findFirst({
-    where: { id, ownerId: user.id, deletedAt: null },
-    select: { id: true },
-  });
+  const [invitation] = await db.select({ id: invitations.id }).from(invitations).where(and(
+    eq(invitations.id, id), eq(invitations.ownerId, user.id), isNull(invitations.deletedAt),
+  )).limit(1);
   if (!invitation) return Response.json({ error: "Undangan tidak ditemukan." }, { status: 404 });
 
-  const guests = await prisma.guest.findMany({
-    where: { invitationId: id, deletedAt: null },
-    include: { checkIn: true },
-    orderBy: [{ checkIn: { checkedInAt: "desc" } }, { name: "asc" }],
-  });
+  const guestRows = await db.select({
+    id: guests.id,
+    name: guests.name,
+    phone: guests.phone,
+    token: guests.token,
+    maxCompanions: guests.maxCompanions,
+    attendeeCount: guestCheckIns.attendeeCount,
+    checkedInAt: guestCheckIns.checkedInAt,
+  }).from(guests)
+    .leftJoin(guestCheckIns, eq(guestCheckIns.guestId, guests.id))
+    .where(and(eq(guests.invitationId, id), isNull(guests.deletedAt)))
+    .orderBy(desc(guestCheckIns.checkedInAt), asc(guests.name));
   return Response.json({
-    guests: guests.map((guest) => ({
+    guests: guestRows.map((guest) => ({
       id: guest.id,
       name: guest.name,
       phone: guest.phone,
       token: guest.token,
       maxCompanions: guest.maxCompanions,
-      checkIn: guest.checkIn
-        ? { attendeeCount: guest.checkIn.attendeeCount, checkedInAt: guest.checkIn.checkedInAt.toISOString() }
+      checkIn: guest.checkedInAt
+        ? { attendeeCount: guest.attendeeCount ?? 1, checkedInAt: guest.checkedInAt.toISOString() }
         : null,
     })),
   });
@@ -66,36 +76,44 @@ export async function POST(
   const { id } = await params;
 
   try {
-    const guest = await prisma.$transaction(async (tx) => {
-      const invitation = await tx.invitation.findFirst({
-        where: { id, ownerId: user.id, deletedAt: null },
-        select: { id: true },
-      });
+    const guest = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT id FROM invitations WHERE id = ${id} AND "ownerId" = ${user.id} FOR UPDATE`);
+      const [invitation] = await tx.select({ id: invitations.id }).from(invitations).where(and(
+        eq(invitations.id, id), eq(invitations.ownerId, user.id), isNull(invitations.deletedAt),
+      )).limit(1);
       if (!invitation) throw new Error("INVITATION_NOT_FOUND");
 
-      const subscription = await tx.subscription.findFirst({
-        where: { userId: user.id, isActive: true, endsAt: { gt: new Date() } },
-        include: { plan: { select: { guestLimit: true } } },
-        orderBy: { endsAt: "desc" },
-      });
+      const [subscription] = await tx.select({ guestLimit: subscriptionPlans.guestLimit })
+        .from(subscriptions).innerJoin(subscriptionPlans, eq(subscriptions.planId, subscriptionPlans.id))
+        .where(and(
+          eq(subscriptions.userId, user.id),
+          eq(subscriptions.isActive, true),
+          gt(subscriptions.endsAt, new Date()),
+        ))
+        .orderBy(desc(subscriptions.endsAt)).limit(1);
       if (!subscription) throw new Error("ACTIVE_PLAN_REQUIRED");
 
-      const guestCount = await tx.guest.count({
-        where: { invitationId: id, deletedAt: null },
-      });
-      if (guestCount >= subscription.plan.guestLimit) throw new Error("GUEST_LIMIT_REACHED");
+      const [guestCount] = await tx.select({ count: count() }).from(guests).where(and(
+        eq(guests.invitationId, id), isNull(guests.deletedAt),
+      ));
+      if (guestCount.count >= subscription.guestLimit) throw new Error("GUEST_LIMIT_REACHED");
 
-      return tx.guest.create({
-        data: {
-          invitationId: id,
-          name: parsed.data.name,
-          phone: parsed.data.phone || null,
-          maxCompanions: parsed.data.maxCompanions,
-          token: randomBytes(32).toString("base64url"),
-        },
-        select: { id: true, name: true, phone: true, token: true, maxCompanions: true },
+      const [created] = await tx.insert(guests).values({
+        invitationId: id,
+        name: parsed.data.name,
+        phone: parsed.data.phone || null,
+        maxCompanions: parsed.data.maxCompanions,
+        token: randomBytes(32).toString("base64url"),
+      }).returning({
+        id: guests.id,
+        name: guests.name,
+        phone: guests.phone,
+        token: guests.token,
+        maxCompanions: guests.maxCompanions,
       });
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      if (!created) throw new Error("Guest was not created.");
+      return created;
+    });
     return Response.json({ guest: { ...guest, checkIn: null } }, { status: 201 });
   } catch (error) {
     if (error instanceof Error && error.message === "INVITATION_NOT_FOUND") {
@@ -106,9 +124,6 @@ export async function POST(
     }
     if (error instanceof Error && error.message === "GUEST_LIMIT_REACHED") {
       return Response.json({ error: "Kuota tamu plan sudah habis." }, { status: 409 });
-    }
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034") {
-      return Response.json({ error: "Data tamu berubah bersamaan. Muat ulang lalu coba lagi." }, { status: 409 });
     }
     console.error("Could not create account guest:", error);
     return Response.json({ error: "Tamu gagal disimpan." }, { status: 500 });

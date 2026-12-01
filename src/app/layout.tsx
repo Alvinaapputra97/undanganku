@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, DM_Sans } from "next/font/google";
+import SessionExpiryRedirect from "@/components/session-expiry-redirect";
 import "./globals.css";
+import "./adat-themes.css";
 
 const dmSans = DM_Sans({
   variable: "--font-dm-sans",
@@ -25,7 +27,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-scroll-behavior="smooth"
       className={`${dmSans.variable} ${cormorant.variable}`}
     >
-      <body>{children}</body>
+      <body>
+        {children}
+        <SessionExpiryRedirect />
+      </body>
     </html>
   );
 }

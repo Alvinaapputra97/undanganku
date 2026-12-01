@@ -1,8 +1,10 @@
 import { createHmac, randomInt } from "node:crypto";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { hashPassword, isSameOrigin, sessionSecret } from "@/lib/admin-auth";
 import { authEmailErrorMessage, isSmtpConfigured, sendAuthEmail } from "@/lib/email";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { emailRegistrationCodes, users } from "@/lib/db/schema";
 
 const requestSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -30,18 +32,18 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return Response.json({ error: parsed.error.issues[0]?.message ?? "Data pendaftaran tidak valid." }, { status: 400 });
   }
-  if (!isSmtpConfigured()) {
+  if (!(await isSmtpConfigured())) {
     return Response.json({ error: "Pendaftaran OTP belum aktif. Administrator perlu mengatur server SMTP." }, { status: 503 });
   }
 
   const email = parsed.data.email.toLowerCase();
-  const existingUser = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  const [existingUser] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
   if (existingUser) {
     return Response.json({ error: "Email sudah terdaftar. Silakan masuk." }, { status: 409 });
   }
 
   const now = new Date();
-  const previous = await prisma.emailRegistrationCode.findUnique({ where: { email } });
+  const [previous] = await db.select().from(emailRegistrationCodes).where(eq(emailRegistrationCodes.email, email)).limit(1);
   if (previous && previous.resendAfter > now) {
     return Response.json(
       { error: "Tunggu sebentar sebelum meminta kode baru." },
@@ -53,23 +55,24 @@ export async function POST(request: Request) {
   const codeHash = hashCode(email, code);
   const expiresAt = new Date(now.getTime() + 10 * 60 * 1000);
   const resendAfter = new Date(now.getTime() + 60 * 1000);
-  await prisma.emailRegistrationCode.upsert({
-    where: { email },
-    update: {
+  const name = parsed.data.name;
+  const passwordHash = hashPassword(parsed.data.password);
+  await db.insert(emailRegistrationCodes).values({
+    email,
+    name,
+    passwordHash,
+    codeHash,
+    expiresAt,
+    resendAfter,
+  }).onConflictDoUpdate({
+    target: emailRegistrationCodes.email,
+    set: {
       name: parsed.data.name,
-      passwordHash: hashPassword(parsed.data.password),
+      passwordHash,
       codeHash,
       expiresAt,
       resendAfter,
       attempts: 0,
-    },
-    create: {
-      email,
-      name: parsed.data.name,
-      passwordHash: hashPassword(parsed.data.password),
-      codeHash,
-      expiresAt,
-      resendAfter,
     },
   });
 
@@ -81,7 +84,8 @@ export async function POST(request: Request) {
       text: `Kode verifikasi pendaftaran Nusantara Wedding: ${code}. Kode berlaku 10 menit. Jangan bagikan kode ini kepada siapa pun.`,
     });
   } catch (error) {
-    await prisma.emailRegistrationCode.deleteMany({ where: { email, codeHash } });
+    await db.delete(emailRegistrationCodes)
+      .where(and(eq(emailRegistrationCodes.email, email), eq(emailRegistrationCodes.codeHash, codeHash)));
     console.error("Could not send registration verification email:", error);
     return Response.json({ error: authEmailErrorMessage(error) }, { status: 502 });
   }

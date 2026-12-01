@@ -1,0 +1,134 @@
+[
+  {
+    "id": "jawa-classic",
+    "name": "Jawa Klasik",
+    "category": "nusantara",
+    "region": "Jawa",
+    "description": "Nuansa keraton, batik kawung, dan kehangatan tradisi Jawa.",
+    "colors": { "primary": "#65432F", "secondary": "#C6A15B", "background": "#F7F0E5", "surface": "#FFFAF2", "text": "#34271F", "accent": "#A56B45" },
+    "layout": "traditional",
+    "ornament": "Batik Kawung",
+    "preview": "/images/themes/jawa-classic.svg"
+  },
+  {
+    "id": "bali-heritage",
+    "name": "Bali Heritage",
+    "category": "nusantara",
+    "region": "Bali",
+    "description": "Inspirasi ukiran Bali, bunga kamboja, dan warna keemasan.",
+    "colors": { "primary": "#7C2928", "secondary": "#D6A64F", "background": "#FFF5EA", "surface": "#FFFCF7", "text": "#382321", "accent": "#B86D45" },
+    "layout": "traditional",
+    "ornament": "Ukiran Bali",
+    "preview": "/images/themes/bali-heritage.svg"
+  },
+  {
+    "id": "minang-elegance",
+    "name": "Minang Elegance",
+    "category": "nusantara",
+    "region": "Sumatera Barat",
+    "description": "Terinspirasi rumah gadang dan kemewahan songket Minang.",
+    "colors": { "primary": "#8B252B", "secondary": "#D9B45B", "background": "#FBF1E8", "surface": "#FFFAF4", "text": "#382321", "accent": "#B87938" },
+    "layout": "traditional",
+    "ornament": "Pucuak Rabuang",
+    "preview": "/images/themes/minang-elegance.svg"
+  },
+  {
+    "id": "sunda-natural",
+    "name": "Sunda Natural",
+    "category": "nusantara",
+    "region": "Jawa Barat",
+    "description": "Hijau alam, bunga, dan sentuhan budaya Sunda yang lembut.",
+    "colors": { "primary": "#526B4D", "secondary": "#C5B78B", "background": "#F5F5EB", "surface": "#FFFFF8", "text": "#29372A", "accent": "#8B9B75" },
+    "layout": "traditional",
+    "ornament": "Floral Sunda",
+    "preview": "/images/themes/sunda-natural.svg"
+  },
+  {
+    "id": "bugis-royal",
+    "name": "Bugis Royal",
+    "category": "nusantara",
+    "region": "Sulawesi Selatan",
+    "description": "Karakter tegas kain sutra dan aksen emas Bugis.",
+    "colors": { "primary": "#352A28", "secondary": "#D5AC51", "background": "#F5EFE5", "surface": "#FFFCF6", "text": "#28211F", "accent": "#8D3434" },
+    "layout": "traditional",
+    "ornament": "Balo Renni",
+    "preview": "/images/themes/bugis-royal.svg"
+  },
+  {
+    "id": "batak-heritage",
+    "name": "Batak Heritage",
+    "category": "nusantara",
+    "region": "Sumatera Utara",
+    "description": "Motif geometris terinspirasi kain ulos dengan palet merah dan hitam.",
+    "colors": { "primary": "#762D2D", "secondary": "#D6B66B", "background": "#F5F0E8", "surface": "#FFFCF7", "text": "#292321", "accent": "#34302D" },
+    "layout": "traditional",
+    "ornament": "Gorga dan Ulos",
+    "preview": "/images/themes/batak-heritage.svg"
+  },
+  {
+    "id": "minimalist-elegant",
+    "name": "Minimalist Elegant",
+    "category": "modern",
+    "region": "Modern",
+    "description": "Ruang putih, tipografi editorial, dan komposisi bersih.",
+    "colors": { "primary": "#9B866C", "secondary": "#E8DED0", "background": "#FAF8F5", "surface": "#FFFFFF", "text": "#38332D", "accent": "#B8A58D" },
+    "layout": "modern",
+    "ornament": "Minimal line",
+    "preview": "/images/themes/minimalist-elegant.svg"
+  },
+  {
+    "id": "luxury-gold",
+    "name": "Luxury Gold",
+    "category": "modern",
+    "region": "Modern",
+    "description": "Tampilan mewah dengan hitam pekat dan aksen emas.",
+    "colors": { "primary": "#C5A45E", "secondary": "#6F5B35", "background": "#171513", "surface": "#24211D", "text": "#F5EBDD", "accent": "#E1C47D" },
+    "layout": "modern",
+    "ornament": "Gold frame",
+    "preview": "/images/themes/luxury-gold.svg"
+  },
+  {
+    "id": "botanical-garden",
+    "name": "Botanical Garden",
+    "category": "modern",
+    "region": "Modern",
+    "description": "Palet sage green, dedaunan, dan nuansa taman yang natural.",
+    "colors": { "primary": "#667A61", "secondary": "#D6DDC9", "background": "#F5F7F0", "surface": "#FFFFFF", "text": "#303B31", "accent": "#A6B294" },
+    "layout": "modern",
+    "ornament": "Botanical",
+    "preview": "/images/themes/botanical-garden.svg"
+  },
+  {
+    "id": "romantic-pastel",
+    "name": "Romantic Pastel",
+    "category": "modern",
+    "region": "Modern",
+    "description": "Warna blush, peach, dan nuansa romantis yang lembut.",
+    "colors": { "primary": "#B9787D", "secondary": "#F0D8D3", "background": "#FFF7F5", "surface": "#FFFFFF", "text": "#50383A", "accent": "#D9A49A" },
+    "layout": "modern",
+    "ornament": "Soft floral",
+    "preview": "/images/themes/romantic-pastel.svg"
+  },
+  {
+    "id": "royal-navy",
+    "name": "Royal Navy",
+    "category": "modern",
+    "region": "Modern",
+    "description": "Navy yang dalam dengan detail silver yang berkelas.",
+    "colors": { "primary": "#243B5A", "secondary": "#B9C2D0", "background": "#F2F5F9", "surface": "#FFFFFF", "text": "#202D40", "accent": "#7186A5" },
+    "layout": "modern",
+    "ornament": "Silver geometric",
+    "preview": "/images/themes/royal-navy.svg"
+  },
+  {
+    "id": "rustic-romance",
+    "name": "Rustic Romance",
+    "category": "modern",
+    "region": "Modern",
+    "description": "Terracotta, tekstur natural, dan suasana intimate outdoor.",
+    "colors": { "primary": "#A65F45", "secondary": "#D9B99B", "background": "#F8F1E9", "surface": "#FFFAF4", "text": "#49362D", "accent": "#B88968" },
+    "layout": "modern",
+    "ornament": "Dried flowers",
+    "preview": "/images/themes/rustic-romance.svg"
+  }
+]

@@ -1,0 +1,357 @@
+import "server-only";
+
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { sessionSecret } from "@/lib/admin-auth";
+import { db } from "@/lib/db";
+import { integrationSettings } from "@/lib/db/schema";
+import type { MediaStorageProvider } from "@/lib/media-storage-types";
+
+const SETTINGS_ID = "global";
+
+function encryptionKey() {
+  return createHash("sha256")
+    .update("nusantara-wedding:integration-settings:v1\0")
+    .update(sessionSecret())
+    .digest();
+}
+
+function encryptSecret(value: string) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+  return `v1:${iv.toString("base64url")}:${cipher.getAuthTag().toString("base64url")}:${encrypted.toString("base64url")}`;
+}
+
+function decryptSecret(value: string | null) {
+  if (!value) return null;
+  const [version, ivText, tagText, encryptedText] = value.split(":");
+  if (version !== "v1" || !ivText || !tagText || !encryptedText) {
+    throw new Error("Stored integration credential has an unsupported format.");
+  }
+
+  const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), Buffer.from(ivText, "base64url"));
+  decipher.setAuthTag(Buffer.from(tagText, "base64url"));
+  return Buffer.concat([
+    decipher.update(Buffer.from(encryptedText, "base64url")),
+    decipher.final(),
+  ]).toString("utf8");
+}
+
+async function loadStoredSettings() {
+  return db.query.integrationSettings.findFirst({
+    where: eq(integrationSettings.id, SETTINGS_ID),
+  });
+}
+
+type StoredSettings = Awaited<ReturnType<typeof loadStoredSettings>>;
+
+function smtpPortFromEnv() {
+  return Number(process.env.SMTP_PORT ?? "1025");
+}
+
+function resolveEmailTransportConfig(stored: StoredSettings) {
+  const useDatabase = stored?.smtpManaged ?? false;
+  return {
+    host: useDatabase ? stored?.smtpHost ?? "" : process.env.SMTP_HOST?.trim() ?? "",
+    port: useDatabase ? stored?.smtpPort ?? 1025 : smtpPortFromEnv(),
+    secure: useDatabase ? stored?.smtpSecure ?? false : process.env.SMTP_SECURE === "true",
+    user: useDatabase ? stored?.smtpUser ?? "" : process.env.SMTP_USER?.trim() ?? "",
+    password: useDatabase
+      ? decryptSecret(stored?.smtpPasswordEncrypted ?? null)
+      : process.env.SMTP_PASSWORD ?? "",
+    from: useDatabase ? stored?.authEmailFrom ?? "" : process.env.AUTH_EMAIL_FROM?.trim() ?? "",
+    managed: useDatabase,
+  };
+}
+
+function resolveMidtransConfig(stored: StoredSettings) {
+  const useDatabase = stored?.midtransManaged ?? false;
+  return {
+    serverKey: useDatabase
+      ? decryptSecret(stored?.midtransServerKeyEncrypted ?? null) ?? ""
+      : process.env.MIDTRANS_SERVER_KEY?.trim() ?? "",
+    clientKey: useDatabase ? decryptSecret(stored?.midtransClientKeyEncrypted ?? null) ?? "" : "",
+    isProduction: useDatabase
+      ? stored?.midtransIsProduction ?? false
+      : process.env.MIDTRANS_IS_PRODUCTION === "true",
+    managed: useDatabase,
+  };
+}
+
+function resolveMediaStorageProvider(stored: StoredSettings): MediaStorageProvider {
+  if (stored?.mediaStorageProvider === "vercel_blob") return "vercel_blob";
+  if (stored?.mediaStorageProvider === "s3_compatible") return "s3_compatible";
+  return "local";
+}
+
+function resolveVercelBlobToken(stored: StoredSettings) {
+  return decryptSecret(stored?.vercelBlobTokenEncrypted ?? null)
+    ?? process.env.BLOB_READ_WRITE_TOKEN?.trim()
+    ?? null;
+}
+
+function resolveS3Settings(stored: StoredSettings) {
+  return {
+    endpoint: stored?.s3Endpoint ?? "",
+    bucket: stored?.s3Bucket ?? "",
+    region: stored?.s3Region ?? "",
+    publicBaseUrl: stored?.s3PublicBaseUrl ?? "",
+    accessKeyId: decryptSecret(stored?.s3AccessKeyIdEncrypted ?? null) ?? "",
+    secretAccessKey: decryptSecret(stored?.s3SecretAccessKeyEncrypted ?? null) ?? "",
+    forcePathStyle: stored?.s3ForcePathStyle ?? true,
+  };
+}
+
+function isHttpsUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+export async function getEmailTransportConfig() {
+  return resolveEmailTransportConfig(await loadStoredSettings());
+}
+
+export async function getMidtransConfig() {
+  return resolveMidtransConfig(await loadStoredSettings());
+}
+
+export async function isMidtransEnabled() {
+  const stored = await loadStoredSettings();
+  return stored?.midtransEnabled ?? true;
+}
+
+export async function getMediaStorageProvider() {
+  return resolveMediaStorageProvider(await loadStoredSettings());
+}
+
+export type S3CompatibleMediaSettings = ReturnType<typeof resolveS3Settings>;
+
+export async function getMediaStorageConfig() {
+  const stored = await loadStoredSettings();
+  return {
+    provider: resolveMediaStorageProvider(stored),
+    vercelBlobToken: resolveVercelBlobToken(stored),
+    s3: resolveS3Settings(stored),
+  };
+}
+
+export async function getIntegrationSettingsSummary() {
+  const stored = await loadStoredSettings();
+  const email = resolveEmailTransportConfig(stored);
+  const midtrans = resolveMidtransConfig(stored);
+  const mediaStorageProvider = resolveMediaStorageProvider(stored);
+  const vercelBlobToken = resolveVercelBlobToken(stored);
+  const s3 = resolveS3Settings(stored);
+  const emailHasAuth = Boolean(email.user) === Boolean(email.password);
+  const s3Configured = Boolean(
+    isHttpsUrl(s3.endpoint) &&
+    s3.bucket &&
+    s3.region &&
+    isHttpsUrl(s3.publicBaseUrl) &&
+    s3.accessKeyId &&
+    s3.secretAccessKey,
+  );
+
+  return {
+    email: {
+      host: email.host,
+      port: email.port,
+      secure: email.secure,
+      user: email.user,
+      from: email.from,
+      hasPassword: Boolean(email.password),
+      configured:
+        Boolean(email.host && email.from && emailHasAuth) &&
+        Number.isInteger(email.port) &&
+        email.port > 0 &&
+        email.port <= 65535,
+      managed: email.managed,
+    },
+    midtrans: {
+      enabled: stored?.midtransEnabled ?? true,
+      isProduction: midtrans.isProduction,
+      hasServerKey: Boolean(midtrans.serverKey),
+      hasClientKey: Boolean(midtrans.clientKey),
+      configured: Boolean(midtrans.serverKey),
+      managed: midtrans.managed,
+    },
+    mediaStorage: {
+      provider: mediaStorageProvider,
+      localAvailable: process.env.VERCEL !== "1",
+      hasVercelBlobToken: Boolean(vercelBlobToken),
+      s3Endpoint: s3.endpoint,
+      s3Bucket: s3.bucket,
+      s3Region: s3.region,
+      s3PublicBaseUrl: s3.publicBaseUrl,
+      s3ForcePathStyle: s3.forcePathStyle,
+      hasS3Credentials: Boolean(s3.accessKeyId && s3.secretAccessKey),
+      configured: mediaStorageProvider === "local"
+        ? process.env.VERCEL !== "1"
+        : mediaStorageProvider === "vercel_blob"
+          ? Boolean(vercelBlobToken)
+          : s3Configured,
+      managed: Boolean(stored?.mediaStorageProvider),
+    },
+  };
+}
+
+export type IntegrationSettingsUpdate =
+  | {
+      service: "email";
+      host: string;
+      port: number;
+      secure: boolean;
+      user: string;
+      password?: string;
+      clearPassword?: boolean;
+      from: string;
+    }
+  | {
+      service: "midtrans";
+      enabled: boolean;
+      serverKey?: string;
+      clientKey?: string;
+      isProduction: boolean;
+    }
+  | {
+      service: "mediaStorage";
+      provider: MediaStorageProvider;
+      vercelBlobToken?: string;
+      clearVercelBlobToken?: boolean;
+      s3Endpoint: string;
+      s3Bucket: string;
+      s3Region: string;
+      s3PublicBaseUrl: string;
+      s3AccessKeyId?: string;
+      s3SecretAccessKey?: string;
+      s3ForcePathStyle: boolean;
+      clearS3Credentials?: boolean;
+    };
+
+export async function saveIntegrationSettings(input: IntegrationSettingsUpdate) {
+  if (input.service === "email") {
+    const stored = await loadStoredSettings();
+    const password = input.clearPassword
+      ? null
+      : input.password
+      ? encryptSecret(input.password)
+      : stored?.smtpManaged
+        ? undefined
+        : process.env.SMTP_PASSWORD
+          ? encryptSecret(process.env.SMTP_PASSWORD)
+          : undefined;
+    await db.insert(integrationSettings).values({
+        id: SETTINGS_ID,
+        smtpManaged: true,
+        smtpHost: input.host,
+        smtpPort: input.port,
+        smtpSecure: input.secure,
+        smtpUser: input.user || null,
+        smtpPasswordEncrypted: password ?? null,
+        authEmailFrom: input.from,
+      }).onConflictDoUpdate({
+        target: integrationSettings.id,
+        set: {
+        smtpManaged: true,
+        smtpHost: input.host,
+        smtpPort: input.port,
+        smtpSecure: input.secure,
+        smtpUser: input.user || null,
+        ...(input.clearPassword
+          ? { smtpPasswordEncrypted: null }
+          : password
+            ? { smtpPasswordEncrypted: password }
+            : {}),
+        authEmailFrom: input.from,
+        },
+      });
+    return;
+  }
+
+  if (input.service === "midtrans") {
+    const stored = await loadStoredSettings();
+    const serverKey = input.serverKey
+      ? encryptSecret(input.serverKey)
+      : stored?.midtransManaged
+        ? undefined
+        : process.env.MIDTRANS_SERVER_KEY?.trim()
+          ? encryptSecret(process.env.MIDTRANS_SERVER_KEY.trim())
+          : undefined;
+    const clientKey = input.clientKey ? encryptSecret(input.clientKey) : undefined;
+    await db.insert(integrationSettings).values({
+        id: SETTINGS_ID,
+        midtransEnabled: input.enabled,
+        midtransManaged: true,
+        midtransServerKeyEncrypted: serverKey ?? null,
+        midtransClientKeyEncrypted: clientKey ?? null,
+        midtransIsProduction: input.isProduction,
+      }).onConflictDoUpdate({
+        target: integrationSettings.id,
+        set: {
+        midtransEnabled: input.enabled,
+        midtransManaged: true,
+        ...(serverKey ? { midtransServerKeyEncrypted: serverKey } : {}),
+        ...(clientKey ? { midtransClientKeyEncrypted: clientKey } : {}),
+        midtransIsProduction: input.isProduction,
+        },
+      });
+    return;
+  }
+
+  const vercelBlobToken = input.clearVercelBlobToken
+    ? null
+    : input.vercelBlobToken?.trim()
+      ? encryptSecret(input.vercelBlobToken.trim())
+      : undefined;
+  const s3AccessKeyId = input.clearS3Credentials
+    ? null
+    : input.s3AccessKeyId?.trim()
+      ? encryptSecret(input.s3AccessKeyId.trim())
+      : undefined;
+  const s3SecretAccessKey = input.clearS3Credentials
+    ? null
+    : input.s3SecretAccessKey?.trim()
+      ? encryptSecret(input.s3SecretAccessKey.trim())
+      : undefined;
+  const s3Settings = {
+    s3Endpoint: input.s3Endpoint.trim() || null,
+    s3Bucket: input.s3Bucket.trim() || null,
+    s3Region: input.s3Region.trim() || null,
+    s3PublicBaseUrl: input.s3PublicBaseUrl.trim() || null,
+    s3ForcePathStyle: input.s3ForcePathStyle,
+  };
+
+  await db.insert(integrationSettings).values({
+    id: SETTINGS_ID,
+    mediaStorageProvider: input.provider,
+    vercelBlobTokenEncrypted: vercelBlobToken ?? null,
+    s3AccessKeyIdEncrypted: s3AccessKeyId ?? null,
+    s3SecretAccessKeyEncrypted: s3SecretAccessKey ?? null,
+    ...s3Settings,
+  }).onConflictDoUpdate({
+    target: integrationSettings.id,
+    set: {
+      mediaStorageProvider: input.provider,
+      ...s3Settings,
+      ...(input.clearVercelBlobToken
+        ? { vercelBlobTokenEncrypted: null }
+        : vercelBlobToken
+          ? { vercelBlobTokenEncrypted: vercelBlobToken }
+          : {}),
+      ...(input.clearS3Credentials
+        ? {
+            s3AccessKeyIdEncrypted: null,
+            s3SecretAccessKeyEncrypted: null,
+          }
+        : {
+            ...(s3AccessKeyId ? { s3AccessKeyIdEncrypted: s3AccessKeyId } : {}),
+            ...(s3SecretAccessKey ? { s3SecretAccessKeyEncrypted: s3SecretAccessKey } : {}),
+          }),
+    },
+  });
+}

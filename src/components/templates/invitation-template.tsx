@@ -1,0 +1,565 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/ui/native-select";
+import Image from "next/image";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import {
+  CalendarDays,
+  Clock3,
+  Copy,
+  ExternalLink,
+  Gift,
+  Heart,
+  MapPin,
+  Music2,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import styles from "./invitation-template.module.css";
+import type { StarterTemplate } from "@/lib/starter-templates";
+
+export type InvitationTemplateData = {
+  title: string;
+  slug: string | null;
+  rsvpEnabled: boolean;
+  wishesEnabled: boolean;
+  wishes: { id: string; name: string; message: string; attendance: string }[];
+  brideName: string;
+  brideNickname: string | null;
+  groomName: string;
+  groomNickname: string | null;
+  brideFather: string | null;
+  brideMother: string | null;
+  groomFather: string | null;
+  groomMother: string | null;
+  date: string;
+  createdAt: string;
+  openingMessage: string | null;
+  description: string | null;
+  loveStory: string | null;
+  coverImage: string | null;
+  coupleImage: string | null;
+  brideImage: string | null;
+  groomImage: string | null;
+  greetingName: string | null;
+  musicUrl: string | null;
+  adatKey: string | null;
+  adatRitesEnabled: boolean;
+  adatRites: { id: string; title: string; description: string }[];
+  stories: { id: string; title: string; date: string | null; description: string }[];
+  events: {
+    id: string;
+    name: string;
+    startsAt: string;
+    venueName: string | null;
+    address: string | null;
+    mapsUrl: string | null;
+  }[];
+  photos: { id: string; url: string; altText: string | null; kind: string }[];
+  gifts: {
+    id: string;
+    bankName: string | null;
+    accountName: string | null;
+    accountNumber: string | null;
+  }[];
+};
+
+type ThemeVariables = CSSProperties & {
+  "--primary": string;
+  "--secondary": string;
+  "--background": string;
+  "--surface": string;
+  "--ink": string;
+  "--accent": string;
+  "--font-cormorant"?: string;
+};
+
+type CountdownParts = { days: number; hours: number; minutes: number; seconds: number };
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(value));
+}
+
+function formatDateTime(value: string) {
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "full",
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(value));
+}
+
+function familyLine(role: "Putra" | "Putri", father: string | null, mother: string | null) {
+  if (!father && !mother) return null;
+  const parents = [father && `Bapak ${father}`, mother && `Ibu ${mother}`].filter(Boolean).join(" dan ");
+  return `${role} dari ${parents}`;
+}
+
+export default function InvitationTemplate({
+  invitation,
+  theme,
+  preview = false,
+  embedded = false,
+}: {
+  invitation: InvitationTemplateData;
+  theme: StarterTemplate;
+  preview?: boolean;
+  embedded?: boolean;
+}) {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [opened, setOpened] = useState(preview);
+  const [countdown, setCountdown] = useState<CountdownParts | null>(null);
+  const [musicPlaying, setMusicPlaying] = useState(false);
+  const [musicPausedByUser, setMusicPausedByUser] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [rsvpStatus, setRsvpStatus] = useState<"" | "ATTENDING" | "NOT_ATTENDING">("");
+  const [rsvpName, setRsvpName] = useState("");
+  const [rsvpWish, setRsvpWish] = useState("");
+  const [rsvpPending, setRsvpPending] = useState(false);
+  const [rsvpMessage, setRsvpMessage] = useState("");
+  const [rsvpError, setRsvpError] = useState("");
+  const [wishes, setWishes] = useState(invitation.wishes);
+
+  const style: ThemeVariables = {
+    "--primary": theme.adatKey ? "var(--wi-accent)" : theme.colors.primary,
+    "--secondary": theme.adatKey ? "var(--wi-accent-2)" : theme.colors.secondary,
+    "--background": theme.adatKey ? "var(--wi-bg)" : theme.colors.background,
+    "--surface": theme.adatKey ? "var(--wi-surface)" : theme.colors.surface,
+    "--ink": theme.adatKey ? "var(--wi-ink)" : theme.colors.text,
+    "--accent": theme.adatKey ? "var(--wi-heading)" : theme.colors.accent,
+    ...(theme.adatKey ? { "--font-cormorant": "var(--wi-font-display)" } : {}),
+  };
+  const bride = invitation.brideNickname || invitation.brideName;
+  const groom = invitation.groomNickname || invitation.groomName;
+  const displayDate = invitation.events[0]?.startsAt ?? invitation.date ?? invitation.createdAt;
+  const coverImage = invitation.coverImage || "/images/joglo-cover.svg";
+  const coupleImage = invitation.coupleImage || coverImage;
+  const photoSections = [
+    { kind: "PREWEDDING", title: "Foto Prewedding" },
+    { kind: "GALLERY", title: "Galeri Bahagia" },
+    { kind: "OTHER", title: "Foto Lainnya" },
+  ].map((section) => ({
+    ...section,
+    photos: invitation.photos.filter((photo) => photo.kind === section.kind),
+  })).filter((section) => section.photos.length > 0);
+  const Container = embedded ? "div" : "main";
+
+  useEffect(() => {
+    const target = new Date(displayDate).getTime();
+    const updateCountdown = () => {
+      const remaining = Math.max(0, target - Date.now());
+      setCountdown({
+        days: Math.floor(remaining / 86_400_000),
+        hours: Math.floor((remaining % 86_400_000) / 3_600_000),
+        minutes: Math.floor((remaining % 3_600_000) / 60_000),
+        seconds: Math.floor((remaining % 60_000) / 1_000),
+      });
+    };
+    updateCountdown();
+    const timer = window.setInterval(updateCountdown, 1_000);
+    return () => window.clearInterval(timer);
+  }, [displayDate]);
+
+  async function submitRsvp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!invitation.slug) return;
+    if (!rsvpStatus) {
+      setRsvpError("Pilih konfirmasi kehadiran.");
+      return;
+    }
+    setRsvpPending(true);
+    setRsvpMessage("");
+    setRsvpError("");
+    try {
+      const response = await fetch(`/api/public/invitations/${encodeURIComponent(invitation.slug)}/rsvp`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: rsvpName,
+          status: rsvpStatus,
+          message: rsvpWish,
+        }),
+      });
+      const result = (await response.json()) as {
+        error?: unknown;
+        rsvp?: {
+          id: string;
+          name: string;
+          status: "ATTENDING" | "NOT_ATTENDING";
+          message: string | null;
+        };
+      };
+      if (!response.ok || !result.rsvp) {
+        throw new Error(typeof result.error === "string" ? result.error : "RSVP gagal disimpan.");
+      }
+      const savedRsvp = result.rsvp;
+      const savedMessage = savedRsvp.message;
+      if (savedMessage) {
+        setWishes((current) => [{
+          id: savedRsvp.id,
+          name: savedRsvp.name,
+          message: savedMessage,
+          attendance: savedRsvp.status,
+        }, ...current]);
+      }
+      setRsvpMessage("Konfirmasi kehadiran berhasil disimpan.");
+      setRsvpStatus("");
+      setRsvpName("");
+      setRsvpWish("");
+    } catch (submitError) {
+      setRsvpError(submitError instanceof Error ? submitError.message : "RSVP gagal disimpan.");
+    } finally {
+      setRsvpPending(false);
+    }
+  }
+
+  async function toggleMusic() {
+    const audio = audioRef.current;
+    if (!audio) return;
+    setStatusMessage("");
+    if (audio.paused) {
+      setMusicPausedByUser(false);
+      try {
+        await audio.play();
+      } catch {
+        setStatusMessage("Musik belum dapat diputar. Coba tekan tombol musik lagi.");
+      }
+    } else {
+      setMusicPausedByUser(true);
+      audio.pause();
+    }
+  }
+
+  async function openInvitation() {
+    setOpened(true);
+    const audio = audioRef.current;
+    if (!audio || !audio.paused || musicPausedByUser) return;
+    try {
+      await audio.play();
+    } catch {
+      setStatusMessage("Musik belum dapat diputar. Gunakan tombol musik untuk mencoba lagi.");
+    }
+  }
+
+  async function copyAccountNumber(accountNumber: string) {
+    setStatusMessage("");
+    try {
+      await navigator.clipboard.writeText(accountNumber);
+    } catch {
+      setStatusMessage("Nomor rekening tidak dapat disalin otomatis. Silakan salin secara manual.");
+    }
+  }
+
+  return (
+    <Container
+      className={`${styles.invite} ${theme.layout === "modern" ? styles.modern : ""} ${theme.adatKey ? "wi-root" : ""}`}
+      data-adat={theme.adatKey}
+      style={style}
+    >
+      {invitation.musicUrl && (
+        <audio
+          ref={audioRef}
+          src={invitation.musicUrl}
+          loop
+          preload="none"
+          onPlay={() => setMusicPlaying(true)}
+          onPause={() => setMusicPlaying(false)}
+          onError={() => {
+            setMusicPlaying(false);
+            setStatusMessage("Musik undangan gagal dimuat.");
+          }}
+        />
+      )}
+
+      {!opened ? (
+        <section className={styles.cover}>
+          <Image src={coverImage} alt="" fill priority unoptimized className={styles.coverImage} />
+          <div className={styles.coverShade} />
+          <div className={styles.coverInner}>
+            <Heart className={styles.coverHeart} aria-hidden="true" />
+            <p className={styles.eyebrow}>The Wedding Of</p>
+            <h1>{bride} <i>&amp;</i> {groom}</h1>
+            <p className={styles.coverDate}>{formatDate(displayDate)}</p>
+            <p className={styles.coverSubtitle}>{invitation.title}</p>
+            {invitation.greetingName && <p className={styles.greeting}>Kepada Yth. {invitation.greetingName}</p>}
+            {invitation.openingMessage && <p className={styles.openingMessage}>{invitation.openingMessage}</p>}
+            <Button type="button" className={styles.primaryButton} onClick={() => void openInvitation()}>
+              {invitation.musicUrl ? <Music2 size={16} /> : <Heart size={16} />}
+              Buka Undangan
+            </Button>
+            <span className={styles.themeCaption}>{theme.name} · {theme.ornament}</span>
+          </div>
+        </section>
+      ) : (
+        <>
+          <nav className={styles.inviteNav}>
+            <span>{bride} &amp; {groom}</span>
+            <span className={styles.eyebrow}>{theme.name}</span>
+          </nav>
+
+          <section className={styles.hero}>
+            <p className={styles.eyebrow}>You are invited to celebrate</p>
+            <h1>{bride}<i> &amp; </i>{groom}</h1>
+            <p className={styles.muted}>
+              {invitation.brideName} <span>♥</span> {invitation.groomName}
+            </p>
+            <div className={styles.heroImageWrap}>
+              <Image src={coupleImage} alt={`Foto ${bride} dan ${groom}`} fill priority unoptimized className={styles.heroImage} />
+            </div>
+            <p className={styles.dateLine}>{formatDate(displayDate)}</p>
+            {countdown && (
+              <div className={styles.countdown}>
+                <div className={styles.countdownValues}>
+                  {([
+                    ["Hari", countdown.days],
+                    ["Jam", countdown.hours],
+                    ["Menit", countdown.minutes],
+                    ["Detik", countdown.seconds],
+                  ] as const).map(([label, value]) => (
+                    <div className={styles.countdownUnit} key={label}>
+                      <strong>{String(value).padStart(2, "0")}</strong>
+                      <span>{label}</span>
+                    </div>
+                  ))}
+                </div>
+                <span>HARI MENUJU HARI BAHAGIA</span>
+              </div>
+            )}
+          </section>
+
+          <section className={styles.section}>
+            <p className={styles.eyebrow}>The Couple</p>
+            <h2>Dengan penuh rasa syukur</h2>
+            <div className={styles.coupleGrid}>
+              <article>
+                {invitation.brideImage && (
+                  <div className={styles.couplePortrait}>
+                    <Image src={invitation.brideImage} alt={`Foto ${bride}`} fill unoptimized />
+                  </div>
+                )}
+                <Heart aria-hidden="true" />
+                <h3>{invitation.brideName}</h3>
+                {familyLine("Putri", invitation.brideFather, invitation.brideMother) && (
+                  <p>{familyLine("Putri", invitation.brideFather, invitation.brideMother)}</p>
+                )}
+              </article>
+              <article>
+                {invitation.groomImage && (
+                  <div className={styles.couplePortrait}>
+                    <Image src={invitation.groomImage} alt={`Foto ${groom}`} fill unoptimized />
+                  </div>
+                )}
+                <Heart aria-hidden="true" />
+                <h3>{invitation.groomName}</h3>
+                {familyLine("Putra", invitation.groomFather, invitation.groomMother) && (
+                  <p>{familyLine("Putra", invitation.groomFather, invitation.groomMother)}</p>
+                )}
+              </article>
+            </div>
+          </section>
+
+          {invitation.description && (
+            <section className={styles.quoteSection}>
+              <span className={styles.ornament} aria-hidden="true">✦</span>
+              <p>{invitation.description}</p>
+              <small>Kata Pengantar · Dengan penuh rasa syukur dan kebahagiaan</small>
+            </section>
+          )}
+
+          {invitation.events.length > 0 && (
+            <section className={`${styles.section} ${styles.eventSection}`}>
+              <p className={styles.eyebrow}>Save The Date</p>
+              <h2>Rangkaian Acara</h2>
+              <div className={styles.eventGrid}>
+                {invitation.events.map((event, index) => (
+                  <article
+                    className={`${styles.eventCard} ${invitation.events.length % 2 === 1 && index === invitation.events.length - 1 ? styles.centeredOddEventCard : ""}`}
+                    key={event.id}
+                  >
+                    <CalendarDays aria-hidden="true" />
+                    <h3>{event.name}</h3>
+                    <p><Clock3 size={14} />{formatDateTime(event.startsAt)} WIB</p>
+                    {event.venueName && <p><MapPin size={14} />{event.venueName}</p>}
+                    {event.address && <p className={styles.eventAddress}>{event.address}</p>}
+                    {event.mapsUrl && (
+                      <a href={event.mapsUrl} target="_blank" rel="noreferrer">
+                        Lihat Lokasi <ExternalLink size={14} />
+                      </a>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {invitation.adatRitesEnabled && invitation.adatRites.length > 0 && (
+            <section className={`${styles.section} ${styles.adatSection}`} data-adat={invitation.adatKey ?? "custom"}>
+              <p className={styles.eyebrow}>Tradisi &amp; Budaya</p>
+              <h2>Rangkaian Adat</h2>
+              <ol className={styles.adatRiteList}>
+                {invitation.adatRites.map((rite, index) => (
+                  <li className={styles.adatRite} key={rite.id}>
+                    <span className={styles.adatRiteMarker}>{String(index + 1).padStart(2, "0")}</span>
+                    <div>
+                      <h3>{rite.title}</h3>
+                      {rite.description && <p>{rite.description}</p>}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          {(invitation.loveStory || invitation.stories.length > 0) && (
+            <section className={styles.section}>
+              <p className={styles.eyebrow}>Our Journey</p>
+              <h2>Kisah Kami</h2>
+              {invitation.loveStory && <p className={styles.loveStory}>{invitation.loveStory}</p>}
+              {invitation.stories.length > 0 && (
+                <div className={styles.storyList}>
+                  {invitation.stories.map((story, index) => (
+                    <article className={styles.story} key={story.id}>
+                      <span>{String(index + 1).padStart(2, "0")}</span>
+                      <div>
+                        {story.date && <small>{formatDate(story.date)}</small>}
+                        <h3>{story.title}</h3>
+                        <p>{story.description}</p>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {photoSections.map((section) => (
+            <section className={styles.section} key={section.kind}>
+              <p className={styles.eyebrow}>Our Moments</p>
+              <h2>{section.title}</h2>
+              <div className={styles.gallery}>
+                {section.photos.map((photo) => (
+                  <div className={styles.galleryImage} key={photo.id}>
+                    <Image src={photo.url} alt={photo.altText || `Foto ${bride} dan ${groom}`} fill unoptimized />
+                  </div>
+                ))}
+              </div>
+            </section>
+          ))}
+
+          {invitation.gifts.length > 0 && (
+            <section className={`${styles.section} ${styles.giftSection}`}>
+              <Gift size={28} aria-hidden="true" />
+              <h2>Wedding Gift</h2>
+              <p>Doa restu Anda merupakan hadiah terindah bagi kami.</p>
+              <div className={styles.giftGrid}>
+                {invitation.gifts.map((gift, index) => (
+                  <article
+                    className={`${styles.bankCard} ${invitation.gifts.length % 2 === 1 && index === invitation.gifts.length - 1 ? styles.centeredOddGiftCard : ""}`}
+                    key={gift.id}
+                  >
+                    {gift.bankName && <b>{gift.bankName}</b>}
+                    {gift.accountNumber && (
+                      <>
+                        <strong>{gift.accountNumber}</strong>
+                        <Button type="button" onClick={() => void copyAccountNumber(gift.accountNumber ?? "")}>
+                          <Copy size={14} /> Salin nomor rekening
+                        </Button>
+                      </>
+                    )}
+                    {gift.accountName && <span>{gift.accountName}</span>}
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {invitation.rsvpEnabled && (
+            <section className={`${styles.section} ${styles.rsvpSection}`}>
+              <p className={styles.eyebrow}>Konfirmasi Kehadiran</p>
+              <h2>RSVP</h2>
+              {invitation.slug ? (
+                <form onSubmit={(event) => void submitRsvp(event)} className={styles.rsvpForm}>
+                  <label>
+                    Nama atau nama samaran
+                    <Input required minLength={1} maxLength={120} value={rsvpName} onChange={(event) => setRsvpName(event.target.value)} placeholder="Ketik nama yang ingin ditampilkan" />
+                  </label>
+                  <label>
+                    Konfirmasi kehadiran
+                    <NativeSelect required value={rsvpStatus} onChange={(event) => setRsvpStatus(event.target.value as "" | "ATTENDING" | "NOT_ATTENDING")}>
+                      <option value="" disabled>Pilih status kehadiran</option>
+                      <option value="ATTENDING">Hadir</option>
+                      <option value="NOT_ATTENDING">Tidak hadir</option>
+                    </NativeSelect>
+                  </label>
+                  <label>
+                    Ucapan dan Doa (opsional)
+                    <Textarea value={rsvpWish} onChange={(event) => setRsvpWish(event.target.value)} maxLength={1000} rows={3} />
+                  </label>
+                  <p className={styles.emptyState}>Ucapan dan doa yang dikirim akan tampil di bagian Ucapan &amp; Doa.</p>
+                  {rsvpError && <p className={styles.formError} role="alert">{rsvpError}</p>}
+                  {rsvpMessage && <p className={styles.formSuccess} role="status">{rsvpMessage}</p>}
+                  <Button type="submit" disabled={rsvpPending}>
+                    {rsvpPending ? "Menyimpan..." : "Kirim RSVP"}
+                  </Button>
+                </form>
+              ) : preview ? (
+                <div className={styles.rsvpForm}>
+                  <p>Form RSVP akan tampil pada tautan personal tamu.</p>
+                  <Button type="button" disabled>Kirim RSVP</Button>
+                </div>
+              ) : (
+                <p className={styles.emptyState}>Gunakan tautan undangan personal dari pasangan untuk mengisi RSVP.</p>
+              )}
+            </section>
+          )}
+
+          {(invitation.wishesEnabled || invitation.rsvpEnabled) && (
+            <section className={`${styles.section} ${styles.wishesSection}`}>
+              <p className={styles.eyebrow}>Ucapan &amp; Doa</p>
+              <h2>Doa dan Ucapan</h2>
+              {wishes.length > 0 ? (
+                <div className={styles.wishesList}>
+                  {wishes.map((wish) => (
+                    <article className={styles.wishCard} key={wish.id}>
+                      <p>{wish.message}</p>
+                      <strong>{wish.name}</strong>
+                    </article>
+                  ))}
+                </div>
+              ) : (
+                <p className={styles.emptyState}>Belum ada ucapan. Doa dan ucapan tamu akan muncul di sini.</p>
+              )}
+            </section>
+          )}
+
+          <footer className={styles.footer}>
+            <Heart aria-hidden="true" />
+            <h2>{bride} &amp; {groom}</h2>
+            <p>Terima kasih atas doa dan kehadiran Anda.</p>
+            <small>Made with love · {theme.name}</small>
+          </footer>
+        </>
+      )}
+
+      {invitation.musicUrl && (
+        <Button
+          type="button"
+          onClick={() => void toggleMusic()}
+          aria-label={musicPlaying ? "Matikan musik undangan" : "Putar musik undangan"}
+          title={musicPlaying ? "Jeda musik" : "Putar musik"}
+          className={styles.musicButton}
+        >
+          {musicPlaying ? <Volume2 size={20} /> : <VolumeX size={20} />}
+        </Button>
+      )}
+      {statusMessage && <p className={styles.statusMessage} role="status">{statusMessage}</p>}
+    </Container>
+  );
+}

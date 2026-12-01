@@ -1,25 +1,28 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
+import { desc, isNull } from "drizzle-orm";
 import AdminNav from "../admin-nav";
 import GuestbookManager from "./guestbook-manager";
 import { getAdminSession } from "@/lib/admin-auth";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { invitations } from "@/lib/db/schema";
 
 async function GuestbookAdminContent() {
   await connection();
   const admin = await getAdminSession();
   if (!admin) redirect("/admin/login");
 
-  const invitations = await prisma.invitation.findMany({
-    where: { deletedAt: null },
-    select: { id: true, title: true, slug: true },
-    orderBy: { createdAt: "desc" },
+  const invitationRows = await db.query.invitations.findMany({
+    where: isNull(invitations.deletedAt),
+    columns: { id: true, title: true, slug: true },
+    with: { owner: { columns: { name: true, email: true } } },
+    orderBy: [desc(invitations.createdAt)],
   });
   return (
     <>
       <AdminNav />
-      <GuestbookManager initialInvitations={invitations} />
+      <GuestbookManager initialInvitations={invitationRows} />
     </>
   );
 }

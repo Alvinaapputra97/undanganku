@@ -1,13 +1,15 @@
-import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { isUniqueViolation } from "@/lib/db";
+import { db } from "@/lib/db";
+import { subscriptionPlans } from "@/lib/db/schema";
 import { getAdminSession, isSameOrigin } from "@/lib/admin-auth";
-import { prisma } from "@/lib/prisma";
 
 const createPlanSchema = z.object({
   name: z.string().trim().min(2).max(80),
   description: z.string().trim().max(500).nullable(),
   guestLimit: z.number().int().min(1).max(100_000),
   interval: z.enum(["MONTH", "YEAR"]),
+  invitationLimit: z.number().int().min(1).max(10_000).nullable().optional(),
   price: z.number().int().min(0).max(1_000_000_000),
   isActive: z.boolean(),
 });
@@ -51,18 +53,17 @@ export async function POST(request: Request) {
   }
 
   try {
-    const plan = await prisma.subscriptionPlan.create({
-      data: {
-        ...parsed.data,
-        description: parsed.data.description || null,
-        currency: "IDR",
-        slug: `${baseSlug}-${parsed.data.guestLimit}-${parsed.data.interval.toLowerCase()}`,
-      },
-      select: { id: true, name: true, slug: true },
-    });
+    const [plan] = await db.insert(subscriptionPlans).values({
+      ...parsed.data,
+      invitationLimit: parsed.data.interval === "MONTH" ? 1 : parsed.data.invitationLimit ?? null,
+      description: parsed.data.description || null,
+      currency: "IDR",
+      slug: `${baseSlug}-${parsed.data.guestLimit}-${parsed.data.interval.toLowerCase()}`,
+    }).returning({ id: subscriptionPlans.id, name: subscriptionPlans.name, slug: subscriptionPlans.slug });
+    if (!plan) throw new Error("Subscription plan was not created.");
     return Response.json({ plan }, { status: 201 });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if (isUniqueViolation(error)) {
       return Response.json({ error: "Nama paket sudah digunakan. Pilih nama yang berbeda." }, { status: 409 });
     }
     console.error("Could not create subscription plan:", error);

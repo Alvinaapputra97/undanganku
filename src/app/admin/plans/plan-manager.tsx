@@ -1,5 +1,9 @@
 "use client";
 
+import { sessionFetch } from "@/lib/session-fetch";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -7,6 +11,7 @@ type Plan = {
   id: string;
   name: string;
   guestLimit: number;
+  invitationLimit: number | null;
   interval: string;
   price: number;
   currency: string;
@@ -20,6 +25,7 @@ type Plan = {
 
 type PlanDraft = {
   price: string;
+  invitationLimit: string;
   isActive: boolean;
   discountType: "" | "PERCENT" | "FIXED";
   discountValue: string;
@@ -37,6 +43,7 @@ function localDateTime(value: Date | string | null) {
 function toDraft(plan: Plan): PlanDraft {
   return {
     price: String(plan.price),
+    invitationLimit: plan.invitationLimit === null ? "" : String(plan.invitationLimit),
     isActive: plan.isActive,
     discountType: plan.discountType === "PERCENT" || plan.discountType === "FIXED" ? plan.discountType : "",
     discountValue: plan.discountValue === null ? "" : String(plan.discountValue),
@@ -65,7 +72,7 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
     const form = event.currentTarget;
     const formData = new FormData(form);
     try {
-      const response = await fetch("/api/admin/plans", {
+      const response = await sessionFetch("/api/admin/plans", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -73,6 +80,9 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
           description: formData.get("description"),
           guestLimit: Number(formData.get("guestLimit")),
           interval: formData.get("interval"),
+          invitationLimit: String(formData.get("invitationLimit") ?? "").trim()
+            ? Number(formData.get("invitationLimit"))
+            : null,
           price: Number(formData.get("price")),
           isActive: formData.get("isActive") === "on",
         }),
@@ -103,11 +113,14 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
     setSavingId(plan.id);
     try {
       const draft = drafts[plan.id];
-      const response = await fetch(`/api/admin/plans/${plan.id}`, {
+      const response = await sessionFetch(`/api/admin/plans/${plan.id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           price: Number(draft.price),
+          invitationLimit: plan.interval === "MONTH"
+            ? 1
+            : draft.invitationLimit.trim() ? Number(draft.invitationLimit) : null,
           isActive: draft.isActive,
           discountType: draft.discountType || null,
           discountValue: draft.discountType ? Number(draft.discountValue) : null,
@@ -139,33 +152,36 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
         <p className="mt-1 text-xs text-[#827866]">Paket akan tampil ke pelanggan jika diaktifkan dan harganya lebih dari Rp0.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className="block text-sm">Nama paket
-            <input name="name" required minLength={2} maxLength={80} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" placeholder="Contoh: Paket Premium" />
+            <Input name="name" required minLength={2} maxLength={80} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" placeholder="Contoh: Paket Premium" />
           </label>
           <label className="block text-sm">Kuota undangan tamu
-            <input name="guestLimit" type="number" min={1} max={100000} required defaultValue={100} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" />
+            <Input name="guestLimit" type="number" min={1} max={100000} required defaultValue={100} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" />
           </label>
           <label className="block text-sm">Periode
-            <select name="interval" defaultValue="MONTH" className="mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3 py-2.5">
+            <NativeSelect name="interval" defaultValue="MONTH" className="mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3 py-2.5">
               <option value="MONTH">Bulanan</option>
               <option value="YEAR">Tahunan</option>
-            </select>
+            </NativeSelect>
+          </label>
+          <label className="block text-sm">Batas undangan tahunan
+            <Input name="invitationLimit" type="number" min={1} max={10000} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" placeholder="Kosong = unlimited" />
           </label>
           <label className="block text-sm">Harga normal (IDR)
-            <input name="price" type="number" min={0} max={1000000000} step={1000} required defaultValue={0} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" />
+            <Input name="price" type="number" min={0} max={1000000000} step={1000} required defaultValue={0} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" />
           </label>
           <label className="block text-sm sm:col-span-2">Deskripsi
-            <input name="description" maxLength={500} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" placeholder="Manfaat dan detail paket (opsional)" />
+            <Input name="description" maxLength={500} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" placeholder="Manfaat dan detail paket (opsional)" />
           </label>
           <label className="flex items-center gap-2 text-sm">
-            <input name="isActive" type="checkbox" />
+            <Input name="isActive" type="checkbox" />
             Langsung aktifkan
           </label>
         </div>
         {createError && <p role="alert" className="mt-3 text-sm text-red-700">{createError}</p>}
         {createNotice && <p role="status" className="mt-3 text-sm text-green-800">{createNotice}</p>}
-        <button disabled={createPending} className="mt-4 rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+        <Button disabled={createPending} className="mt-4 rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
           {createPending ? "Membuat paket..." : "Buat paket"}
-        </button>
+        </Button>
       </form>
       <div className="mt-6 space-y-4">
         <h2 className="font-semibold">Paket tersedia ({plans.length})</h2>
@@ -177,19 +193,35 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
                 <div>
                 <h2 className="font-semibold">{plan.name}</h2>
                 <p className="mt-1 text-xs text-[#827866]">{plan.guestLimit} tamu personal · {plan.interval === "YEAR" ? "12 bulan" : "1 bulan"}</p>
+                <p className="mt-1 text-xs text-[#827866]">
+                  {plan.interval === "MONTH" ? "Maksimal 1 undangan" : plan.invitationLimit === null ? "Undangan unlimited" : `Maksimal ${plan.invitationLimit} undangan`}
+                </p>
                 {plan.description && <p className="mt-1 text-xs text-[#827866]">{plan.description}</p>}
                 </div>
                 <label className="block text-sm">Harga normal (IDR)
-                  <input type="number" min={0} step={1000} value={draft.price} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, price: event.target.value } }))} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" />
+                  <Input type="number" min={0} step={1000} value={draft.price} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, price: event.target.value } }))} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" />
                 </label>
                 <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={draft.isActive} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, isActive: event.target.checked } }))} />
+                  <Input type="checkbox" checked={draft.isActive} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, isActive: event.target.checked } }))} />
                   Aktif
                 </label>
               </div>
               <div className="mt-4 grid gap-3 rounded-2xl bg-[#fbf8f2] p-4 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="block text-sm">Batas undangan
+                  <Input
+                    type="number"
+                    min={1}
+                    max={10000}
+                    disabled={plan.interval === "MONTH"}
+                    value={plan.interval === "MONTH" ? "1" : draft.invitationLimit}
+                    onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, invitationLimit: event.target.value } }))}
+                    className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5 disabled:bg-[#f1eee8]"
+                    placeholder="Kosong = unlimited"
+                  />
+                  <span className="mt-1 block text-xs text-[#827866]">Bulanan selalu 1; batas tahunan kosong berarti unlimited.</span>
+                </label>
                 <label className="block text-sm">Jenis diskon
-                  <select value={draft.discountType} onChange={(event) => {
+                  <NativeSelect value={draft.discountType} onChange={(event) => {
                     const value = event.target.value;
                     const discountType = value === "PERCENT" || value === "FIXED" ? value : "";
                     setDrafts((current) => ({ ...current, [plan.id]: { ...draft, discountType, discountValue: discountType ? draft.discountValue : "" } }));
@@ -197,23 +229,23 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
                     <option value="">Tanpa diskon</option>
                     <option value="PERCENT">Persentase (%)</option>
                     <option value="FIXED">Potongan nominal (IDR)</option>
-                  </select>
+                  </NativeSelect>
                 </label>
                 <label className="block text-sm">Nilai diskon
-                  <input type="number" min={1} max={draft.discountType === "PERCENT" ? 99 : 1_000_000_000} step={draft.discountType === "PERCENT" ? 1 : 1000} disabled={!draft.discountType} value={draft.discountValue} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, discountValue: event.target.value } }))} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5 disabled:bg-[#f1eee8]" />
+                  <Input type="number" min={1} max={draft.discountType === "PERCENT" ? 99 : 1_000_000_000} step={draft.discountType === "PERCENT" ? 1 : 1000} disabled={!draft.discountType} value={draft.discountValue} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, discountValue: event.target.value } }))} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5 disabled:bg-[#f1eee8]" />
                 </label>
                 <label className="block text-sm">Promo mulai (opsional)
-                  <input type="datetime-local" value={draft.discountStartsAt} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, discountStartsAt: event.target.value } }))} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3 py-2.5" />
+                  <Input type="datetime-local" value={draft.discountStartsAt} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, discountStartsAt: event.target.value } }))} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3 py-2.5" />
                 </label>
                 <label className="block text-sm">Promo berakhir (opsional)
-                  <input type="datetime-local" value={draft.discountEndsAt} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, discountEndsAt: event.target.value } }))} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3 py-2.5" />
+                  <Input type="datetime-local" value={draft.discountEndsAt} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, discountEndsAt: event.target.value } }))} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3 py-2.5" />
                 </label>
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-[#827866]">Diskon berlaku otomatis saat checkout pada periode yang ditentukan.</p>
-                <button disabled={savingId === plan.id} onClick={() => savePlan(plan)} className="rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+                <Button disabled={savingId === plan.id} onClick={() => savePlan(plan)} className="rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
                   {savingId === plan.id ? "Menyimpan..." : "Simpan perubahan"}
-                </button>
+                </Button>
               </div>
             </section>
           );

@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { and, count, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { getAccountSession } from "@/lib/account-auth";
 import { isSameOrigin } from "@/lib/admin-auth";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { invitationThemes, invitations, subscriptionPlans, subscriptions } from "@/lib/db/schema";
 
 const invitationSchema = z.object({
   title: z.string().trim().min(2).max(120),
@@ -32,36 +34,74 @@ export async function POST(request: Request) {
     return Response.json({ error: parsed.error.issues[0]?.message ?? "Data undangan tidak valid." }, { status: 400 });
   }
 
-  const [activeSubscription, theme] = await Promise.all([
-    prisma.subscription.findFirst({
-      where: { userId: user.id, isActive: true, endsAt: { gt: new Date() } },
-      select: { id: true },
-    }),
-    prisma.invitationTheme.findFirst({
-      where: { id: parsed.data.themeId, isActive: true, deletedAt: null },
-      select: { id: true },
-    }),
-  ]);
-  if (!activeSubscription) {
-    return Response.json({ error: "Pilih dan selesaikan pembayaran plan terlebih dahulu." }, { status: 402 });
-  }
+  const [theme] = await db.select({ id: invitationThemes.id }).from(invitationThemes).where(and(
+    eq(invitationThemes.id, parsed.data.themeId),
+    eq(invitationThemes.isActive, true),
+    isNull(invitationThemes.deletedAt),
+  )).limit(1);
   if (!theme) return Response.json({ error: "Tema tidak tersedia." }, { status: 404 });
 
   const baseSlug = slugify(parsed.data.title);
   if (!baseSlug) return Response.json({ error: "Nama undangan tidak valid." }, { status: 400 });
 
   try {
-    const invitation = await prisma.invitation.create({
-      data: {
+    const invitation = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT id FROM users WHERE id = ${user.id} FOR UPDATE`);
+      const [activeSubscription] = await tx.select({
+        interval: subscriptionPlans.interval,
+        invitationLimit: subscriptionPlans.invitationLimit,
+      }).from(subscriptions)
+        .innerJoin(subscriptionPlans, eq(subscriptions.planId, subscriptionPlans.id))
+        .where(and(
+          eq(subscriptions.userId, user.id),
+          eq(subscriptions.isActive, true),
+          gt(subscriptions.endsAt, new Date()),
+        ))
+        .orderBy(desc(subscriptions.endsAt))
+        .limit(1);
+      if (!activeSubscription) throw new Error("ACTIVE_SUBSCRIPTION_REQUIRED");
+
+      const [countResult] = await tx.select({ count: count() }).from(invitations).where(and(
+        eq(invitations.ownerId, user.id), isNull(invitations.deletedAt),
+      ));
+      const invitationLimit = activeSubscription.interval === "MONTH"
+        ? 1
+        : activeSubscription.invitationLimit;
+      if (invitationLimit !== null && countResult.count >= invitationLimit) {
+        throw new Error(activeSubscription.interval === "MONTH"
+          ? "MONTHLY_INVITATION_LIMIT_REACHED"
+          : "YEARLY_INVITATION_LIMIT_REACHED");
+      }
+
+      const [created] = await tx.insert(invitations).values({
         ownerId: user.id,
         title: parsed.data.title,
         slug: `${baseSlug}-${randomUUID().slice(0, 8)}`,
         themeId: theme.id,
-      },
-      select: { id: true, title: true, slug: true, status: true },
+      }).returning({
+        id: invitations.id,
+        title: invitations.title,
+        slug: invitations.slug,
+        status: invitations.status,
+      });
+      if (!created) throw new Error("Invitation was not created.");
+      return created;
     });
     return Response.json({ invitation }, { status: 201 });
   } catch (error) {
+    if (error instanceof Error && error.message === "ACTIVE_SUBSCRIPTION_REQUIRED") {
+      return Response.json({ error: "Pilih dan selesaikan pembayaran paket terlebih dahulu." }, { status: 402 });
+    }
+    if (error instanceof Error && error.message === "MONTHLY_INVITATION_LIMIT_REACHED") {
+      return Response.json({
+        error: "Paket bulanan hanya mencakup 1 undangan. Upgrade ke paket tahunan untuk membuat beberapa undangan.",
+      }, { status: 409 });
+    }
+    if (error instanceof Error && error.message === "YEARLY_INVITATION_LIMIT_REACHED") {
+      return Response.json({
+        error: "Batas undangan paket tahunan sudah tercapai. Hapus undangan yang tidak digunakan atau hubungi admin untuk menyesuaikan paket.",
+      }, { status: 409 });
+    }
     console.error("Could not create customer invitation:", error);
     return Response.json({ error: "Undangan gagal disimpan." }, { status: 500 });
   }

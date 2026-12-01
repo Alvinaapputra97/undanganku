@@ -1,10 +1,34 @@
 "use client";
 
+import { sessionFetch } from "@/lib/session-fetch";
+import { uploadMediaFile } from "@/lib/client-media-upload";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/ui/native-select";
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { groupThemesByCategory } from "@/lib/theme-groups";
+import InvitationTemplate, { type InvitationTemplateData } from "@/components/templates/invitation-template";
+import { resolveStarterTemplate, starterTemplates } from "@/lib/starter-templates";
+import type { InvitationPhotoKind } from "@/lib/invitation-media";
+import type { MediaStorageProvider } from "@/lib/media-storage-types";
+import { ADAT_CONTENT, adatKeys, adatLabels, type AdatKey } from "@/lib/adat-content";
 
-type ThemeOption = { id: string; name: string };
+type ThemeOption = {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  primaryColor: string;
+  secondaryColor: string | null;
+  previewUrl: string | null;
+  isActive: boolean;
+  config: Record<string, unknown>;
+  category: { name: string };
+};
+type MusicOption = { id: string; title: string; artist: string | null; audioUrl: string };
 type EventDraft = {
   id: string;
   name: string;
@@ -15,35 +39,50 @@ type EventDraft = {
   mapsUrl: string;
 };
 type StoryDraft = { id: string; title: string; date: string; description: string };
-type PhotoDraft = { id: string; url: string };
+type AdatRiteDraft = { id: string; title: string; description: string };
+type PhotoDraft = { id: string; url: string; kind: InvitationPhotoKind };
 type GiftDraft = { id: string; bankName: string; accountName: string; accountNumber: string };
 type InvitationData = {
   id: string;
   slug: string;
   title: string;
   status: string;
+  createdAt: string;
   themeId: string | null;
   brideName: string | null;
+  brideNickname: string | null;
   brideFather: string | null;
   brideMother: string | null;
   groomName: string | null;
+  groomNickname: string | null;
   groomFather: string | null;
   groomMother: string | null;
   description: string | null;
   openingMessage: string | null;
   loveStory: string | null;
   coverPhotoUrl: string | null;
+  couplePhotoUrl: string | null;
   musicUrl: string | null;
   rsvpEnabled: boolean;
   wishesEnabled: boolean;
+  adatKey: string | null;
+  adatRitesEnabled: boolean;
+  adatRites: { title: string; description: string }[];
   events: { id: string; name: string; startsAt: string; endsAt: string | null; venueName: string | null; address: string | null; mapsUrl: string | null }[];
-  photos: { id: string; url: string }[];
+  photos: { id: string; url: string; kind: string }[];
   stories: { id: string; title: string; description: string; date: string | null }[];
   gifts: { id: string; bankName: string | null; accountName: string | null; accountNumber: string | null }[];
 };
 
 const fieldClass = "mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#9b4e3f]";
 const jakartaOffset = 7 * 60 * 60 * 1000;
+const photoCategories: { kind: InvitationPhotoKind; label: string; limit: number; multiple: boolean }[] = [
+  { kind: "BRIDE", label: "Foto mempelai wanita", limit: 1, multiple: false },
+  { kind: "GROOM", label: "Foto mempelai pria", limit: 1, multiple: false },
+  { kind: "PREWEDDING", label: "Foto prewedding", limit: 10, multiple: true },
+  { kind: "GALLERY", label: "Foto galeri", limit: 8, multiple: true },
+  { kind: "OTHER", label: "Foto lainnya", limit: 10, multiple: true },
+];
 
 function toJakartaInput(value: string | null) {
   return value ? new Date(new Date(value).getTime() + jakartaOffset).toISOString().slice(0, 16) : "";
@@ -57,12 +96,33 @@ function toIso(value: string) {
   return value ? new Date(`${value}:00+07:00`).toISOString() : null;
 }
 
+function normalizePhotoKind(value: string): InvitationPhotoKind {
+  switch (value) {
+    case "BRIDE":
+    case "GROOM":
+    case "PREWEDDING":
+    case "GALLERY":
+    case "OTHER":
+      return value;
+    default:
+      return "OTHER";
+  }
+}
+
+function isAdatKey(value: string): value is AdatKey {
+  return adatKeys.some((key) => key === value);
+}
+
 export default function InvitationEditor({
   invitation,
   themes,
+  musicLibrary,
+  mediaStorageProvider,
 }: {
   invitation: InvitationData;
   themes: ThemeOption[];
+  musicLibrary: MusicOption[];
+  mediaStorageProvider: MediaStorageProvider;
 }) {
   const [title, setTitle] = useState(invitation.title);
   const [themeId, setThemeId] = useState(invitation.themeId ?? themes[0]?.id ?? "");
@@ -83,7 +143,10 @@ export default function InvitationEditor({
     accountName: gift.accountName ?? "",
     accountNumber: gift.accountNumber ?? "",
   })));
-  const [photos, setPhotos] = useState<PhotoDraft[]>(invitation.photos.map((photo) => ({ ...photo })));
+  const [photos, setPhotos] = useState<PhotoDraft[]>(invitation.photos.map((photo) => ({
+    ...photo,
+    kind: normalizePhotoKind(photo.kind),
+  })));
   const [events, setEvents] = useState<EventDraft[]>(invitation.events.map((event) => ({
     ...event,
     startsAt: toJakartaInput(event.startsAt),
@@ -96,58 +159,208 @@ export default function InvitationEditor({
     ...story,
     date: toJakartaDate(story.date),
   })));
+  const [adatKey, setAdatKey] = useState(invitation.adatKey ?? "");
+  const [adatRitesEnabled, setAdatRitesEnabled] = useState(invitation.adatRitesEnabled);
+  const [adatRites, setAdatRites] = useState<AdatRiteDraft[]>(invitation.adatRites.map((rite, index) => ({
+    id: `adat-${index}`,
+    title: rite.title,
+    description: rite.description,
+  })));
   const [rsvpEnabled, setRsvpEnabled] = useState(invitation.rsvpEnabled);
   const [wishesEnabled, setWishesEnabled] = useState(invitation.wishesEnabled);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const themesByCategory = groupThemesByCategory(themes);
 
   function updateEvent(id: string, field: keyof EventDraft, value: string) {
     setEvents((current) => current.map((event) => event.id === id ? { ...event, [field]: value } : event));
   }
 
   async function uploadFile(file: File) {
-    const formData = new FormData();
-    formData.set("file", file);
-    const response = await fetch(`/api/account/invitations/${invitation.id}/image`, {
-      method: "POST",
-      body: formData,
+    return uploadMediaFile(
+      file,
+      `/api/account/invitations/${invitation.id}/image`,
+      mediaStorageProvider,
+    );
+  }
+
+  async function persistMedia(update: {
+    coverPhotoUrl?: string | null;
+    musicUrl?: string | null;
+    photos?: { url: string; kind: InvitationPhotoKind }[];
+  }) {
+    const response = await sessionFetch(`/api/account/invitations/${invitation.id}/media`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(update),
     });
     const result = await response.json();
-    if (!response.ok) throw new Error(result.error ?? "Foto gagal diunggah.");
-    return result.url as string;
+    if (!response.ok) throw new Error(result.error ?? "Media undangan gagal disimpan.");
   }
 
   async function uploadCover(file?: File) {
     if (!file) return;
     setError("");
+    setNotice("");
+    const previousCoverUrl = coverPhotoUrl;
+    const previewUrl = URL.createObjectURL(file);
+    setCoverPhotoUrl((current) => {
+      if (current.startsWith("blob:")) URL.revokeObjectURL(current);
+      return previewUrl;
+    });
+    setPending(true);
+    let uploadedUrl = "";
+    try {
+      uploadedUrl = await uploadFile(file);
+      await persistMedia({ coverPhotoUrl: uploadedUrl });
+      setCoverPhotoUrl((current) => current === previewUrl ? uploadedUrl : current);
+      setNotice("Foto cover berhasil diunggah dan disimpan.");
+    } catch (uploadError) {
+      setCoverPhotoUrl((current) => current === previewUrl ? previousCoverUrl : current);
+      setError(uploadError instanceof Error ? uploadError.message : "Foto cover gagal diunggah.");
+    } finally {
+      URL.revokeObjectURL(previewUrl);
+      setPending(false);
+    }
+  }
+
+  async function removeCover() {
+    setError("");
+    setNotice("");
     setPending(true);
     try {
-      setCoverPhotoUrl(await uploadFile(file));
-    } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "Foto cover gagal diunggah.");
+      await persistMedia({ coverPhotoUrl: null });
+      setCoverPhotoUrl("");
+      setNotice("Foto cover berhasil dihapus.");
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : "Foto cover gagal dihapus.");
     } finally {
       setPending(false);
     }
   }
 
-  async function uploadGallery(files: FileList | null) {
-    if (!files?.length) return;
-    const selected = Array.from(files);
-    if (photos.length + selected.length > 8) {
-      setError("Galeri maksimal 8 foto.");
+  async function selectMusic(url: string) {
+    setError("");
+    setNotice("");
+    setPending(true);
+    try {
+      await persistMedia({ musicUrl: url || null });
+      setMusicUrl(url);
+      setNotice(url ? "Musik berhasil disimpan." : "Musik berhasil dihapus.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Musik gagal disimpan.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function uploadMusic(file?: File) {
+    if (!file) return;
+    setError("");
+    setNotice("");
+    setPending(true);
+    try {
+      const url = await uploadMediaFile(
+        file,
+        `/api/account/invitations/${invitation.id}/music`,
+        mediaStorageProvider,
+      );
+      await persistMedia({ musicUrl: url });
+      setMusicUrl(url);
+      setNotice("Musik berhasil diunggah dan disimpan.");
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "Musik gagal diunggah.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function uploadPhotos(kind: InvitationPhotoKind, selected: File[]) {
+    if (!selected.length) return;
+    const category = photoCategories.find((item) => item.kind === kind);
+    if (!category) return;
+    const categoryPhotos = photos.filter((photo) => photo.kind === kind);
+    const replacing = !category.multiple;
+    const nextCategoryCount = replacing ? selected.length : categoryPhotos.length + selected.length;
+    if (nextCategoryCount > category.limit) {
+      setError(`${category.label} maksimal ${category.limit} foto.`);
+      return;
+    }
+    if (selected.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+      setError("Setiap foto harus JPG, PNG, atau WebP dan maksimal 5 MB.");
       return;
     }
     setError("");
+    setNotice("");
+    const basePhotos = replacing ? photos.filter((photo) => photo.kind !== kind) : photos;
+    const previews = selected.map((file) => ({
+      id: crypto.randomUUID(),
+      url: URL.createObjectURL(file),
+      kind,
+    }));
+    setPhotos([...basePhotos, ...previews]);
+    setPending(true);
+    setUploadProgress(0);
+    try {
+      let completed = 0;
+      const results = await Promise.all(selected.map(async (file, index) => {
+        const preview = previews[index];
+        if (!preview) return { success: false as const, error: new Error("Foto tidak dapat diproses.") };
+        try {
+          const uploadedUrl = await uploadFile(file);
+          return { success: true as const, photo: { id: preview.id, url: uploadedUrl, kind } };
+        } catch (uploadError) {
+          return { success: false as const, error: uploadError };
+        } finally {
+          completed += 1;
+          setUploadProgress(Math.round((completed / selected.length) * 100));
+        }
+      }));
+      const uploadedPhotos: PhotoDraft[] = [];
+      let firstFailure: unknown;
+      for (const result of results) {
+        if (result.success) {
+          uploadedPhotos.push(result.photo);
+        } else if (firstFailure === undefined) {
+          firstFailure = result.error;
+        }
+      }
+      if (uploadedPhotos.length > 0) {
+        const nextPhotos = [...basePhotos, ...uploadedPhotos];
+        setPhotos(nextPhotos);
+        try {
+          await persistMedia({ photos: nextPhotos.map(({ url, kind: photoKind }) => ({ url, kind: photoKind })) });
+        } catch (saveError) {
+          setPhotos(photos);
+          throw saveError;
+        }
+      } else {
+        setPhotos(photos);
+      }
+      if (firstFailure !== undefined) throw firstFailure;
+      if (uploadedPhotos.length > 0) setNotice(`${category.label} berhasil diunggah dan disimpan.`);
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "Foto gagal diunggah.");
+    } finally {
+      previews.forEach((preview) => URL.revokeObjectURL(preview.url));
+      setUploadProgress(null);
+      setPending(false);
+    }
+  }
+
+  async function removePhoto(photoId: string) {
+    const nextPhotos = photos.filter((photo) => photo.id !== photoId);
+    setError("");
+    setNotice("");
     setPending(true);
     try {
-      const uploaded: PhotoDraft[] = [];
-      for (const file of selected) {
-        uploaded.push({ id: crypto.randomUUID(), url: await uploadFile(file) });
-      }
-      setPhotos((current) => [...current, ...uploaded]);
-    } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "Foto galeri gagal diunggah.");
+      await persistMedia({ photos: nextPhotos.map(({ url, kind }) => ({ url, kind })) });
+      setPhotos(nextPhotos);
+      setNotice("Foto galeri berhasil dihapus.");
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : "Foto galeri gagal dihapus.");
     } finally {
       setPending(false);
     }
@@ -164,9 +377,23 @@ export default function InvitationEditor({
       setError("Isi waktu mulai untuk setiap acara.");
       return false;
     }
+    const savedAdatRites = adatRites
+      .filter((rite) => rite.title.trim())
+      .map(({ title: riteTitle, description: riteDescription }) => ({
+        title: riteTitle.trim(),
+        description: riteDescription.trim(),
+      }));
+    if (adatRitesEnabled && savedAdatRites.length !== adatRites.length) {
+      setError("Isi nama setiap tahapan adat atau hapus tahapan yang masih kosong.");
+      return false;
+    }
+    if (adatRitesEnabled && savedAdatRites.length === 0) {
+      setError("Tambahkan setidaknya satu tahapan adat atau nonaktifkan rangkaian adat.");
+      return false;
+    }
     setPending(true);
     try {
-      const response = await fetch(`/api/account/invitations/${invitation.id}`, {
+      const response = await sessionFetch(`/api/account/invitations/${invitation.id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -183,7 +410,7 @@ export default function InvitationEditor({
           loveStory,
           coverPhotoUrl: coverPhotoUrl || null,
           musicUrl: musicUrl || null,
-          photos: photos.map((photo) => photo.url),
+          photos: photos.map(({ url, kind }) => ({ url, kind })),
           events: events.filter((event) => event.name && event.startsAt).map((event) => ({
             name: event.name,
             startsAt: toIso(event.startsAt),
@@ -200,6 +427,9 @@ export default function InvitationEditor({
           gifts: gifts.map(({ bankName, accountName, accountNumber }) => ({ bankName, accountName, accountNumber })),
           rsvpEnabled,
           wishesEnabled,
+          adatKey: isAdatKey(adatKey) ? adatKey : null,
+          adatRitesEnabled,
+          adatRites: savedAdatRites,
         }),
       });
       const result = await response.json();
@@ -218,7 +448,7 @@ export default function InvitationEditor({
     if (!(await saveDraft())) return;
     setPending(true);
     try {
-      const response = await fetch(`/api/account/invitations/${invitation.id}/publish`, { method: "POST" });
+      const response = await sessionFetch(`/api/account/invitations/${invitation.id}/publish`, { method: "POST" });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Undangan gagal diterbitkan.");
       setNotice(`Undangan tayang: ${window.location.origin}${result.url}`);
@@ -230,63 +460,168 @@ export default function InvitationEditor({
   }
 
   const selectedTheme = themes.find((theme) => theme.id === themeId);
+  const selectedAdatKey = isAdatKey(adatKey) ? adatKey : null;
+  const firstEvent = events.find((event) => event.startsAt);
+  const previewInvitation: InvitationTemplateData = {
+    title,
+    slug: invitation.slug,
+    rsvpEnabled,
+    wishesEnabled,
+    wishes: [],
+    brideName: brideName || "Mempelai wanita",
+    brideNickname: invitation.brideNickname,
+    brideFather: brideFather || null,
+    brideMother: brideMother || null,
+    groomName: groomName || "Mempelai pria",
+    groomNickname: invitation.groomNickname,
+    groomFather: groomFather || null,
+    groomMother: groomMother || null,
+    date: firstEvent
+      ? toIso(firstEvent.startsAt) ?? invitation.createdAt
+      : invitation.createdAt,
+    createdAt: invitation.createdAt,
+    openingMessage: openingMessage || null,
+    description: description || null,
+    loveStory: loveStory || null,
+    coverImage: coverPhotoUrl || selectedTheme?.previewUrl || null,
+    coupleImage: invitation.couplePhotoUrl || photos.find((photo) => photo.kind === "PREWEDDING")?.url || photos.find((photo) => photo.kind === "GALLERY")?.url || coverPhotoUrl || selectedTheme?.previewUrl || null,
+    brideImage: photos.find((photo) => photo.kind === "BRIDE")?.url ?? null,
+    groomImage: photos.find((photo) => photo.kind === "GROOM")?.url ?? null,
+    greetingName: null,
+    musicUrl: musicUrl || null,
+    adatKey: selectedAdatKey,
+    adatRitesEnabled,
+    adatRites: adatRites
+      .filter((rite) => rite.title.trim())
+      .map(({ id, title: riteTitle, description: riteDescription }) => ({
+        id,
+        title: riteTitle,
+        description: riteDescription,
+      })),
+    stories: stories.filter((story) => story.title).map((story) => ({
+      id: story.id,
+      title: story.title,
+      date: story.date ? new Date(`${story.date}T00:00:00+07:00`).toISOString() : null,
+      description: story.description,
+    })),
+    events: events.filter((event) => event.name && event.startsAt).map((event) => ({
+      id: event.id,
+      name: event.name,
+      startsAt: toIso(event.startsAt) ?? invitation.createdAt,
+      venueName: event.venueName || null,
+      address: event.address || null,
+      mapsUrl: event.mapsUrl || null,
+    })),
+    photos: photos.map((photo) => ({ id: photo.id, url: photo.url, altText: null, kind: photo.kind })),
+    gifts: gifts.map((gift) => ({
+      id: gift.id,
+      bankName: gift.bankName || null,
+      accountName: gift.accountName || null,
+      accountNumber: gift.accountNumber || null,
+    })),
+  };
+  const previewTheme = selectedTheme ? resolveStarterTemplate(selectedTheme) : starterTemplates[0];
 
   return (
     <main className="min-h-screen bg-[#f8f4ec] px-4 pb-14 sm:px-6">
-      <header className="mx-auto flex max-w-7xl items-center justify-between gap-3 py-5">
+      <header className="sticky top-0 z-40 mx-[-1rem] flex items-center justify-between gap-3 border-b border-[#dfd5c4] bg-[#f8f4ec]/95 px-4 py-4 backdrop-blur sm:mx-[-1.5rem] sm:px-6">
         <Link href="/akun" className="text-sm font-medium text-[#514940] hover:text-[#9b4e3f]">← Kembali ke akun</Link>
-        <Link href={`/akun/undangan/${invitation.id}/tamu`} className="rounded-full border border-[#d7cbb7] bg-white px-4 py-2 text-sm font-semibold">Kelola tamu</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/akun/undangan/${invitation.id}/tamu`} className="rounded-full border border-[#d7cbb7] bg-white px-4 py-2 text-sm font-semibold">Kelola tamu</Link>
+        </div>
       </header>
-      <div className="mx-auto max-w-5xl">
+      <div className="mx-auto max-w-7xl">
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#9b4e3f]">Pengaturan undangan</p>
         <h1 className="mt-1 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Atur detail acara</h1>
         <p className="mt-2 text-sm text-[#756e63]">Simpan sebagai draft kapan saja. Setelah diterbitkan, tamu hanya bisa melihat halaman undangan.</p>
         {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {notice && <p role="status" className="mt-4 break-all rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_300px]">
+        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)]">
           <div className="space-y-5">
             <section className="rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
               <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Tema &amp; pasangan</h2>
-              <label className="mt-4 block text-sm">Judul acara<input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} required className={fieldClass} /></label>
-              <label className="mt-3 block text-sm">Tema<select value={themeId} onChange={(event) => setThemeId(event.target.value)} className={fieldClass}>{themes.map((theme) => <option key={theme.id} value={theme.id}>{theme.name}</option>)}</select></label>
+              <label className="mt-4 block text-sm">Judul acara<Input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} required className={fieldClass} /></label>
+              <label className="mt-3 block text-sm">Tema
+                <NativeSelect
+                  value={themeId}
+                  onChange={(event) => setThemeId(event.target.value)}
+                  className={fieldClass}
+                >
+                  {Object.entries(themesByCategory).map(([category, options]) => (
+                    <optgroup key={category} label={category}>
+                      {options
+                        .filter((theme) => theme.isActive || theme.id === invitation.themeId)
+                        .map((theme) => <option key={theme.id} value={theme.id}>{theme.name}</option>)}
+                    </optgroup>
+                  ))}
+                </NativeSelect>
+                <span className="mt-1 block text-xs text-[#827866]">Tema bisa diganti kapan saja. Perubahan diterapkan setelah pengaturan disimpan.</span>
+              </label>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <fieldset className="space-y-3 rounded-2xl bg-[#fdfbf7] p-4">
                   <legend className="font-semibold">Mempelai wanita</legend>
-                  <label className="block text-sm">Nama<input value={brideName} onChange={(event) => setBrideName(event.target.value)} maxLength={120} className={fieldClass} /></label>
-                  <label className="block text-sm">Nama ayah<input value={brideFather} onChange={(event) => setBrideFather(event.target.value)} maxLength={120} className={fieldClass} /></label>
-                  <label className="block text-sm">Nama ibu<input value={brideMother} onChange={(event) => setBrideMother(event.target.value)} maxLength={120} className={fieldClass} /></label>
+                  <label className="block text-sm">Nama<Input value={brideName} onChange={(event) => setBrideName(event.target.value)} maxLength={120} className={fieldClass} /></label>
+                  <label className="block text-sm">Nama ayah<Input value={brideFather} onChange={(event) => setBrideFather(event.target.value)} maxLength={120} className={fieldClass} /></label>
+                  <label className="block text-sm">Nama ibu<Input value={brideMother} onChange={(event) => setBrideMother(event.target.value)} maxLength={120} className={fieldClass} /></label>
                 </fieldset>
                 <fieldset className="space-y-3 rounded-2xl bg-[#fdfbf7] p-4">
                   <legend className="font-semibold">Mempelai pria</legend>
-                  <label className="block text-sm">Nama<input value={groomName} onChange={(event) => setGroomName(event.target.value)} maxLength={120} className={fieldClass} /></label>
-                  <label className="block text-sm">Nama ayah<input value={groomFather} onChange={(event) => setGroomFather(event.target.value)} maxLength={120} className={fieldClass} /></label>
-                  <label className="block text-sm">Nama ibu<input value={groomMother} onChange={(event) => setGroomMother(event.target.value)} maxLength={120} className={fieldClass} /></label>
+                  <label className="block text-sm">Nama<Input value={groomName} onChange={(event) => setGroomName(event.target.value)} maxLength={120} className={fieldClass} /></label>
+                  <label className="block text-sm">Nama ayah<Input value={groomFather} onChange={(event) => setGroomFather(event.target.value)} maxLength={120} className={fieldClass} /></label>
+                  <label className="block text-sm">Nama ibu<Input value={groomMother} onChange={(event) => setGroomMother(event.target.value)} maxLength={120} className={fieldClass} /></label>
                 </fieldset>
               </div>
               <label className="mt-4 block text-sm">Foto cover (JPG, PNG, WebP · maks. 5 MB)
-                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => uploadCover(event.target.files?.[0])} className={`${fieldClass} file:mr-3 file:rounded-full file:border-0 file:bg-[#f1e8d8] file:px-3 file:py-1.5`} />
+                <Input type="file" accept="image/jpeg,image/png,image/webp" disabled={pending} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; void uploadCover(file); }} className={`${fieldClass} file:mr-3 file:rounded-full file:border-0 file:bg-[#f1e8d8] file:px-3 file:py-1.5`} />
               </label>
               {coverPhotoUrl && <div className="relative mt-3 aspect-[2/1] overflow-hidden rounded-2xl"><Image src={coverPhotoUrl} alt="Foto cover undangan" fill unoptimized className="object-cover" /></div>}
-              <label className="mt-4 block text-sm">Musik saat undangan dibuka (URL audio MP3/OGG)
-                <input type="url" value={musicUrl} onChange={(event) => setMusicUrl(event.target.value)} maxLength={2048} placeholder="https://domain-anda.com/musik.mp3" className={fieldClass} />
+              {coverPhotoUrl && <Button type="button" variant="destructive" disabled={pending} onClick={() => void removeCover()} className="mt-2 rounded-full px-3 py-1.5 text-xs font-semibold">Hapus foto cover</Button>}
+              <label className="mt-4 block text-sm">Pesan pembuka di sampul<Textarea value={openingMessage} onChange={(event) => setOpeningMessage(event.target.value)} maxLength={2000} rows={3} placeholder="Contoh: Dengan penuh rasa syukur, kami mengundang Anda untuk hadir di hari bahagia kami." className={fieldClass} /></label>
+              <label className="mt-4 block text-sm">Pilih musik
+                <NativeSelect
+                  value={musicUrl}
+                  onChange={(event) => void selectMusic(event.target.value)}
+                  disabled={pending}
+                  className={fieldClass}
+                >
+                  <option value="">Tanpa musik</option>
+                  {musicUrl && !musicLibrary.some((track) => track.audioUrl === musicUrl) && (
+                    <option value={musicUrl}>Musik yang sedang digunakan</option>
+                  )}
+                  {musicLibrary.map((track) => (
+                    <option key={track.id} value={track.audioUrl}>
+                      {track.title}{track.artist ? ` · ${track.artist}` : ""}
+                    </option>
+                  ))}
+                </NativeSelect>
               </label>
-              <p className="mt-1 text-xs text-[#827866]">Musik mulai setelah tamu menekan tombol buka undangan, mengikuti aturan autoplay browser.</p>
+              <label className="mt-3 block text-sm">Atau unggah musik (MP3, M4A, OGG, WAV, AAC, WebM · maks. 20 MB)
+                <Input
+                  type="file"
+                  accept="audio/aac,audio/mp4,audio/mpeg,audio/ogg,audio/wav,audio/webm,audio/x-m4a,audio/x-wav"
+                  onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; void uploadMusic(file); }}
+                  disabled={pending}
+                  className={`${fieldClass} file:mr-3 file:rounded-full file:border-0 file:bg-[#f1e8d8] file:px-3 file:py-1.5`}
+                />
+              </label>
+              {musicUrl && <audio controls preload="none" src={musicUrl} className="mt-3 w-full" />}
+              <p className="mt-1 text-xs text-[#827866]">Musik akan diputar setelah tamu menekan tombol buka undangan, sesuai aturan autoplay browser.</p>
             </section>
 
             <section className="rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
-              <div className="flex items-center justify-between gap-3"><h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Acara &amp; lokasi</h2><button type="button" disabled={events.length >= 4} onClick={() => setEvents((current) => [...current, { id: crypto.randomUUID(), name: "Resepsi", startsAt: "", endsAt: "", venueName: "", address: "", mapsUrl: "" }])} className="rounded-full border border-[#d7cbb7] px-3 py-2 text-xs font-semibold disabled:opacity-50">Tambah acara</button></div>
+              <div className="flex items-center justify-between gap-3"><h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Acara &amp; lokasi</h2><Button type="button" variant="outline" disabled={events.length >= 4} onClick={() => setEvents((current) => [...current, { id: crypto.randomUUID(), name: "Resepsi", startsAt: "", endsAt: "", venueName: "", address: "", mapsUrl: "" }])} className="rounded-full border-[#d7cbb7] bg-white px-3 py-2 text-xs font-semibold text-[#514940] disabled:opacity-50">Tambah acara</Button></div>
               <div className="mt-4 space-y-4">
                 {events.map((event, index) => (
                   <fieldset key={event.id} className="rounded-2xl border border-[#ece5d9] bg-[#fdfbf7] p-4">
-                    <div className="mb-3 flex items-center justify-between"><legend className="font-semibold">Acara {index + 1}</legend>{events.length > 1 && <button type="button" onClick={() => setEvents((current) => current.filter((item) => item.id !== event.id))} className="text-xs text-red-700">Hapus</button>}</div>
+                    <div className="mb-3 flex items-center justify-between"><legend className="font-semibold">Acara {index + 1}</legend>{events.length > 1 && <Button type="button" variant="destructive" size="sm" onClick={() => setEvents((current) => current.filter((item) => item.id !== event.id))}>Hapus</Button>}</div>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <label className="text-sm">Nama acara<input value={event.name} onChange={(e) => updateEvent(event.id, "name", e.target.value)} maxLength={80} className={fieldClass} /></label>
-                      <label className="text-sm">Waktu mulai<input type="datetime-local" value={event.startsAt} onChange={(e) => updateEvent(event.id, "startsAt", e.target.value)} className={fieldClass} /></label>
-                      <label className="text-sm">Waktu selesai<input type="datetime-local" value={event.endsAt} onChange={(e) => updateEvent(event.id, "endsAt", e.target.value)} className={fieldClass} /></label>
-                      <label className="text-sm">Gedung / lokasi<input value={event.venueName} onChange={(e) => updateEvent(event.id, "venueName", e.target.value)} maxLength={160} className={fieldClass} /></label>
-                      <label className="text-sm sm:col-span-2">Alamat<textarea value={event.address} onChange={(e) => updateEvent(event.id, "address", e.target.value)} maxLength={500} rows={2} className={fieldClass} /></label>
-                      <label className="text-sm sm:col-span-2">Google Maps URL<input type="url" value={event.mapsUrl} onChange={(e) => updateEvent(event.id, "mapsUrl", e.target.value)} placeholder="https://maps.google.com/..." className={fieldClass} /></label>
+                      <label className="text-sm">Nama acara<Input value={event.name} onChange={(e) => updateEvent(event.id, "name", e.target.value)} maxLength={80} className={fieldClass} /></label>
+                      <label className="text-sm">Waktu mulai<Input type="datetime-local" value={event.startsAt} onChange={(e) => updateEvent(event.id, "startsAt", e.target.value)} className={fieldClass} /></label>
+                      <label className="text-sm">Waktu selesai<Input type="datetime-local" value={event.endsAt} onChange={(e) => updateEvent(event.id, "endsAt", e.target.value)} className={fieldClass} /></label>
+                      <label className="text-sm">Gedung / lokasi<Input value={event.venueName} onChange={(e) => updateEvent(event.id, "venueName", e.target.value)} maxLength={160} className={fieldClass} /></label>
+                      <label className="text-sm sm:col-span-2">Alamat<Textarea value={event.address} onChange={(e) => updateEvent(event.id, "address", e.target.value)} maxLength={500} rows={2} className={fieldClass} /></label>
+                      <label className="text-sm sm:col-span-2">Google Maps URL<Input type="url" value={event.mapsUrl} onChange={(e) => updateEvent(event.id, "mapsUrl", e.target.value)} placeholder="https://maps.google.com/..." className={fieldClass} /></label>
                     </div>
                   </fieldset>
                 ))}
@@ -294,25 +629,172 @@ export default function InvitationEditor({
             </section>
 
             <section className="rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
-              <div className="flex items-center justify-between gap-3"><h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Cerita &amp; foto</h2><button type="button" disabled={stories.length >= 20} onClick={() => setStories((current) => [...current, { id: crypto.randomUUID(), title: "", date: "", description: "" }])} className="rounded-full border border-[#d7cbb7] px-3 py-2 text-xs font-semibold disabled:opacity-50">Tambah cerita</button></div>
-              <label className="mt-4 block text-sm">Deskripsi undangan<textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} rows={3} className={fieldClass} /></label>
-              <label className="mt-3 block text-sm">Kata pengantar sebelum undangan dibuka<textarea value={openingMessage} onChange={(event) => setOpeningMessage(event.target.value)} maxLength={2000} rows={3} placeholder="Contoh: Dengan penuh rasa syukur, kami mengundang Anda untuk hadir di hari bahagia kami." className={fieldClass} /></label>
-              <label className="mt-3 block text-sm">Story of Journey<textarea value={loveStory} onChange={(event) => setLoveStory(event.target.value)} maxLength={5000} rows={4} className={fieldClass} /></label>
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Kata pengantar</h2>
+                {description && <Button type="button" variant="destructive" size="sm" onClick={() => setDescription("")}>Hapus kata pengantar</Button>}
+              </div>
+              <label className="mt-4 block text-sm">Teks yang tampil di atas Kisah Kami<Textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} rows={3} className={fieldClass} /></label>
+            </section>
+
+            <section className="rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
+              <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Rangkaian adat</h2>
+              <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-[#ece5d9] bg-[#fdfbf7] p-4 text-sm">
+                <input
+                  type="checkbox"
+                  checked={adatRitesEnabled}
+                  onChange={(event) => setAdatRitesEnabled(event.target.checked)}
+                  className="mt-1 size-4 shrink-0 accent-[#9b4e3f]"
+                />
+                <span>
+                  <span className="block font-semibold">Tampilkan rangkaian adat di undangan</span>
+                  <span className="mt-1 block text-xs leading-5 text-[#827866]">Aktifkan jika ingin menampilkan tahapan adat pada undangan publik.</span>
+                </span>
+              </label>
+              {adatRitesEnabled && (
+                <div className="mt-4 space-y-4">
+                  <label className="block text-sm">
+                    Pilih adat untuk mengisi contoh tahapan
+                    <NativeSelect
+                      value={isAdatKey(adatKey) ? adatKey : ""}
+                      onChange={(event) => {
+                        const value = event.target.value;
+                        setAdatKey(value);
+                        if (isAdatKey(value)) {
+                          setAdatRites(ADAT_CONTENT[value].rites.map((rite) => ({
+                            id: crypto.randomUUID(),
+                            title: rite.n,
+                            description: rite.d,
+                          })));
+                        }
+                      }}
+                      className={fieldClass}
+                    >
+                      <option value="">Kustom — isi sendiri</option>
+                      {adatKeys.map((key) => <option key={key} value={key}>{adatLabels[key]}</option>)}
+                    </NativeSelect>
+                  </label>
+                  <p className="text-xs leading-5 text-[#827866]">Memilih contoh adat akan mengganti daftar tahapan saat ini. Judul dan deskripsinya tetap bisa diedit, ditambah, atau dihapus.</p>
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-sm font-semibold">Tahapan ({adatRites.length}/20)</h3>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={adatRites.length >= 20}
+                      onClick={() => setAdatRites((current) => [...current, {
+                        id: crypto.randomUUID(),
+                        title: "",
+                        description: "",
+                      }])}
+                      className="rounded-full border-[#d7cbb7] bg-white px-3 py-2 text-xs font-semibold text-[#514940] disabled:opacity-50"
+                    >
+                      Tambah tahapan
+                    </Button>
+                  </div>
+                  {adatRites.length === 0 && <p className="text-sm text-[#827866]">Pilih contoh adat atau tambahkan tahapan sendiri.</p>}
+                  <div className="space-y-3">
+                    {adatRites.map((rite, index) => (
+                      <fieldset key={rite.id} className="rounded-2xl border border-[#ece5d9] bg-[#fdfbf7] p-4">
+                        <legend className="sr-only">Tahapan adat {index + 1}</legend>
+                        <div className="mb-3 flex items-center justify-between gap-3">
+                          <h4 className="text-sm font-semibold">Tahapan {index + 1}</h4>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => setAdatRites((current) => current.filter((item) => item.id !== rite.id))}
+                          >
+                            Hapus
+                          </Button>
+                        </div>
+                        <div className="grid gap-3">
+                          <label className="text-sm">
+                            Nama tahapan
+                            <Input
+                              value={rite.title}
+                              onChange={(event) => setAdatRites((current) => current.map((item) => item.id === rite.id ? { ...item, title: event.target.value } : item))}
+                              maxLength={120}
+                              className={fieldClass}
+                            />
+                          </label>
+                          <label className="text-sm">
+                            Penjelasan
+                            <Textarea
+                              value={rite.description}
+                              onChange={(event) => setAdatRites((current) => current.map((item) => item.id === rite.id ? { ...item, description: event.target.value } : item))}
+                              maxLength={1500}
+                              rows={2}
+                              className={fieldClass}
+                            />
+                          </label>
+                        </div>
+                      </fieldset>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+
+            <section className="rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
+              <div className="flex items-center justify-between gap-3"><h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Kisah Kami</h2><Button type="button" variant="outline" disabled={stories.length >= 20} onClick={() => setStories((current) => [...current, { id: crypto.randomUUID(), title: "", date: "", description: "" }])} className="rounded-full border-[#d7cbb7] bg-white px-3 py-2 text-xs font-semibold text-[#514940] disabled:opacity-50">Tambah cerita</Button></div>
+              <label className="mt-4 block text-sm">Ringkasan kisah<Textarea value={loveStory} onChange={(event) => setLoveStory(event.target.value)} maxLength={5000} rows={4} className={fieldClass} /></label>
               <div className="mt-4 space-y-3">
                 {stories.map((story, index) => (
-                  <fieldset key={story.id} className="grid gap-3 rounded-2xl bg-[#fdfbf7] p-4 sm:grid-cols-[1fr_180px]">
-                    <legend className="font-semibold">Momen {index + 1}</legend>
-                    {stories.length > 1 && <button type="button" onClick={() => setStories((current) => current.filter((item) => item.id !== story.id))} className="text-left text-xs text-red-700 sm:text-right">Hapus</button>}
-                    <label className="text-sm">Judul<input value={story.title} onChange={(event) => setStories((current) => current.map((item) => item.id === story.id ? { ...item, title: event.target.value } : item))} maxLength={120} className={fieldClass} /></label>
-                    <label className="text-sm">Tanggal<input type="date" value={story.date} onChange={(event) => setStories((current) => current.map((item) => item.id === story.id ? { ...item, date: event.target.value } : item))} className={fieldClass} /></label>
-                    <label className="text-sm sm:col-span-2">Cerita<textarea value={story.description} onChange={(event) => setStories((current) => current.map((item) => item.id === story.id ? { ...item, description: event.target.value } : item))} maxLength={1500} rows={2} className={fieldClass} /></label>
+                  <fieldset key={story.id} className="rounded-2xl border border-[#ece5d9] bg-[#fdfbf7] p-4">
+                    <legend className="sr-only">Momen {index + 1}</legend>
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <h3 className="font-semibold">Momen {index + 1}</h3>
+                      <Button type="button" variant="destructive" className="rounded-full px-3 py-1.5 text-xs font-semibold" onClick={() => setStories((current) => current.filter((item) => item.id !== story.id))}>Hapus momen</Button>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <label className="text-sm">Judul<Input value={story.title} onChange={(event) => setStories((current) => current.map((item) => item.id === story.id ? { ...item, title: event.target.value } : item))} maxLength={120} className={fieldClass} /></label>
+                      <label className="text-sm">Tanggal<Input type="date" value={story.date} onChange={(event) => setStories((current) => current.map((item) => item.id === story.id ? { ...item, date: event.target.value } : item))} className={fieldClass} /></label>
+                      <label className="text-sm sm:col-span-2">Cerita<Textarea value={story.description} onChange={(event) => setStories((current) => current.map((item) => item.id === story.id ? { ...item, description: event.target.value } : item))} maxLength={1500} rows={2} className={fieldClass} /></label>
+                    </div>
                   </fieldset>
                 ))}
               </div>
-              <label className="mt-5 block text-sm">Foto galeri (maks. 8 foto)
-                <input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(event) => uploadGallery(event.target.files)} className={`${fieldClass} file:mr-3 file:rounded-full file:border-0 file:bg-[#f1e8d8] file:px-3 file:py-1.5`} />
-              </label>
-              {photos.length > 0 && <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4">{photos.map((photo) => <div key={photo.id} className="relative aspect-square overflow-hidden rounded-xl"><Image src={photo.url} alt="Foto galeri undangan" fill unoptimized className="object-cover" /><button type="button" onClick={() => setPhotos((current) => current.filter((item) => item.id !== photo.id))} className="absolute right-1 top-1 rounded-full bg-white px-2 py-1 text-xs text-red-700">Hapus</button></div>)}</div>}
+            </section>
+
+            <section className="rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
+              <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Cerita &amp; foto</h2>
+              <p className="mt-2 text-sm text-[#756e63]">Foto dipratinjau langsung, lalu disimpan ke penyimpanan persisten dan dibedakan menurut kategori.</p>
+              {uploadProgress !== null && (
+                <p role="status" className="mt-3 text-sm text-[#756e63]">Mengunggah foto: {uploadProgress}%</p>
+              )}
+              <div className="mt-5 space-y-4">
+                {photoCategories.map((category) => {
+                  const categoryPhotos = photos.filter((photo) => photo.kind === category.kind);
+                  return (
+                    <fieldset key={category.kind} className="rounded-2xl border border-[#ece5d9] bg-[#fdfbf7] p-4">
+                      <legend className="px-1 text-sm font-semibold">
+                        {category.label} · {categoryPhotos.length}/{category.limit}
+                      </legend>
+                      <Input
+                        type="file"
+                        multiple={category.multiple}
+                        accept="image/jpeg,image/png,image/webp"
+                        disabled={pending}
+                        onChange={(event) => {
+                          const files = Array.from(event.currentTarget.files ?? []);
+                          event.currentTarget.value = "";
+                          void uploadPhotos(category.kind, files);
+                        }}
+                        className={`${fieldClass} file:mr-3 file:rounded-full file:border-0 file:bg-[#f1e8d8] file:px-3 file:py-1.5`}
+                      />
+                      {categoryPhotos.length > 0 && (
+                        <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4">
+                          {categoryPhotos.map((photo) => (
+                            <div key={photo.id} className="relative aspect-square overflow-hidden rounded-xl">
+                              <Image src={photo.url} alt={category.label} fill unoptimized className="object-cover" />
+                              <Button type="button" variant="destructive" size="sm" disabled={pending} onClick={() => void removePhoto(photo.id)} className="absolute right-1 top-1 rounded-full">Hapus</Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </fieldset>
+                  );
+                })}
+              </div>
             </section>
 
             <section className="rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
@@ -321,7 +803,7 @@ export default function InvitationEditor({
                   <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Hadiah &amp; rekening</h2>
                   <p className="mt-1 text-xs text-[#827866]">Tambahkan sampai 10 rekening. Tamu akan melihat semua rekening yang diisi.</p>
                 </div>
-                <button type="button" disabled={gifts.length >= 10} onClick={() => setGifts((current) => [...current, { id: crypto.randomUUID(), bankName: "", accountName: "", accountNumber: "" }])} className="shrink-0 rounded-full border border-[#d7cbb7] px-3 py-2 text-xs font-semibold disabled:opacity-50">Tambah rekening</button>
+                <Button type="button" variant="outline" disabled={gifts.length >= 10} onClick={() => setGifts((current) => [...current, { id: crypto.randomUUID(), bankName: "", accountName: "", accountNumber: "" }])} className="shrink-0 rounded-full border-[#d7cbb7] bg-white px-3 py-2 text-xs font-semibold text-[#514940] disabled:opacity-50">Tambah rekening</Button>
               </div>
               {gifts.length === 0 && <p className="mt-4 text-sm text-[#827866]">Belum ada rekening ditambahkan.</p>}
               <div className="mt-4 space-y-3">
@@ -329,12 +811,12 @@ export default function InvitationEditor({
                   <fieldset key={gift.id} className="rounded-2xl border border-[#ece5d9] bg-[#fdfbf7] p-4">
                     <div className="mb-3 flex items-center justify-between">
                       <legend className="font-semibold">Rekening {index + 1}</legend>
-                      <button type="button" onClick={() => setGifts((current) => current.filter((item) => item.id !== gift.id))} className="text-xs text-red-700">Hapus</button>
+                      <Button type="button" variant="destructive" size="sm" onClick={() => setGifts((current) => current.filter((item) => item.id !== gift.id))}>Hapus</Button>
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <label className="text-sm">Nama bank<input value={gift.bankName} onChange={(event) => setGifts((current) => current.map((item) => item.id === gift.id ? { ...item, bankName: event.target.value } : item))} maxLength={80} className={fieldClass} /></label>
-                      <label className="text-sm">Nama pemilik rekening<input value={gift.accountName} onChange={(event) => setGifts((current) => current.map((item) => item.id === gift.id ? { ...item, accountName: event.target.value } : item))} maxLength={120} className={fieldClass} /></label>
-                      <label className="text-sm sm:col-span-2">Nomor rekening<input value={gift.accountNumber} onChange={(event) => setGifts((current) => current.map((item) => item.id === gift.id ? { ...item, accountNumber: event.target.value } : item))} maxLength={80} className={fieldClass} /></label>
+                      <label className="text-sm">Nama bank<Input value={gift.bankName} onChange={(event) => setGifts((current) => current.map((item) => item.id === gift.id ? { ...item, bankName: event.target.value } : item))} maxLength={80} className={fieldClass} /></label>
+                      <label className="text-sm">Nama pemilik rekening<Input value={gift.accountName} onChange={(event) => setGifts((current) => current.map((item) => item.id === gift.id ? { ...item, accountName: event.target.value } : item))} maxLength={120} className={fieldClass} /></label>
+                      <label className="text-sm sm:col-span-2">Nomor rekening<Input value={gift.accountNumber} onChange={(event) => setGifts((current) => current.map((item) => item.id === gift.id ? { ...item, accountNumber: event.target.value } : item))} maxLength={80} className={fieldClass} /></label>
                     </div>
                   </fieldset>
                 ))}
@@ -342,21 +824,59 @@ export default function InvitationEditor({
             </section>
 
             <section className="grid gap-3 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:grid-cols-2">
-              <label className="flex items-start gap-3"><input type="checkbox" checked={rsvpEnabled} onChange={(event) => setRsvpEnabled(event.target.checked)} className="mt-1 accent-[#9b4e3f]" /><span><strong className="block text-sm">RSVP aktif</strong><span className="text-xs text-[#827866]">Catatan: formulir RSVP tamu akan tersedia pada fase berikutnya.</span></span></label>
-              <label className="flex items-start gap-3"><input type="checkbox" checked={wishesEnabled} onChange={(event) => setWishesEnabled(event.target.checked)} className="mt-1 accent-[#9b4e3f]" /><span><strong className="block text-sm">Ucapan aktif</strong><span className="text-xs text-[#827866]">Pengaturan tersimpan untuk undangan.</span></span></label>
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#ece5d9] bg-[#fdfbf7] p-4">
+                <Input
+                  type="checkbox"
+                  checked={rsvpEnabled}
+                  onChange={(event) => setRsvpEnabled(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 appearance-auto rounded border-[#c7b9a5] p-0 accent-[#9b4e3f] shadow-none focus-visible:ring-2 focus-visible:ring-[#9b4e3f]"
+                />
+                <span>
+                  <strong className="block text-sm">Aktifkan RSVP</strong>
+                  <span className="mt-1 block text-xs leading-5 text-[#827866]">
+                    Tamu dapat mengisi nama atau nama samaran, memilih hadir atau tidak hadir, dan mengirim ucapan atau doa secara opsional.
+                  </span>
+                </span>
+              </label>
+              <label className={`flex items-start gap-3 rounded-2xl border border-[#ece5d9] bg-[#fdfbf7] p-4 ${rsvpEnabled ? "cursor-not-allowed opacity-75" : "cursor-pointer"}`}>
+                <Input
+                  type="checkbox"
+                  checked={rsvpEnabled || wishesEnabled}
+                  disabled={rsvpEnabled}
+                  onChange={(event) => setWishesEnabled(event.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 appearance-auto rounded border-[#c7b9a5] p-0 accent-[#9b4e3f] shadow-none focus-visible:ring-2 focus-visible:ring-[#9b4e3f]"
+                />
+                <span>
+                  <strong className="block text-sm">Tampilkan Ucapan &amp; Doa</strong>
+                  <span className="mt-1 block text-xs leading-5 text-[#827866]">
+                    {rsvpEnabled
+                      ? "Bagian ini otomatis tampil saat RSVP aktif agar ucapan tamu terlihat. Matikan RSVP untuk mengatur bagian ini secara terpisah."
+                      : "Tampilkan bagian Ucapan & Doa meskipun RSVP tidak diaktifkan."}
+                  </span>
+                </span>
+              </label>
             </section>
           </div>
 
           <aside className="h-fit space-y-4 lg:sticky lg:top-6">
-            <section className="rounded-3xl border border-[#dfd5c4] bg-white p-5">
-              <p className="text-xs font-bold uppercase tracking-[0.15em] text-[#9b4e3f]">Tamu akan melihat</p>
-              <h2 className="mt-2 font-[family-name:var(--font-cormorant)] text-2xl font-semibold">{brideName || "Mempelai wanita"} &amp; {groomName || "Mempelai pria"}</h2>
-              <p className="mt-1 text-sm text-[#827866]">{selectedTheme?.name ?? "Tema belum dipilih"}</p>
-              <p className="mt-3 text-sm text-[#756e63]">{title}</p>
-              {invitation.status === "PUBLISHED" && <Link href={`/undangan/${invitation.slug}`} target="_blank" className="mt-4 block text-sm font-semibold text-[#9b4e3f] underline">Buka halaman publik</Link>}
+            <section className="overflow-hidden rounded-3xl border border-[#dfd5c4] bg-white">
+              <div className="flex items-center justify-between gap-3 border-b border-[#eee8de] p-4">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.15em] text-[#9b4e3f]">Preview langsung</p>
+                  <p className="mt-1 text-xs text-[#827866]">{selectedTheme?.name ?? "Tema belum dipilih"}</p>
+                </div>
+                {invitation.status === "PUBLISHED" && (
+                  <Link href={`/undangan/${invitation.slug}`} target="_blank" className="shrink-0 text-xs font-semibold text-[#9b4e3f] underline">
+                    Buka publik
+                  </Link>
+                )}
+              </div>
+              <div className="h-[calc(100vh-12rem)] min-h-[520px] overflow-y-auto">
+                <InvitationTemplate invitation={previewInvitation} theme={previewTheme} preview embedded />
+              </div>
             </section>
-            <button type="button" onClick={saveDraft} disabled={pending} className="w-full rounded-full border border-[#d7cbb7] bg-white px-5 py-3 text-sm font-semibold disabled:opacity-60">{pending ? "Menyimpan..." : "Simpan pengaturan"}</button>
-            <button type="button" onClick={publishInvitation} disabled={pending} className="w-full rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{pending ? "Memproses..." : invitation.status === "PUBLISHED" ? "Simpan & perbarui tautan" : "Terbitkan undangan"}</button>
+            <Button type="button" variant="outline" onClick={saveDraft} disabled={pending} className="w-full rounded-full border-[#d7cbb7] bg-white px-5 py-3 text-sm font-semibold text-[#514940] hover:bg-[#f1ece2] disabled:opacity-60">{pending ? "Menyimpan..." : "Simpan pengaturan"}</Button>
+            <Button type="button" onClick={publishInvitation} disabled={pending} className="w-full rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{pending ? "Memproses..." : invitation.status === "PUBLISHED" ? "Simpan & perbarui tautan" : "Terbitkan undangan"}</Button>
           </aside>
         </div>
       </div>

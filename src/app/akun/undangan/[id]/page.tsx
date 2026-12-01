@@ -1,32 +1,74 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import InvitationEditor from "./editor";
-import { getAccountSession } from "@/lib/account-auth";
-import { prisma } from "@/lib/prisma";
+import { getAccountSession, hasActiveAccountSubscription, hasExpiredAccountSubscription } from "@/lib/account-auth";
+import { getMediaStorageProvider } from "@/lib/integration-settings";
+import { db } from "@/lib/db";
+import {
+  invitationEvents,
+  invitationPhotos,
+  invitationStories,
+  invitationThemes,
+  invitations,
+  musicLibrary as musicLibraryTable,
+  weddingGifts,
+} from "@/lib/db/schema";
+
+function isHttpAudioUrl(value: string) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
 
 async function EditorContent({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const user = await getAccountSession();
   if (!user) redirect("/login");
+  if (!(await hasActiveAccountSubscription(user.id))) {
+    redirect(await hasExpiredAccountSubscription(user.id) ? "/akun/langganan-berakhir" : "/akun");
+  }
   const { id } = await params;
-  const [invitation, themes] = await Promise.all([
-    prisma.invitation.findFirst({
-      where: { id, ownerId: user.id, deletedAt: null },
-      include: {
-        events: { orderBy: { sortOrder: "asc" } },
-        photos: { orderBy: { sortOrder: "asc" } },
-        stories: { orderBy: { sortOrder: "asc" } },
-        gifts: { orderBy: { sortOrder: "asc" } },
-      },
-    }),
-    prisma.invitationTheme.findMany({
-      where: { isActive: true, deletedAt: null },
-      select: { id: true, name: true },
-      orderBy: { name: "asc" },
-    }),
-  ]);
+  const invitation = await db.query.invitations.findFirst({
+    where: and(eq(invitations.id, id), eq(invitations.ownerId, user.id), isNull(invitations.deletedAt)),
+    with: {
+      events: { orderBy: [asc(invitationEvents.sortOrder)] },
+      photos: { orderBy: [asc(invitationPhotos.sortOrder)] },
+      stories: { orderBy: [asc(invitationStories.sortOrder)] },
+      gifts: { orderBy: [asc(weddingGifts.sortOrder)] },
+    },
+  });
   if (!invitation) notFound();
+
+  const [themes, musicTracks, mediaStorageProvider] = await Promise.all([
+    db.query.invitationThemes.findMany({
+      where: isNull(invitationThemes.deletedAt),
+      columns: {
+        id: true,
+        slug: true,
+        name: true,
+        description: true,
+        primaryColor: true,
+        secondaryColor: true,
+        previewUrl: true,
+        isActive: true,
+        config: true,
+      },
+      with: { category: { columns: { name: true } } },
+      orderBy: [asc(invitationThemes.name)],
+    }),
+    db.query.musicLibrary.findMany({
+      where: and(eq(musicLibraryTable.isActive, true), eq(musicLibraryTable.isLicensed, true), isNull(musicLibraryTable.deletedAt)),
+      columns: { id: true, title: true, artist: true, audioUrl: true },
+      orderBy: [asc(musicLibraryTable.category), asc(musicLibraryTable.title)],
+    }),
+    getMediaStorageProvider(),
+  ]);
+  const musicLibrary = musicTracks.filter((track) => isHttpAudioUrl(track.audioUrl));
 
   return (
     <InvitationEditor
@@ -43,6 +85,10 @@ async function EditorContent({ params }: { params: Promise<{ id: string }> }) {
         loveStory: invitation.loveStory,
         coverPhotoUrl: invitation.coverPhotoUrl,
         musicUrl: invitation.musicUrl,
+        createdAt: invitation.createdAt.toISOString(),
+        brideNickname: invitation.brideNickname,
+        groomNickname: invitation.groomNickname,
+        couplePhotoUrl: invitation.couplePhotoUrl,
         events: invitation.events.map((event) => ({
           ...event,
           startsAt: event.startsAt.toISOString(),
@@ -55,6 +101,8 @@ async function EditorContent({ params }: { params: Promise<{ id: string }> }) {
         gifts: invitation.gifts,
       }}
       themes={themes}
+      musicLibrary={musicLibrary}
+      mediaStorageProvider={mediaStorageProvider}
     />
   );
 }

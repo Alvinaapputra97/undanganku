@@ -1,0 +1,827 @@
+.invite {
+  --primary: #65432f;
+  --secondary: #c6a15b;
+  --background: #f7f0e5;
+  --surface: #fffaf2;
+  --ink: #34271f;
+  --accent: #a56b45;
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--ink);
+  font-family: var(--wi-font-body-override, var(--font-dm-sans)), Arial, sans-serif;
+}
+
+.cover {
+  position: relative;
+  display: grid;
+  min-height: 100svh;
+  place-items: center;
+  overflow: hidden;
+  padding: 32px 22px;
+  color: white;
+  text-align: center;
+}
+
+.coverImage {
+  z-index: 0;
+  object-fit: cover;
+}
+
+.coverShade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(150deg, #16110b99, #16110b66 45%, #16110bba);
+}
+
+.coverInner {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 680px);
+}
+
+.coverHeart {
+  width: 31px;
+  height: 31px;
+  margin: 0 auto 23px;
+  fill: #ffffffcc;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.coverInner .eyebrow {
+  color: #ffffffcc;
+}
+
+.coverInner h1,
+.hero h1 {
+  margin: 21px 0;
+  font-family: var(--font-cormorant), Georgia, serif;
+  font-size: clamp(44px, 8vw, 78px);
+  font-weight: 400;
+  line-height: 1.05;
+}
+
+.coverInner h1 i,
+.hero h1 i {
+  color: var(--secondary);
+  font-weight: 400;
+}
+
+.coverDate {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+}
+
+.coverSubtitle {
+  margin: 12px 0 0;
+  color: #ffffffd9;
+  font-size: 14px;
+}
+
+.greeting {
+  display: inline-block;
+  margin: 26px 0 0;
+  border: 1px solid #ffffff66;
+  border-radius: 999px;
+  background: #ffffff1a;
+  padding: 10px 18px;
+  font-size: 12px;
+  backdrop-filter: blur(8px);
+}
+
+.openingMessage {
+  max-width: 520px;
+  margin: 24px auto 0;
+  color: #ffffffed;
+  font-size: 14px;
+  line-height: 1.8;
+  white-space: pre-line;
+}
+
+.primaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 26px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--primary);
+  padding: 13px 22px;
+  color: white;
+  cursor: pointer;
+  font-size: 12px;
+  letter-spacing: 0.03em;
+}
+
+.primaryButton:hover {
+  filter: brightness(1.12);
+}
+
+.themeCaption {
+  display: block;
+  margin-top: 32px;
+  color: #ffffffb8;
+  font-size: 9px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.inviteNav {
+  display: flex;
+  min-height: 60px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  border-bottom: 1px solid var(--secondary);
+  padding: 12px max(calc((100% - 1000px) / 2), 25px);
+}
+
+.inviteNav span:first-child {
+  font-family: var(--font-cormorant), Georgia, serif;
+  font-size: 20px;
+  font-style: italic;
+}
+
+.inviteNav .eyebrow {
+  text-align: right;
+}
+
+.hero {
+  padding: 84px 20px 65px;
+  text-align: center;
+}
+
+.hero h1 {
+  margin: 18px 0;
+}
+
+.muted {
+  color: color-mix(in srgb, var(--ink), transparent 42%);
+  font-size: 12px;
+}
+
+.muted span {
+  padding: 0 9px;
+  color: var(--accent);
+}
+
+.heroImageWrap {
+  position: relative;
+  width: min(520px, 90%);
+  height: 440px;
+  margin: 35px auto 20px;
+  overflow: hidden;
+  border-radius: 48% 48% 3px 3px;
+}
+
+.heroImage {
+  object-fit: cover;
+}
+
+.dateLine {
+  font-family: var(--font-cormorant), Georgia, serif;
+  font-size: 20px;
+  letter-spacing: 0.1em;
+}
+
+.countdown {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  border: 1px solid var(--secondary);
+  padding: 14px 28px;
+}
+
+.countdownValues {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(42px, 1fr));
+  gap: 13px;
+}
+
+.countdownUnit {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+}
+
+.countdownUnit strong {
+  font-family: var(--font-cormorant), Georgia, serif;
+  font-size: 30px;
+  font-weight: 500;
+}
+
+.countdownUnit span,
+.countdown > span {
+  font-size: 8px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.countdown > span {
+  text-align: center;
+}
+
+.quoteSection {
+  padding: 62px 20px;
+  background: var(--surface);
+  text-align: center;
+}
+
+.ornament {
+  color: var(--accent);
+  font-size: 23px;
+}
+
+.quoteSection p {
+  max-width: 620px;
+  margin: 18px auto;
+  font-family: var(--font-cormorant), Georgia, serif;
+  font-size: 21px;
+  font-style: italic;
+  line-height: 1.7;
+}
+
+.quoteSection small {
+  color: #999;
+  font-size: 10px;
+}
+
+.section {
+  max-width: 950px;
+  margin: 0 auto;
+  padding: 75px 24px;
+  text-align: center;
+}
+
+.section h2,
+.footer h2 {
+  margin: 12px 0 35px;
+  font-family: var(--font-cormorant), Georgia, serif;
+  font-size: clamp(30px, 5vw, 44px);
+  font-weight: 400;
+}
+
+.loveStory {
+  max-width: 650px;
+  margin: 0 auto;
+  color: color-mix(in srgb, var(--ink), transparent 25%);
+  font-size: 13px;
+  line-height: 1.9;
+  white-space: pre-line;
+}
+
+.coupleGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 28px;
+}
+
+.coupleGrid article {
+  border: 1px solid var(--secondary);
+  background: var(--surface);
+  padding: 25px 20px;
+}
+
+.couplePortrait {
+  position: relative;
+  width: 100%;
+  max-width: 280px;
+  height: 300px;
+  margin: 0 auto 18px;
+  overflow: hidden;
+}
+
+.couplePortrait img {
+  object-fit: cover;
+}
+
+.coupleGrid svg {
+  width: 21px;
+  color: var(--accent);
+}
+
+.coupleGrid h3,
+.story h3,
+.eventCard h3 {
+  margin: 8px 0;
+  font-family: var(--font-cormorant), Georgia, serif;
+  font-size: 23px;
+  font-weight: 400;
+}
+
+.coupleGrid p,
+.story p,
+.eventCard p,
+.giftSection > p {
+  color: color-mix(in srgb, var(--ink), transparent 30%);
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+.storyList {
+  max-width: 600px;
+  margin: 35px auto 0;
+  text-align: left;
+}
+
+.story {
+  display: grid;
+  grid-template-columns: 55px 1fr;
+  gap: 15px;
+  border-bottom: 1px solid var(--secondary);
+  padding: 20px 0;
+}
+
+.story > span {
+  color: var(--accent);
+  font-family: var(--font-cormorant), Georgia, serif;
+  font-size: 25px;
+}
+
+.story small {
+  color: var(--accent);
+  font-size: 10px;
+}
+
+.story h3 {
+  margin: 6px 0;
+}
+
+.story p {
+  margin: 0;
+}
+
+.adatSection {
+  background: var(--surface);
+}
+
+.adatRiteList {
+  position: relative;
+  display: grid;
+  max-width: 600px;
+  gap: 24px;
+  margin: 35px auto 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.adatRiteList::before {
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 16px;
+  width: 1px;
+  background: var(--secondary);
+  content: "";
+}
+
+.adatRite {
+  position: relative;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.adatRiteMarker {
+  z-index: 1;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: var(--background);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.adatRite h3 {
+  margin: 2px 0 5px;
+  color: var(--accent);
+  font-family: var(--font-cormorant), Georgia, serif;
+  font-size: 23px;
+  font-weight: 400;
+}
+
+.adatRite p {
+  margin: 0;
+  color: color-mix(in srgb, var(--ink), transparent 30%);
+  font-size: 12px;
+  line-height: 1.75;
+  white-space: pre-line;
+}
+
+.eventSection,
+.giftSection {
+  max-width: none;
+  background: var(--surface);
+}
+
+.eventGrid {
+  display: grid;
+  max-width: 900px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 0 auto;
+}
+
+.eventCard {
+  border: 1px solid var(--secondary);
+  padding: 28px 20px;
+}
+
+.centeredOddEventCard {
+  grid-column: 1 / -1;
+  width: min(100%, calc((100% - 18px) / 2));
+  justify-self: center;
+}
+
+.eventCard > svg {
+  color: var(--accent);
+}
+
+.eventCard p {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 7px;
+}
+
+.eventCard p svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.eventCard .eventAddress {
+  display: block;
+  white-space: pre-line;
+}
+
+.eventCard a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 12px;
+  color: var(--primary);
+  font-size: 11px;
+  text-decoration: none;
+}
+
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.galleryImage {
+  position: relative;
+  height: 260px;
+  overflow: hidden;
+}
+
+.galleryImage img {
+  object-fit: cover;
+}
+
+.giftSection > svg {
+  color: var(--accent);
+}
+
+.giftSection h2 {
+  margin-bottom: 10px;
+}
+
+.giftGrid {
+  display: grid;
+  max-width: 680px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 25px auto 0;
+}
+
+.centeredOddGiftCard {
+  grid-column: 1 / -1;
+  width: min(100%, calc((100% - 14px) / 2));
+  justify-self: center;
+}
+
+.bankCard {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--secondary);
+  background: var(--background);
+  padding: 20px;
+  text-align: left;
+}
+
+.rsvpSection,
+.wishesSection {
+  max-width: none;
+  background: var(--surface);
+}
+
+.rsvpForm,
+.wishesList {
+  display: grid;
+  max-width: 560px;
+  gap: 14px;
+  margin: 25px auto 0;
+  text-align: left;
+}
+
+.rsvpForm label {
+  display: grid;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.rsvpForm input,
+.rsvpForm select,
+.rsvpForm textarea {
+  width: 100%;
+  border: 1px solid var(--secondary);
+  border-radius: 8px;
+  background: var(--background);
+  padding: 11px 12px;
+  color: var(--ink);
+  font: inherit;
+}
+
+.rsvpForm button {
+  justify-self: start;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  padding: 12px 22px;
+  color: white;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.rsvpForm button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.formError,
+.formSuccess,
+.emptyState {
+  max-width: 560px;
+  margin: 12px auto 0;
+  border-radius: 10px;
+  background: var(--background);
+  padding: 13px 15px;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.7;
+  text-align: center;
+}
+
+.formError {
+  color: #a53b32;
+}
+
+.formSuccess {
+  color: #46613d;
+}
+
+.publicRsvpList {
+  max-width: 560px;
+  margin: 30px auto 0;
+  text-align: left;
+}
+
+.publicRsvpList h3 {
+  margin: 0 0 12px;
+  font-family: var(--font-cormorant), Georgia, serif;
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.publicRsvpList ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.publicRsvpList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border: 1px solid var(--secondary);
+  border-radius: 8px;
+  background: var(--background);
+  padding: 11px 14px;
+  font-size: 12px;
+}
+
+.publicRsvpList li span:last-child {
+  color: var(--primary);
+  font-weight: 600;
+  text-align: right;
+}
+
+.wishesList {
+  max-width: 680px;
+}
+
+.wishCard {
+  border: 1px solid var(--secondary);
+  background: var(--background);
+  padding: 18px;
+}
+
+.wishCard p {
+  margin: 0 0 10px;
+  color: color-mix(in srgb, var(--ink), transparent 25%);
+  font-size: 12px;
+  line-height: 1.8;
+  white-space: pre-line;
+}
+
+.wishCard strong {
+  color: var(--primary);
+  font-size: 11px;
+}
+
+.bankCard b {
+  color: var(--primary);
+  font-size: 12px;
+}
+
+.bankCard strong {
+  font-size: 18px;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+
+.bankCard span {
+  color: color-mix(in srgb, var(--ink), transparent 35%);
+  font-size: 11px;
+}
+
+.bankCard button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid var(--secondary);
+  background: transparent;
+  padding: 9px;
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.footer {
+  padding: 55px 20px;
+  background: var(--primary);
+  color: white;
+  text-align: center;
+}
+
+.footer > svg {
+  width: 22px;
+  fill: #ffffffcc;
+}
+
+.footer h2 {
+  margin: 14px 0;
+}
+
+.footer p {
+  color: #ffffffcc;
+  font-size: 11px;
+}
+
+.footer small {
+  color: #ffffff99;
+  font-size: 9px;
+}
+
+.musicButton {
+  position: fixed;
+  z-index: 20;
+  right: 20px;
+  bottom: 20px;
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary);
+  color: white;
+  cursor: pointer;
+  box-shadow: 0 8px 24px #0002;
+}
+
+.statusMessage {
+  position: fixed;
+  z-index: 21;
+  right: 76px;
+  bottom: 24px;
+  max-width: min(360px, calc(100vw - 100px));
+  margin: 0;
+  border-radius: 8px;
+  background: #2d261fee;
+  padding: 10px 13px;
+  color: white;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.modern .heroImageWrap {
+  border-radius: 4px;
+}
+
+.modern .story {
+  border-bottom-style: dashed;
+}
+
+.modern .eventCard {
+  border-radius: 8px;
+}
+
+.modern .galleryImage {
+  border-radius: 5px;
+}
+
+@media (max-width: 650px) {
+  .inviteNav {
+    padding-right: 18px;
+    padding-left: 18px;
+  }
+
+  .inviteNav .eyebrow {
+    max-width: 45%;
+    font-size: 8px;
+  }
+
+  .hero {
+    padding-top: 55px;
+  }
+
+  .heroImageWrap {
+    height: 340px;
+  }
+
+  .couplePortrait {
+    height: 230px;
+  }
+
+  .section {
+    padding: 55px 18px;
+  }
+
+  .coupleGrid,
+  .eventGrid,
+  .giftGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .centeredOddEventCard,
+  .centeredOddGiftCard {
+    grid-column: auto;
+    width: auto;
+  }
+
+  .countdown {
+    padding: 12px 16px;
+  }
+
+  .countdownValues {
+    gap: 8px;
+  }
+
+  .countdownUnit strong {
+    font-size: 25px;
+  }
+
+  .gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .galleryImage {
+    height: 190px;
+  }
+}

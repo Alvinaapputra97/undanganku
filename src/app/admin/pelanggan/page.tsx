@@ -1,11 +1,16 @@
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
-import { Prisma } from "@prisma/client";
+import { and, count, desc, eq, exists, gt, ilike, isNull, not, or } from "drizzle-orm";
 import AdminNav from "../admin-nav";
+import { CreateCustomerForm, CustomerActions } from "./customer-actions";
 import { getAdminSession } from "@/lib/admin-auth";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { payments, subscriptions, users } from "@/lib/db/schema";
 
 const pageSize = 25;
 
@@ -23,42 +28,6 @@ function dateLabel(date: Date) {
   return date.toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-function customerFilter(status: string, search: string, now: Date): Prisma.UserWhereInput {
-  const activeSubscription: Prisma.SubscriptionWhereInput = {
-    isActive: true,
-    endsAt: { gt: now },
-  };
-  const pendingSubscription: Prisma.SubscriptionWhereInput = {
-    isActive: false,
-    payments: { some: { status: "PENDING" } },
-  };
-  const where: Prisma.UserWhereInput = {
-    role: "CUSTOMER",
-    deletedAt: null,
-  };
-
-  if (search) {
-    where.OR = [
-      { name: { contains: search, mode: "insensitive" } },
-      { email: { contains: search, mode: "insensitive" } },
-    ];
-  }
-  if (status === "active") {
-    where.subscriptions = { some: activeSubscription };
-  } else if (status === "pending") {
-    where.subscriptions = { some: pendingSubscription };
-    where.NOT = { subscriptions: { some: activeSubscription } };
-  } else if (status === "inactive") {
-    where.NOT = {
-      OR: [
-        { subscriptions: { some: activeSubscription } },
-        { subscriptions: { some: pendingSubscription } },
-      ],
-    };
-  }
-  return where;
-}
-
 async function CustomerContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await connection();
   const admin = await getAdminSession();
@@ -71,50 +40,66 @@ async function CustomerContent({ searchParams }: { searchParams: Promise<SearchP
   const requestedPage = Number.parseInt(firstParam(params.page) ?? "1", 10);
   const now = new Date();
   const page = Number.isFinite(requestedPage) ? Math.max(1, requestedPage) : 1;
-  const where = customerFilter(status, search, now);
-  const baseWhere: Prisma.UserWhereInput = { role: "CUSTOMER", deletedAt: null };
-  const activeWhere: Prisma.UserWhereInput = {
-    ...baseWhere,
-    subscriptions: { some: { isActive: true, endsAt: { gt: now } } },
-  };
-  const pendingWhere: Prisma.UserWhereInput = {
-    ...baseWhere,
-    subscriptions: {
-      some: {
-        isActive: false,
-        payments: { some: { status: "PENDING" } },
-      },
-    },
-    NOT: {
-      subscriptions: { some: { isActive: true, endsAt: { gt: now } } },
-    },
-  };
+  const baseWhere = and(eq(users.role, "CUSTOMER"), isNull(users.deletedAt));
+  const activeSubscription = db.select({ id: subscriptions.id }).from(subscriptions).where(and(
+    eq(subscriptions.userId, users.id),
+    eq(subscriptions.isActive, true),
+    gt(subscriptions.endsAt, now),
+  ));
+  const pendingSubscription = db
+    .select({ id: subscriptions.id })
+    .from(subscriptions)
+    .innerJoin(payments, eq(payments.subscriptionId, subscriptions.id))
+    .where(and(
+      eq(subscriptions.userId, users.id),
+      eq(subscriptions.isActive, false),
+      eq(payments.status, "PENDING"),
+    ));
+  const searchFilter = search
+    ? or(ilike(users.name, `%${search}%`), ilike(users.email, `%${search}%`))
+    : undefined;
+  const statusFilter = status === "active"
+    ? exists(activeSubscription)
+    : status === "pending"
+      ? and(exists(pendingSubscription), not(exists(activeSubscription)))
+      : status === "inactive"
+        ? and(not(exists(activeSubscription)), not(exists(pendingSubscription)))
+        : undefined;
+  const where = and(baseWhere, searchFilter, statusFilter);
+  const activeWhere = and(baseWhere, exists(activeSubscription));
+  const pendingWhere = and(baseWhere, exists(pendingSubscription), not(exists(activeSubscription)));
 
   const [totalCustomers, activeCustomers, pendingCustomers, filteredCount] = await Promise.all([
-    prisma.user.count({ where: baseWhere }),
-    prisma.user.count({ where: activeWhere }),
-    prisma.user.count({ where: pendingWhere }),
-    prisma.user.count({ where }),
+    db.select({ value: count() }).from(users).where(baseWhere).then(([row]) => row.value),
+    db.select({ value: count() }).from(users).where(activeWhere).then(([row]) => row.value),
+    db.select({ value: count() }).from(users).where(pendingWhere).then(([row]) => row.value),
+    db.select({ value: count() }).from(users).where(where).then(([row]) => row.value),
   ]);
   const pageCount = Math.max(1, Math.ceil(filteredCount / pageSize));
   const currentPage = Math.min(page, pageCount);
-  const customers = await prisma.user.findMany({
+  const customers = await db.query.users.findMany({
     where,
-    orderBy: { createdAt: "desc" },
-    skip: (currentPage - 1) * pageSize,
-    take: pageSize,
-    select: {
+    orderBy: [desc(users.createdAt)],
+    offset: (currentPage - 1) * pageSize,
+    limit: pageSize,
+    columns: {
       id: true,
       name: true,
       email: true,
       createdAt: true,
       passwordHash: true,
-      accounts: { select: { provider: true } },
+    },
+    with: {
+      accounts: { columns: { provider: true } },
       subscriptions: {
-        orderBy: { createdAt: "desc" },
-        include: {
-          plan: { select: { name: true, interval: true, guestLimit: true } },
-          payments: { where: { status: "PENDING" }, select: { id: true }, take: 1 },
+        orderBy: [desc(subscriptions.createdAt)],
+        with: {
+          plan: { columns: { name: true, interval: true, guestLimit: true } },
+          payments: {
+            where: eq(payments.status, "PENDING"),
+            columns: { id: true },
+            limit: 1,
+          },
         },
       },
     },
@@ -153,21 +138,23 @@ async function CustomerContent({ searchParams }: { searchParams: Promise<SearchP
           ))}
         </section>
 
+        <CreateCustomerForm />
+
         <form method="get" className="mb-4 flex flex-wrap gap-3 rounded-2xl border border-[#dfd5c4] bg-white p-4">
-          <input
+          <Input
             type="search"
             name="q"
             defaultValue={search}
             placeholder="Cari nama atau email"
             className="min-w-52 flex-1 rounded-xl border border-[#ded4c2] px-4 py-2.5 text-sm outline-none focus:border-[#9b4e3f]"
           />
-          <select name="status" defaultValue={status} className="rounded-xl border border-[#ded4c2] bg-white px-4 py-2.5 text-sm">
+          <NativeSelect name="status" defaultValue={status} className="rounded-xl border border-[#ded4c2] bg-white px-4 py-2.5 text-sm">
             <option value="all">Semua status paket</option>
             <option value="active">Paket aktif</option>
             <option value="pending">Menunggu pembayaran</option>
             <option value="inactive">Tidak aktif</option>
-          </select>
-          <button className="rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white">Terapkan</button>
+          </NativeSelect>
+          <Button className="rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white">Terapkan</Button>
         </form>
 
         <section className="overflow-hidden rounded-2xl border border-[#dfd5c4] bg-white">
@@ -180,6 +167,7 @@ async function CustomerContent({ searchParams }: { searchParams: Promise<SearchP
                   <th className="px-4 py-3 font-semibold">Status paket</th>
                   <th className="px-4 py-3 font-semibold">Periode</th>
                   <th className="px-4 py-3 font-semibold">Sisa waktu</th>
+                  <th className="px-4 py-3 font-semibold">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eee8de]">
@@ -231,11 +219,14 @@ async function CustomerContent({ searchParams }: { searchParams: Promise<SearchP
                             ? `${Math.floor((now.getTime() - subscription.endsAt.getTime()) / 86_400_000)} hari lalu`
                             : "—"}
                       </td>
+                      <td className="px-4 py-4">
+                        <CustomerActions customer={{ id: customer.id, name: customer.name, email: customer.email }} />
+                      </td>
                     </tr>
                   );
                 })}
                 {customers.length === 0 && (
-                  <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-[#827866]">Tidak ada pelanggan yang cocok dengan filter.</td></tr>
+                  <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-[#827866]">Tidak ada pelanggan yang cocok dengan filter.</td></tr>
                 )}
               </tbody>
             </table>

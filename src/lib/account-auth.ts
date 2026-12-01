@@ -2,17 +2,17 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
+import { and, desc, eq, gt, lte } from "drizzle-orm";
 import { hashSessionToken } from "@/lib/admin-auth";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { sessions, subscriptions } from "@/lib/db/schema";
 
 export const ACCOUNT_SESSION_COOKIE = "nusantara_customer_session";
 
 export async function createAccountSession(userId: string) {
   const token = randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-  await prisma.session.create({
-    data: { userId, sessionToken: hashSessionToken(token), expires },
-  });
+  await db.insert(sessions).values({ userId, sessionToken: hashSessionToken(token), expires });
 
   const cookieStore = await cookies();
   cookieStore.set(ACCOUNT_SESSION_COOKIE, token, {
@@ -27,11 +27,15 @@ export async function createAccountSession(userId: string) {
 export async function getAccountSession() {
   const cookieStore = await cookies();
   const token = cookieStore.get(ACCOUNT_SESSION_COOKIE)?.value;
-  if (!token || !/^[A-Za-z0-9_-]{40,60}$/.test(token)) return null;
+  if (!token) return null;
+  if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) {
+    cookieStore.delete(ACCOUNT_SESSION_COOKIE);
+    return null;
+  }
 
-  const session = await prisma.session.findUnique({
-    where: { sessionToken: hashSessionToken(token) },
-    include: { user: true },
+  const session = await db.query.sessions.findFirst({
+    where: eq(sessions.sessionToken, hashSessionToken(token)),
+    with: { user: true },
   });
 
   if (
@@ -40,19 +44,42 @@ export async function getAccountSession() {
     session.user.role !== "CUSTOMER" ||
     session.user.deletedAt
   ) {
+    await db.delete(sessions).where(eq(sessions.sessionToken, hashSessionToken(token)));
+    cookieStore.delete(ACCOUNT_SESSION_COOKIE);
     return null;
   }
 
   return session.user;
 }
 
+export async function hasActiveAccountSubscription(userId: string) {
+  const [subscription] = await db
+    .select({ id: subscriptions.id })
+    .from(subscriptions)
+    .where(and(
+      eq(subscriptions.userId, userId),
+      eq(subscriptions.isActive, true),
+      gt(subscriptions.endsAt, new Date()),
+    ))
+    .limit(1);
+  return Boolean(subscription);
+}
+
+export async function hasExpiredAccountSubscription(userId: string) {
+  const [subscription] = await db
+    .select({ id: subscriptions.id })
+    .from(subscriptions)
+    .where(and(eq(subscriptions.userId, userId), lte(subscriptions.endsAt, new Date())))
+    .orderBy(desc(subscriptions.endsAt))
+    .limit(1);
+  return Boolean(subscription);
+}
+
 export async function destroyAccountSession() {
   const cookieStore = await cookies();
   const token = cookieStore.get(ACCOUNT_SESSION_COOKIE)?.value;
   if (token && /^[A-Za-z0-9_-]{40,60}$/.test(token)) {
-    await prisma.session.deleteMany({
-      where: { sessionToken: hashSessionToken(token) },
-    });
+    await db.delete(sessions).where(eq(sessions.sessionToken, hashSessionToken(token)));
   }
   cookieStore.delete(ACCOUNT_SESSION_COOKIE);
 }

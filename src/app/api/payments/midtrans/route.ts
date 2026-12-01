@@ -1,7 +1,10 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
+import { and, eq, sql } from "drizzle-orm";
 import { addPlanPeriod, midtransApiBaseUrl, midtransAuthorization } from "@/lib/midtrans";
-import { prisma } from "@/lib/prisma";
+import { getMidtransConfig } from "@/lib/integration-settings";
+import { db } from "@/lib/db";
+import { payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
 
 const notificationSchema = z.object({
   order_id: z.string().min(1).max(50),
@@ -24,7 +27,8 @@ function validAmount(remote: unknown, expected: number) {
 }
 
 export async function POST(request: Request) {
-  const serverKey = process.env.MIDTRANS_SERVER_KEY;
+  const midtrans = await getMidtransConfig();
+  const serverKey = midtrans.serverKey;
   if (!serverKey) {
     return Response.json({ error: "Payment notification is not configured." }, { status: 503 });
   }
@@ -49,10 +53,17 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid signature." }, { status: 401 });
   }
 
-  const payment = await prisma.payment.findFirst({
-    where: { provider: "MIDTRANS", providerRef: notification.order_id },
-    include: { subscription: { include: { plan: true } } },
-  });
+  const [payment] = await db.select({
+    id: payments.id,
+    amount: payments.amount,
+    status: payments.status,
+    subscriptionId: payments.subscriptionId,
+    planInterval: subscriptionPlans.interval,
+  }).from(payments)
+    .innerJoin(subscriptions, eq(payments.subscriptionId, subscriptions.id))
+    .innerJoin(subscriptionPlans, eq(subscriptions.planId, subscriptionPlans.id))
+    .where(and(eq(payments.provider, "MIDTRANS"), eq(payments.providerRef, notification.order_id)))
+    .limit(1);
   if (!payment) {
     return Response.json({ error: "Order not found." }, { status: 404 });
   }
@@ -63,7 +74,7 @@ export async function POST(request: Request) {
   let statusResponse: Response;
   try {
     statusResponse = await fetch(
-      `${midtransApiBaseUrl()}/v2/${encodeURIComponent(notification.order_id)}/status`,
+      `${midtransApiBaseUrl(midtrans.isProduction)}/v2/${encodeURIComponent(notification.order_id)}/status`,
       {
         headers: {
           Authorization: midtransAuthorization(serverKey),
@@ -103,47 +114,34 @@ export async function POST(request: Request) {
   const isFailed = ["deny", "cancel", "expire", "failure"].includes(String(transactionStatus));
 
   if (!isPaid && !isRefunded && !isFailed) {
-    await prisma.payment.update({
-      where: { id: payment.id },
-      data: { status: "PENDING" },
-    });
+    await db.update(payments).set({ status: "PENDING" }).where(eq(payments.id, payment.id));
     return Response.json({ ok: true, status: "pending" });
   }
 
-  await prisma.$transaction(async (tx) => {
-    const currentPayment = await tx.payment.findUniqueOrThrow({
-      where: { id: payment.id },
-      select: { status: true },
-    });
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT id FROM payments WHERE id = ${payment.id} FOR UPDATE`);
+    const [currentPayment] = await tx.select({ status: payments.status })
+      .from(payments).where(eq(payments.id, payment.id)).limit(1);
+    if (!currentPayment) throw new Error("Payment disappeared during notification processing.");
 
     if (isPaid) {
       if (currentPayment.status === "PAID") return;
       const startsAt = new Date();
-      await tx.payment.update({
-        where: { id: payment.id },
-        data: { status: "PAID", paidAt: startsAt },
-      });
-      await tx.subscription.update({
-        where: { id: payment.subscriptionId },
-        data: {
-          isActive: true,
-          startsAt,
-          endsAt: addPlanPeriod(startsAt, payment.subscription.plan.interval),
-        },
-      });
+      await tx.update(payments).set({ status: "PAID", paidAt: startsAt }).where(eq(payments.id, payment.id));
+      await tx.update(subscriptions).set({
+        isActive: true,
+        startsAt,
+        endsAt: addPlanPeriod(startsAt, payment.planInterval),
+      }).where(eq(subscriptions.id, payment.subscriptionId));
       return;
     }
 
     if (isRefunded || isFailed) {
-      await tx.payment.update({
-        where: { id: payment.id },
-        data: { status: isRefunded ? "REFUNDED" : "FAILED" },
-      });
+      await tx.update(payments).set({ status: isRefunded ? "REFUNDED" : "FAILED" })
+        .where(eq(payments.id, payment.id));
       if (currentPayment.status === "PAID" || isRefunded) {
-        await tx.subscription.update({
-          where: { id: payment.subscriptionId },
-          data: { isActive: false },
-        });
+        await tx.update(subscriptions).set({ isActive: false })
+          .where(eq(subscriptions.id, payment.subscriptionId));
       }
     }
   });

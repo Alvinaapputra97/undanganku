@@ -1,8 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { and, eq, gt, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { createAccountSession } from "@/lib/account-auth";
 import { isSameOrigin, sessionSecret } from "@/lib/admin-auth";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { emailLoginCodes, users } from "@/lib/db/schema";
 
 const verifySchema = z.object({
   email: z.string().trim().email().max(254),
@@ -31,11 +33,11 @@ export async function POST(request: Request) {
 
   const email = parsed.data.email.toLowerCase();
   const codeHash = hashCode(email, parsed.data.code);
-  const outcome = await prisma.$transaction(async (tx) => {
-    const record = await tx.emailLoginCode.findUnique({ where: { email } });
+  const outcome = await db.transaction(async (tx) => {
+    const [record] = await tx.select().from(emailLoginCodes).where(eq(emailLoginCodes.email, email)).limit(1);
     if (!record || record.expiresAt <= new Date() || record.attempts >= 5) {
       if (record && (record.expiresAt <= new Date() || record.attempts >= 5)) {
-        await tx.emailLoginCode.delete({ where: { email } });
+        await tx.delete(emailLoginCodes).where(eq(emailLoginCodes.email, email));
       }
       return { user: null, error: "Kode tidak valid atau sudah kedaluwarsa." };
     }
@@ -43,34 +45,37 @@ export async function POST(request: Request) {
     const providedHash = Buffer.from(record.codeHash, "hex");
     const valid = providedHash.length === codeHash.length && timingSafeEqual(providedHash, codeHash);
     if (!valid) {
-      await tx.emailLoginCode.update({
-        where: { email },
-        data: { attempts: { increment: 1 } },
-      });
+      await tx.update(emailLoginCodes)
+        .set({ attempts: sql`${emailLoginCodes.attempts} + 1` })
+        .where(eq(emailLoginCodes.email, email));
       return { user: null, error: "Kode tidak valid atau sudah kedaluwarsa." };
     }
 
-    const consumed = await tx.emailLoginCode.deleteMany({
-      where: { email, codeHash: record.codeHash, expiresAt: { gt: new Date() }, attempts: { lt: 5 } },
-    });
-    if (consumed.count !== 1) {
+    const [consumed] = await tx.delete(emailLoginCodes)
+      .where(and(
+        eq(emailLoginCodes.email, email),
+        eq(emailLoginCodes.codeHash, record.codeHash),
+        gt(emailLoginCodes.expiresAt, new Date()),
+        lt(emailLoginCodes.attempts, 5),
+      ))
+      .returning({ email: emailLoginCodes.email });
+    if (!consumed) {
       return { user: null, error: "Kode sudah digunakan. Minta kode baru." };
     }
 
-    const existingUser = await tx.user.findUnique({ where: { email } });
+    const [existingUser] = await tx.select({ role: users.role, deletedAt: users.deletedAt })
+      .from(users).where(eq(users.email, email)).limit(1);
     if (existingUser?.role === "ADMIN" || existingUser?.deletedAt) {
       return { user: null, error: "Akun ini tidak dapat masuk melalui login pelanggan." };
     }
 
-    const user = await tx.user.findUnique({
-      where: { email },
-      select: { id: true, role: true, deletedAt: true },
-    });
+    const [user] = await tx.select({ id: users.id, role: users.role, deletedAt: users.deletedAt })
+      .from(users).where(eq(users.email, email)).limit(1);
     if (!user || user.role !== "CUSTOMER" || user.deletedAt) {
       return { user: null, error: "Akun belum terdaftar. Silakan buat akun terlebih dahulu." };
     }
 
-    await tx.user.update({ where: { id: user.id }, data: { emailVerified: new Date() } });
+    await tx.update(users).set({ emailVerified: new Date() }).where(eq(users.id, user.id));
     return { user, error: null };
   });
 

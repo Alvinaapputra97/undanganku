@@ -1,7 +1,9 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { hashPassword, isSameOrigin } from "@/lib/admin-auth";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { passwordResetTokens, sessions, users } from "@/lib/db/schema";
 
 const resetSchema = z.object({
   email: z.string().trim().email().max(254),
@@ -29,32 +31,33 @@ export async function POST(request: Request) {
 
   const email = parsed.data.email.toLowerCase();
   const submittedHash = createHash("sha256").update(parsed.data.token).digest();
-  const result = await prisma.$transaction(async (tx): Promise<ResetResult> => {
-    const reset = await tx.passwordResetToken.findUnique({ where: { email } });
+  const result = await db.transaction(async (tx): Promise<ResetResult> => {
+    const [reset] = await tx.select().from(passwordResetTokens)
+      .where(eq(passwordResetTokens.email, email)).limit(1);
     if (!reset || reset.expiresAt <= new Date() || reset.attempts >= 5) {
-      if (reset) await tx.passwordResetToken.delete({ where: { email } });
+      if (reset) await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.email, email));
       return "expired";
     }
 
     const expectedHash = Buffer.from(reset.tokenHash, "hex");
     const valid = expectedHash.length === submittedHash.length && timingSafeEqual(expectedHash, submittedHash);
     if (!valid) {
-      await tx.passwordResetToken.update({ where: { email }, data: { attempts: { increment: 1 } } });
+      await tx.update(passwordResetTokens)
+        .set({ attempts: sql`${passwordResetTokens.attempts} + 1` })
+        .where(eq(passwordResetTokens.email, email));
       return "invalid";
     }
 
-    const user = await tx.user.findUnique({ where: { email }, select: { id: true, role: true, deletedAt: true } });
+    const [user] = await tx.select({ id: users.id, role: users.role, deletedAt: users.deletedAt })
+      .from(users).where(eq(users.email, email)).limit(1);
     if (!user || user.role !== "CUSTOMER" || user.deletedAt) {
-      await tx.passwordResetToken.delete({ where: { email } });
+      await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.email, email));
       return "restricted";
     }
 
-    await tx.user.update({
-      where: { id: user.id },
-      data: { passwordHash: hashPassword(parsed.data.password) },
-    });
-    await tx.passwordResetToken.delete({ where: { email } });
-    await tx.session.deleteMany({ where: { userId: user.id } });
+    await tx.update(users).set({ passwordHash: hashPassword(parsed.data.password) }).where(eq(users.id, user.id));
+    await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.email, email));
+    await tx.delete(sessions).where(eq(sessions.userId, user.id));
     return "success";
   });
 

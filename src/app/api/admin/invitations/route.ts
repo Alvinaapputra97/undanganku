@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { and, eq, isNull } from "drizzle-orm";
+import { isUniqueViolation, db } from "@/lib/db";
+import { auditLogs, invitationThemes, invitations, users } from "@/lib/db/schema";
 import { getAdminSession, isSameOrigin } from "@/lib/admin-auth";
-import { prisma } from "@/lib/prisma";
 
 const invitationSchema = z.object({
   title: z.string().trim().min(2).max(120),
+  ownerId: z.string().min(1).max(64).optional(),
+  themeId: z.string().min(1).max(64).nullable().optional(),
 });
 
 function slugify(value: string) {
@@ -43,17 +46,48 @@ export async function POST(request: Request) {
   }
 
   try {
-    const invitation = await prisma.invitation.create({
-      data: {
-        ownerId: admin.id,
+    let ownerId = admin.id;
+    if (parsed.data.ownerId) {
+      const [owner] = await db.select({ id: users.id }).from(users).where(and(
+        eq(users.id, parsed.data.ownerId), eq(users.role, "CUSTOMER"), isNull(users.deletedAt),
+      )).limit(1);
+      if (!owner) {
+        return Response.json({ error: "Pelanggan tidak ditemukan atau sudah dinonaktifkan." }, { status: 404 });
+      }
+      ownerId = owner.id;
+    }
+
+    if (parsed.data.themeId) {
+      const [theme] = await db.select({ id: invitationThemes.id }).from(invitationThemes).where(and(
+        eq(invitationThemes.id, parsed.data.themeId),
+        eq(invitationThemes.isActive, true),
+        isNull(invitationThemes.deletedAt),
+      )).limit(1);
+      if (!theme) {
+        return Response.json({ error: "Tema tidak ditemukan atau tidak aktif." }, { status: 404 });
+      }
+    }
+
+    const invitation = await db.transaction(async (tx) => {
+      const [created] = await tx.insert(invitations).values({
+        ownerId,
         title: parsed.data.title,
         slug: `${baseSlug}-${randomUUID().slice(0, 8)}`,
-      },
-      select: { id: true, title: true, slug: true },
+        ...(parsed.data.themeId ? { themeId: parsed.data.themeId } : {}),
+      }).returning({ id: invitations.id, title: invitations.title, slug: invitations.slug });
+      if (!created) throw new Error("Invitation was not created.");
+      await tx.insert(auditLogs).values({
+        actorId: admin.id,
+        action: "CREATE",
+        entity: "INVITATION",
+        entityId: created.id,
+        metadata: { ownerId, title: created.title },
+      });
+      return created;
     });
     return Response.json({ invitation }, { status: 201 });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if (isUniqueViolation(error)) {
       return Response.json({ error: "Undangan dengan nama tersebut sudah ada." }, { status: 409 });
     }
     console.error("Could not create invitation:", error);

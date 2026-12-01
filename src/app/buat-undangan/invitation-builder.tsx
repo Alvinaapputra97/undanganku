@@ -1,20 +1,22 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
-  CalendarDays,
-  Check,
-  Clock3,
   ImagePlus,
-  MapPin,
   Plus,
   Trash2,
 } from "lucide-react";
 import type { WeddingTheme } from "@/lib/themes";
+import InvitationTemplate, { type InvitationTemplateData } from "@/components/templates/invitation-template";
+import { resolveStarterTemplate } from "@/lib/starter-templates";
 
 type EventDraft = {
   id: string;
@@ -52,6 +54,13 @@ function safeMapUrl(value: string) {
   } catch {
     return undefined;
   }
+}
+
+function parseParents(value: string) {
+  const [father, mother] = value.split(/\s*(?:&|dan)\s*/i).map((name) =>
+    name.replace(/^(?:Bapak|Ayah|Ibu)\s+/i, "").trim(),
+  );
+  return { father: father || null, mother: mother || null };
 }
 
 export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }) {
@@ -96,7 +105,6 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
   ]);
   const [rsvpEnabled, setRsvpEnabled] = useState(true);
   const [wishesEnabled, setWishesEnabled] = useState(true);
-  const [maxCompanions, setMaxCompanions] = useState(1);
 
   useEffect(
     () => () => {
@@ -218,8 +226,62 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
   }
 
   const coverSrc = coverPhoto?.src ?? theme.image;
+  const template = resolveStarterTemplate(theme);
   const firstEvent = events[0];
-  const validMapUrl = firstEvent ? safeMapUrl(firstEvent.mapsUrl) : undefined;
+  const previewDate = firstEvent?.date
+    ? new Date(`${firstEvent.date}T${firstEvent.startsAt || "00:00"}:00+07:00`).toISOString()
+    : "2026-12-12T09:00:00+07:00";
+  const groomFamily = parseParents(groomParents);
+  const brideFamily = parseParents(brideParents);
+  const previewInvitation: InvitationTemplateData = {
+    title: `Pernikahan ${groomName || "Mempelai Pria"} & ${brideName || "Mempelai Wanita"}`,
+    slug: null,
+    rsvpEnabled: true,
+    wishesEnabled: true,
+    wishes: [],
+    brideName: brideName || "Mempelai Wanita",
+    brideNickname: null,
+    groomName: groomName || "Mempelai Pria",
+    groomNickname: null,
+    brideFather: brideFamily.father,
+    brideMother: brideFamily.mother,
+    groomFather: groomFamily.father,
+    groomMother: groomFamily.mother,
+    date: previewDate,
+    createdAt: previewDate,
+    openingMessage: "Dengan penuh rasa syukur, kami mengundang Anda untuk merayakan hari bahagia kami.",
+    description: null,
+    loveStory: null,
+    coverImage: coverSrc,
+    coupleImage: coverSrc,
+    brideImage: null,
+    groomImage: null,
+    greetingName: null,
+    musicUrl: null,
+    adatKey: null,
+    adatRitesEnabled: false,
+    adatRites: [],
+    stories: stories
+      .filter((story) => story.title || story.description)
+      .map((story) => ({
+        id: story.id,
+        title: story.title || "Cerita perjalanan",
+        date: story.date ? new Date(`${story.date}T00:00:00+07:00`).toISOString() : null,
+        description: story.description,
+      })),
+    events: events
+      .filter((event) => event.date)
+      .map((event) => ({
+        id: event.id,
+        name: event.type,
+        startsAt: new Date(`${event.date}T${event.startsAt || "00:00"}:00+07:00`).toISOString(),
+        venueName: event.venue || null,
+        address: event.address || null,
+        mapsUrl: safeMapUrl(event.mapsUrl) ?? null,
+      })),
+    photos: gallery.map((photo) => ({ id: photo.id, url: photo.src, altText: photo.name, kind: "GALLERY" })),
+    gifts: [],
+  };
 
   return (
     <main className="min-h-screen bg-[#f8f4ec] px-4 pb-14 sm:px-6">
@@ -272,7 +334,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                   </legend>
                   <label className="block text-xs text-[#756e63]">
                     Nama lengkap
-                    <input
+                    <Input
                       className={fieldClass}
                       value={groomName}
                       onChange={(event) => setGroomName(event.target.value)}
@@ -281,7 +343,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                   </label>
                   <label className="block text-xs text-[#756e63]">
                     Nama orang tua
-                    <input
+                    <Input
                       className={fieldClass}
                       value={groomParents}
                       onChange={(event) => setGroomParents(event.target.value)}
@@ -295,7 +357,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                   </legend>
                   <label className="block text-xs text-[#756e63]">
                     Nama lengkap
-                    <input
+                    <Input
                       className={fieldClass}
                       value={brideName}
                       onChange={(event) => setBrideName(event.target.value)}
@@ -304,7 +366,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                   </label>
                   <label className="block text-xs text-[#756e63]">
                     Nama orang tua
-                    <input
+                    <Input
                       className={fieldClass}
                       value={brideParents}
                       onChange={(event) => setBrideParents(event.target.value)}
@@ -316,7 +378,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
               <div className="mt-5">
                 <label className="block text-xs font-medium text-[#756e63]">
                   Foto cover / pasangan
-                  <input
+                  <Input
                     type="file"
                     accept="image/*"
                     className="mt-2 block w-full cursor-pointer rounded-xl border border-dashed border-[#cfc5b5] bg-[#faf7f0] p-3 text-xs text-[#756e63] file:mr-3 file:rounded-full file:border-0 file:bg-[#efe6d7] file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#49362f]"
@@ -338,7 +400,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                     Tambahkan akad, resepsi, atau acara adat.
                   </p>
                 </div>
-                <button
+                <Button
                   type="button"
                   onClick={addEvent}
                   disabled={events.length >= 4}
@@ -346,7 +408,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                 >
                   <Plus className="size-3.5" />
                   Tambah acara
-                </button>
+                </Button>
               </div>
               <div className="space-y-5">
                 {events.map((event, index) => (
@@ -359,7 +421,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                         Acara {index + 1}
                       </legend>
                       {events.length > 1 && (
-                        <button
+                        <Button
                           type="button"
                           aria-label={`Hapus acara ${event.type}`}
                           onClick={() =>
@@ -370,13 +432,13 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                           className="rounded-full p-2 text-[#9b4e3f] hover:bg-[#f5e9e4]"
                         >
                           <Trash2 className="size-4" />
-                        </button>
+                        </Button>
                       )}
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <label className="block text-xs text-[#756e63]">
                         Jenis acara
-                        <select
+                        <NativeSelect
                           className={fieldClass}
                           value={event.type}
                           onChange={(e) =>
@@ -392,11 +454,11 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                           ].map((type) => (
                             <option key={type}>{type}</option>
                           ))}
-                        </select>
+                        </NativeSelect>
                       </label>
                       <label className="block text-xs text-[#756e63]">
                         Tanggal
-                        <input
+                        <Input
                           type="date"
                           className={fieldClass}
                           value={event.date}
@@ -407,7 +469,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                       </label>
                       <label className="block text-xs text-[#756e63]">
                         Waktu mulai
-                        <input
+                        <Input
                           type="time"
                           className={fieldClass}
                           value={event.startsAt}
@@ -418,7 +480,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                       </label>
                       <label className="block text-xs text-[#756e63]">
                         Waktu selesai
-                        <input
+                        <Input
                           type="time"
                           className={fieldClass}
                           value={event.endsAt}
@@ -429,7 +491,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                       </label>
                       <label className="block text-xs text-[#756e63] sm:col-span-2">
                         Nama gedung / lokasi
-                        <input
+                        <Input
                           className={fieldClass}
                           value={event.venue}
                           onChange={(e) =>
@@ -440,7 +502,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                       </label>
                       <label className="block text-xs text-[#756e63] sm:col-span-2">
                         Alamat lengkap
-                        <textarea
+                        <Textarea
                           className={`${fieldClass} min-h-20 resize-y`}
                           value={event.address}
                           onChange={(e) =>
@@ -451,7 +513,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                       </label>
                       <label className="block text-xs text-[#756e63] sm:col-span-2">
                         Google Maps URL
-                        <input
+                        <Input
                           type="url"
                           className={fieldClass}
                           value={event.mapsUrl}
@@ -477,14 +539,14 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                     Ceritakan perjalanan kalian dari awal bertemu.
                   </p>
                 </div>
-                <button
+                <Button
                   type="button"
                   onClick={addStory}
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#d7cbb7] px-3 py-2 text-xs font-semibold text-[#514940] transition hover:border-[#9b4e3f]"
                 >
                   <Plus className="size-3.5" />
                   Tambah cerita
-                </button>
+                </Button>
               </div>
               <div className="space-y-4">
                 {stories.map((story, index) => (
@@ -497,7 +559,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                         Cerita {index + 1}
                       </legend>
                       {stories.length > 1 && (
-                        <button
+                        <Button
                           type="button"
                           aria-label="Hapus cerita"
                           onClick={() =>
@@ -508,13 +570,13 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                           className="rounded-full p-2 text-[#9b4e3f] hover:bg-[#f5e9e4]"
                         >
                           <Trash2 className="size-4" />
-                        </button>
+                        </Button>
                       )}
                     </div>
                     <div className="grid gap-3 sm:grid-cols-[1fr_180px]">
                       <label className="block text-xs text-[#756e63]">
                         Judul momen
-                        <input
+                        <Input
                           className={fieldClass}
                           value={story.title}
                           onChange={(e) =>
@@ -525,7 +587,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                       </label>
                       <label className="block text-xs text-[#756e63]">
                         Tanggal (opsional)
-                        <input
+                        <Input
                           type="date"
                           className={fieldClass}
                           value={story.date}
@@ -536,7 +598,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                       </label>
                       <label className="block text-xs text-[#756e63] sm:col-span-2">
                         Cerita
-                        <textarea
+                        <Textarea
                           className={`${fieldClass} min-h-20 resize-y`}
                           value={story.description}
                           onChange={(e) =>
@@ -557,7 +619,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
               </h2>
               <label className="mt-4 block text-xs font-medium text-[#756e63]">
                 Foto galeri (maksimal 8 foto, 5 MB per foto)
-                <input
+                <Input
                   type="file"
                   accept="image/*"
                   multiple
@@ -585,69 +647,55 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                         sizes="120px"
                         className="object-cover"
                       />
-                      <button
+                      <Button
                         type="button"
                         aria-label={`Hapus ${photo.name}`}
                         onClick={() => removePhoto(photo)}
                         className="absolute right-1 top-1 rounded-full bg-white/90 p-1.5 text-[#9b4e3f]"
                       >
                         <Trash2 className="size-3.5" />
-                      </button>
+                      </Button>
                     </div>
                   ))}
                 </div>
               )}
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
-                <label className="flex items-start gap-3 rounded-2xl border border-[#ece5d9] bg-[#fdfbf7] p-4">
-                  <input
+                <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#ece5d9] bg-[#fdfbf7] p-4">
+                  <Input
                     type="checkbox"
                     checked={rsvpEnabled}
                     onChange={(event) => setRsvpEnabled(event.target.checked)}
-                    className="mt-0.5 size-4 accent-[#9b4e3f]"
+                    className="mt-0.5 h-4 w-4 shrink-0 appearance-auto rounded border-[#c7b9a5] p-0 accent-[#9b4e3f] shadow-none focus-visible:ring-2 focus-visible:ring-[#9b4e3f]"
                   />
                   <span>
                     <span className="block text-sm font-semibold text-[#49362f]">
                       Aktifkan RSVP
                     </span>
                     <span className="mt-1 block text-xs leading-5 text-[#827866]">
-                      Tamu dapat mengisi konfirmasi kehadiran.
+                      Tamu dapat mengisi nama atau nama samaran, memilih hadir atau tidak hadir, dan mengirim ucapan atau doa secara opsional.
                     </span>
                   </span>
                 </label>
-                <label className="flex items-start gap-3 rounded-2xl border border-[#ece5d9] bg-[#fdfbf7] p-4">
-                  <input
+                <label className={`flex items-start gap-3 rounded-2xl border border-[#ece5d9] bg-[#fdfbf7] p-4 ${rsvpEnabled ? "cursor-not-allowed opacity-75" : "cursor-pointer"}`}>
+                  <Input
                     type="checkbox"
-                    checked={wishesEnabled}
+                    checked={rsvpEnabled || wishesEnabled}
+                    disabled={rsvpEnabled}
                     onChange={(event) => setWishesEnabled(event.target.checked)}
-                    className="mt-0.5 size-4 accent-[#9b4e3f]"
+                    className="mt-0.5 h-4 w-4 shrink-0 appearance-auto rounded border-[#c7b9a5] p-0 accent-[#9b4e3f] shadow-none focus-visible:ring-2 focus-visible:ring-[#9b4e3f]"
                   />
                   <span>
                     <span className="block text-sm font-semibold text-[#49362f]">
-                      Aktifkan ucapan &amp; doa
+                      Tampilkan Ucapan &amp; Doa
                     </span>
                     <span className="mt-1 block text-xs leading-5 text-[#827866]">
-                      Tamu dapat menuliskan pesan untuk pasangan.
+                      {rsvpEnabled
+                        ? "Bagian ini otomatis tampil saat RSVP aktif agar ucapan tamu terlihat. Matikan RSVP untuk mengatur bagian ini secara terpisah."
+                        : "Tampilkan bagian Ucapan & Doa meskipun RSVP tidak diaktifkan."}
                     </span>
                   </span>
                 </label>
               </div>
-              {rsvpEnabled && (
-                <label className="mt-4 block max-w-xs text-xs text-[#756e63]">
-                  Maksimal orang per undangan
-                  <input
-                    type="number"
-                    min={1}
-                    max={10}
-                    className={fieldClass}
-                    value={maxCompanions}
-                    onChange={(event) =>
-                      setMaxCompanions(
-                        Math.min(10, Math.max(1, Number(event.target.value))),
-                      )
-                    }
-                  />
-                </label>
-              )}
             </section>
           </div>
 
@@ -658,158 +706,22 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#9b4e3f]">
                     Preview langsung
                   </p>
-                  <p className="mt-1 text-xs text-[#827866]">
-                    Tema {theme.name}
-                  </p>
+                  <p className="mt-1 text-xs text-[#827866]">Tema {theme.name}</p>
                 </div>
                 <ImagePlus className="size-5 text-[#9b4e3f]" />
               </div>
               <div className="overflow-hidden rounded-[1.5rem] border border-[#ece5d9]">
-                <div className="relative flex min-h-[370px] flex-col items-center justify-center overflow-hidden px-5 py-10 text-center text-white">
-                  <Image
-                    src={coverSrc}
-                    alt={
-                      coverPhoto
-                        ? `Foto cover ${coverPhoto.name}`
-                        : `Ilustrasi tema ${theme.name}`
-                    }
-                    fill
-                    unoptimized={Boolean(coverPhoto)}
-                    sizes="(max-width: 1024px) 100vw, 360px"
-                    className="object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/20 to-black/65" />
-                  <div className="relative z-10">
-                    <p className="text-[9px] uppercase tracking-[0.35em]">
-                      The Wedding Of
-                    </p>
-                    <p className="mt-4 font-[family-name:var(--font-cormorant)] text-4xl">
-                      {groomName || "Mempelai Pria"}
-                    </p>
-                    <p className="my-1 font-[family-name:var(--font-cormorant)] text-2xl italic">
-                      &amp;
-                    </p>
-                    <p className="font-[family-name:var(--font-cormorant)] text-4xl">
-                      {brideName || "Mempelai Wanita"}
-                    </p>
-                    <p className="mt-6 text-xs">
-                      {firstEvent?.date || "Tanggal acara"}
-                    </p>
-                    <p className="mt-1 text-xs">
-                      {firstEvent?.venue || "Lokasi acara"}
-                    </p>
-                  </div>
-                </div>
-                <div className="space-y-4 p-5">
-                  <div className="text-center">
-                    <p className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold text-[#49362f]">
-                      Story of Journey
-                    </p>
-                    <p className="mt-1 text-[10px] text-[#827866]">
-                      {stories.filter((story) => story.title || story.description).length} momen
-                    </p>
-                  </div>
-                  {stories
-                    .filter((story) => story.title || story.description)
-                    .map((story) => (
-                      <div key={story.id} className="border-l-2 border-[#d5bb8b] pl-3">
-                        <p className="text-xs font-semibold text-[#49362f]">
-                          {story.title || "Cerita perjalanan"}
-                        </p>
-                        {story.date && (
-                          <p className="mt-1 text-[10px] text-[#9b4e3f]">
-                            {story.date}
-                          </p>
-                        )}
-                        {story.description && (
-                          <p className="mt-1 line-clamp-2 text-[10px] leading-4 text-[#827866]">
-                            {story.description}
-                          </p>
-                        )}
-                      </div>
-                    ))}
-                  {firstEvent && (
-                    <div className="rounded-xl bg-[#f8f4ec] p-3">
-                      <p className="text-xs font-semibold text-[#49362f]">
-                        {firstEvent.type}
-                      </p>
-                      <p className="mt-1 flex items-center gap-1.5 text-[10px] text-[#827866]">
-                        <CalendarDays className="size-3" />
-                        {firstEvent.date || "Tanggal belum diisi"}
-                      </p>
-                      <p className="mt-1 flex items-center gap-1.5 text-[10px] text-[#827866]">
-                        <Clock3 className="size-3" />
-                        {firstEvent.startsAt || "Waktu belum diisi"}
-                      </p>
-                      <p className="mt-1 flex items-center gap-1.5 text-[10px] text-[#827866]">
-                        <MapPin className="size-3" />
-                        {firstEvent.venue || "Lokasi belum diisi"}
-                      </p>
-                      {firstEvent.address && (
-                        <p className="mt-2 text-[10px] leading-4 text-[#827866]">
-                          {firstEvent.address}
-                        </p>
-                      )}
-                      {validMapUrl && (
-                        <a
-                          href={validMapUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mt-2 inline-block text-[10px] font-semibold text-[#9b4e3f] underline"
-                        >
-                          Buka Google Maps
-                        </a>
-                      )}
-                    </div>
-                  )}
-                  {rsvpEnabled && (
-                    <div className="rounded-xl border border-[#e8dfd2] p-3 text-center">
-                      <Check className="mx-auto size-4 text-[#9b4e3f]" />
-                      <p className="mt-1 text-xs font-semibold text-[#49362f]">
-                        RSVP aktif
-                      </p>
-                      <p className="mt-1 text-[10px] text-[#827866]">
-                        Maks. {maxCompanions} orang
-                      </p>
-                    </div>
-                  )}
-                </div>
+                <InvitationTemplate invitation={previewInvitation} theme={template} preview embedded />
               </div>
-              {gallery.length > 0 && (
-                <div className="mt-4 grid grid-cols-4 gap-2">
-                  {gallery.slice(0, 4).map((photo) => (
-                    <div
-                      key={photo.id}
-                      className="relative aspect-square overflow-hidden rounded-lg"
-                    >
-                      <Image
-                        src={photo.src}
-                        alt={photo.name}
-                        fill
-                        unoptimized
-                        sizes="80px"
-                        className="object-cover"
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
               {coverPhoto && (
-                <button
+                <Button
                   type="button"
                   onClick={() => removePhoto(coverPhoto)}
                   className="mt-3 text-xs font-medium text-[#9b4e3f] underline"
                 >
                   Gunakan kembali ilustrasi tema
-                </button>
+                </Button>
               )}
-              {brideParents || groomParents ? (
-                <p className="mt-3 text-center text-[10px] text-[#827866]">
-                  {groomParents && `Keluarga ${groomParents}`}
-                  {groomParents && brideParents && " · "}
-                  {brideParents && `Keluarga ${brideParents}`}
-                </p>
-              ) : null}
             </div>
           </aside>
         </div>

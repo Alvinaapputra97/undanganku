@@ -24,12 +24,15 @@ Platform undangan pernikahan digital bertema budaya Nusantara.
 
 3. Isi `DATABASE_URL` dengan connection string Neon/PostgreSQL. Untuk Neon,
    gunakan connection string dengan SSL (biasanya `?sslmode=require`).
-   Isi juga `ADMIN_SESSION_SECRET` dengan nilai acak minimal 32 byte, email dan
-   password admin, kredensial Cloudinary (`CLOUDINARY_CLOUD_NAME`,
-   `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`), konfigurasi SMTP, dan
-   Midtrans (`MIDTRANS_SERVER_KEY`). Login pelanggan menggunakan email/password;
+   Isi juga `ADMIN_SESSION_SECRET` dengan nilai acak minimal 32 byte serta email
+   dan password admin. Kredensial SMTP dan Midtrans dapat diatur
+   setelah login di `/admin/pengaturan`; environment variable lama tetap
+   digunakan sebagai fallback. Login pelanggan menggunakan email/password;
    pendaftaran wajib diverifikasi dengan OTP email. Login OTP dan reset password
    juga dikirim lewat SMTP.
+   Penyimpanan media default memakai folder lokal `.local-media` untuk
+   development. Pustaka musik bawaan kosong; admin dapat menambahkan track
+   berlisensi atau pemilik undangan mengunggah musik sendiri.
 
    Untuk PostgreSQL lokal dengan Docker, `.env.example` sudah memakai URL
    development yang sesuai dengan konfigurasi Compose. Kredensial default
@@ -46,15 +49,30 @@ Platform undangan pernikahan digital bertema budaya Nusantara.
    `localhost:1025` dan kotak masuk uji di `http://localhost:8025`. Email hanya
    ditangkap untuk pengujian dan tidak dikirim ke alamat eksternal.
 
-   Untuk produksi, isi `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`,
-   `SMTP_PASSWORD`, dan `AUTH_EMAIL_FROM` dengan kredensial server SMTP yang
-   dapat mengirim email internet. Anda dapat memakai SMTP open-source yang
-   di-host sendiri seperti Postal pada VPS, tetapi perlu menyiapkan domain,
-   SPF, DKIM, DMARC, dan reputasi IP agar OTP dapat diterima dengan baik.
-   Jangan memakai Mailpit untuk pengiriman produksi.
+   Untuk produksi, Anda dapat memasukkan SMTP dan Midtrans dari menu admin
+   `/admin/pengaturan`. Kredensial disimpan terenkripsi di database.
+   `ADMIN_SESSION_SECRET` wajib stabil dan minimal 32 byte karena menjadi kunci
+   enkripsi; menggantinya akan membuat kredensial database yang sudah tersimpan
+   tidak dapat didekripsi. Environment variable integrasi tetap menjadi fallback
+   untuk konfigurasi lama atau saat database belum diatur. Jangan memakai
+   Mailpit untuk pengiriman produksi.
 
-   Untuk Resend SMTP, verifikasi domain terlebih dahulu dan gunakan konfigurasi
-   berikut di `.env.local` (lokal) atau environment deployment (production):
+   Di Vercel, gunakan Vercel Blob untuk media: buat Blob store dengan akses
+   `Public`, masukkan Read-Write Token di `/admin/pengaturan` atau set
+   `BLOB_READ_WRITE_TOKEN` di environment, lalu pilih **Vercel Blob**. Token yang
+   dimasukkan di admin disimpan terenkripsi. Untuk Cloudflare R2/AWS S3, pilih
+   **S3-compatible**, isi endpoint, bucket, region, URL publik, dan access key.
+   Bucket harus dapat dibaca publik serta mengizinkan CORS `POST` dari domain
+   aplikasi. Penyimpanan Local hanya untuk development atau server dengan disk
+   persisten; file Local tidak ikut terbawa ke deployment Vercel.
+   Kredensial storage yang disimpan dari admin dienkripsi menggunakan
+   `ADMIN_SESSION_SECRET`.
+   Di server sendiri, `LOCAL_MEDIA_DIR` dapat diarahkan ke volume persisten.
+   Mengganti provider tidak memindahkan media yang sudah tersimpan.
+
+   Jika ingin memakai Resend melalui environment, verifikasi domain terlebih
+   dahulu dan gunakan konfigurasi berikut di `.env.local` (lokal) atau
+   environment deployment (production):
 
    ```env
    SMTP_HOST="smtp.resend.com"
@@ -67,18 +85,29 @@ Platform undangan pernikahan digital bertema budaya Nusantara.
 
    Jangan masukkan API key asli ke `.env.example`, README, Git, atau chat.
 
-5. Untuk PostgreSQL lokal baru, terapkan migration dan isi tema awal:
+5. Untuk PostgreSQL lokal baru, terapkan baseline Drizzle dan isi data awal:
 
    ```bash
-   pnpm db:setup
-   ```
-
-   Untuk Neon, terapkan migration yang sudah ada dan isi tema awal:
-
-   ```bash
-   pnpm db:deploy
+   pnpm db:migrate
    pnpm db:seed
+   pnpm db:seed:templates
+   pnpm db:seed:adat-themes
    ```
+
+   Database yang sudah berisi data dari Prisma jangan langsung menjalankan
+   `pnpm db:migrate`: migration baseline Drizzle membuat seluruh tabel dan
+   tidak boleh dijalankan ulang pada database tersebut. Verifikasi struktur
+   database terhadap `src/lib/db/schema.ts`, lalu tandai baseline sebagai sudah
+   diterapkan di tabel riwayat migration Drizzle sebelum memakai perintah migrate.
+   Migration Prisma lama tetap tersimpan sebagai arsip, tetapi tidak lagi
+   dijalankan aplikasi.
+
+   Perintah `pnpm db:seed:templates` menambahkan 12 preset starter sebagai
+   kategori terpisah tanpa mengubah tema atau paket yang sudah ada.
+   Perintah `pnpm db:seed:adat-themes` menambahkan atau menyinkronkan 17 tema
+   adat Nusantara ke database. Perintah ini aman dijalankan ulang dan tidak
+   mengubah status aktif tema yang sudah diatur admin. Cover PNG-nya disimpan
+   di `public/images/cover-adat/` dan URL cover ikut disinkronkan ke tema.
 
 6. Buat akun administrator dari nilai `ADMIN_EMAIL` dan `ADMIN_PASSWORD` di `.env`:
 
@@ -94,8 +123,10 @@ Platform undangan pernikahan digital bertema budaya Nusantara.
 
 Buka `http://localhost:3000`.
 
-Masuk ke `/admin/login` untuk mengelola tema dan buku tamu. Tema baru disimpan
-di PostgreSQL dan gambar diunggah ke Cloudinary. Pada halaman buku tamu, buat
+Masuk ke `/admin/login` untuk mengelola tema, buku tamu, paket, dan integrasi.
+Pengaturan SMTP, Midtrans, dan media tersedia di `/admin/pengaturan`.
+Tema baru disimpan di PostgreSQL dan gambar mengikuti provider media yang
+dipilih admin. Pada halaman buku tamu, buat
 data undangan, daftarkan tamu, lalu buka QR personal untuk dibagikan atau
 dipindai. Tautan QR mencatat check-in maksimal satu kali per tamu dan jumlah
 kehadiran dapat mencakup pendamping sesuai batas yang ditetapkan.
@@ -110,19 +141,25 @@ melalui Midtrans Snap. Untuk Sandbox gunakan Server Key Sandbox dan
 serta `NEXT_PUBLIC_APP_URL` HTTPS. Atur URL notifikasi Midtrans ke
 `/api/payments/midtrans`. Pelanggan membuat dan mengatur undangan dari `/akun`.
 Undangan publik tersedia di `/undangan/[slug]` hanya setelah diterbitkan;
-halaman itu read-only bagi tamu. QR check-in admin adalah tautan terpisah.
+halaman undangan itu read-only bagi tamu selain formulir RSVP. RSVP meminta
+nama pilihan (termasuk nama samaran), status hadir/tidak hadir, dan ucapan/doa
+opsional; ucapan tampil di bagian **Ucapan & Doa**. Tidak ada halaman Daftar RSVP
+terpisah. Pemilik dapat membagikan QR buku tamu
+umum dari menu tamu; tamu mengisi nama dan alamat di `/buku-tamu/[slug]`, lalu
+entri hanya terlihat oleh pemilik dan admin. QR check-in per tamu tetap menjadi
+tautan terpisah.
 Setiap tema aktif juga memiliki tautan preview demo dari dashboard pelanggan.
 Profil perusahaan tersedia di `/tentang-kami`. Admin dapat mencari pelanggan
 dan memfilter paket aktif, menunggu pembayaran, atau tidak aktif di
 `/admin/pelanggan`; status tersebut menunjukkan langganan, bukan aktivitas login.
 Dashboard admin ada di `/admin`, dengan menu pelanggan, langganan, pembayaran,
-undangan, tema, paket/harga dan buku tamu. Harga paket dapat diberi diskon
+undangan, tema, paket/harga, buku tamu, dan pengaturan integrasi. Harga paket dapat diberi diskon
 persentase atau potongan nominal dengan jadwal mulai/akhir; total diskon
 diterapkan otomatis saat membuat transaksi Midtrans.
 
-Untuk perubahan skema selanjutnya, tambahkan migration lalu gunakan
-`pnpm db:deploy` pada Neon. `pnpm db:setup` ditujukan untuk database lokal
-development.
+Untuk perubahan skema selanjutnya, ubah `src/lib/db/schema.ts`, buat migration
+dengan `pnpm db:generate`, lalu terapkan dengan `pnpm db:migrate` (lokal) atau
+`pnpm db:deploy` (production). `pnpm db:setup` hanya untuk PostgreSQL lokal baru.
 
 ## Editor dan preview undangan
 
@@ -130,9 +167,16 @@ development.
 2. Dari halaman preview, klik **Isi data undangan**.
 3. Isi data pasangan, acara, alamat dan URL Google Maps, kata pengantar sebelum
    undangan dibuka, URL musik audio, story of journey, beberapa rekening hadiah,
-   foto cover/galeri, serta pengaturan RSVP dan ucapan.
-4. Preview editor berubah langsung saat isian diperbarui. Unggahan gambar saat
-   ini hanya tampil lokal di browser; form dan RSVP belum disimpan ke database.
+   foto cover, mempelai, prewedding, galeri, dan lainnya, serta pengaturan RSVP
+   dan ucapan.
+4. Preview editor berubah langsung saat isian diperbarui. Media tersimpan setelah
+   unggahan berhasil; pengaturan undangan disimpan melalui tombol simpan, dan
+   RSVP serta buku tamu publik dicatat ke database.
+
+Preview tema dan undangan publik memakai renderer yang sama. Preset desain dan
+palet starter ada di `src/lib/starter-templates.ts`; tema adat dari database
+menyimpan kunci adat pada konfigurasi tema dan memakai motif serta palet dari
+`src/app/adat-themes.css`.
 
 ## Perintah
 
@@ -140,11 +184,13 @@ development.
 - `pnpm build` - membuat production build
 - `pnpm start` - menjalankan production build
 - `pnpm lint` - menjalankan ESLint
-- `pnpm db:generate` - membuat Prisma Client
-- `pnpm db:migrate` - membuat dan menjalankan migration development
-- `pnpm db:deploy` - menjalankan migration yang sudah dibuat
+- `pnpm db:generate` - membuat migration Drizzle dari schema
+- `pnpm db:migrate` - menerapkan migration Drizzle
+- `pnpm db:deploy` - menerapkan migration Drizzle di production
 - `pnpm db:seed` - memasukkan kategori dan tema Nusantara awal
+- `pnpm db:seed:adat-themes` - memasukkan atau menyinkronkan 17 tema adat
 - `pnpm db:admin` - membuat atau memperbarui akun admin dari environment
 
-`pnpm db:setup` menerapkan migration development dan mengisi tema awal. Untuk
-database baru/produksi, gunakan `pnpm db:deploy` lalu `pnpm db:seed`.
+`pnpm db:setup` menerapkan baseline dan mengisi tema awal untuk database lokal
+baru. Database Prisma yang sudah ada harus di-baseline-kan terlebih dahulu;
+jangan jalankan baseline pada database berisi data.

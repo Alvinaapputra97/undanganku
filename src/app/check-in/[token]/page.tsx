@@ -1,7 +1,9 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/prisma";
+import { and, eq, isNull } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { guestCheckIns, guests, invitations } from "@/lib/db/schema";
 import CheckInForm from "./check-in-form";
 
 export const metadata = {
@@ -12,24 +14,34 @@ export const metadata = {
 async function CheckInContent({ params }: { params: Promise<{ token: string }> }) {
   await connection();
   const { token } = await params;
-  const guest = await prisma.guest.findFirst({
-    where: { token, deletedAt: null, invitation: { deletedAt: null, status: "PUBLISHED" } },
-    include: {
-      invitation: { select: { title: true } },
-      checkIn: { select: { attendeeCount: true, checkedInAt: true } },
-    },
-  });
+  const [guest] = await db.select({
+    id: guests.id,
+    name: guests.name,
+    maxCompanions: guests.maxCompanions,
+    invitationTitle: invitations.title,
+    attendeeCount: guestCheckIns.attendeeCount,
+    checkedInAt: guestCheckIns.checkedInAt,
+  }).from(guests)
+    .innerJoin(invitations, eq(guests.invitationId, invitations.id))
+    .leftJoin(guestCheckIns, eq(guestCheckIns.guestId, guests.id))
+    .where(and(
+      eq(guests.token, token),
+      isNull(guests.deletedAt),
+      isNull(invitations.deletedAt),
+      eq(invitations.status, "PUBLISHED"),
+    ))
+    .limit(1);
   if (!guest) notFound();
 
   return (
     <CheckInForm
       token={token}
       guestName={guest.name}
-      invitationTitle={guest.invitation.title}
+      invitationTitle={guest.invitationTitle}
       maxAttendees={guest.maxCompanions + 1}
-      initialCheckIn={guest.checkIn ? {
-        attendeeCount: guest.checkIn.attendeeCount,
-        checkedInAt: guest.checkIn.checkedInAt.toISOString(),
+      initialCheckIn={guest.checkedInAt ? {
+        attendeeCount: guest.attendeeCount ?? 1,
+        checkedInAt: guest.checkedInAt.toISOString(),
       } : null}
     />
   );

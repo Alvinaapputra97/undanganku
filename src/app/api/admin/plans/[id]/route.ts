@@ -1,10 +1,12 @@
-import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { eq } from "drizzle-orm";
 import { getAdminSession, isSameOrigin } from "@/lib/admin-auth";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { subscriptionPlans } from "@/lib/db/schema";
 
 const planSchema = z.object({
   price: z.number().int().min(0).max(1_000_000_000),
+  invitationLimit: z.number().int().min(1).max(10_000).nullable(),
   isActive: z.boolean(),
   discountType: z.enum(["PERCENT", "FIXED"]).nullable(),
   discountValue: z.number().int().min(1).max(1_000_000_000).nullable(),
@@ -52,20 +54,26 @@ export async function PATCH(
 
   const { id } = await params;
   try {
-    const plan = await prisma.subscriptionPlan.update({
-      where: { id },
-      data: {
-        ...parsed.data,
-        discountStartsAt: parsed.data.discountStartsAt ? new Date(parsed.data.discountStartsAt) : null,
-        discountEndsAt: parsed.data.discountEndsAt ? new Date(parsed.data.discountEndsAt) : null,
-      },
-      select: { id: true, price: true, isActive: true, discountType: true, discountValue: true },
-    });
-    return Response.json({ plan });
-  } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+    const [existingPlan] = await db.select({ interval: subscriptionPlans.interval })
+      .from(subscriptionPlans).where(eq(subscriptionPlans.id, id)).limit(1);
+    if (!existingPlan) {
       return Response.json({ error: "Plan tidak ditemukan." }, { status: 404 });
     }
+    const [plan] = await db.update(subscriptionPlans).set({
+      ...parsed.data,
+      invitationLimit: existingPlan.interval === "MONTH" ? 1 : parsed.data.invitationLimit,
+      discountStartsAt: parsed.data.discountStartsAt ? new Date(parsed.data.discountStartsAt) : null,
+      discountEndsAt: parsed.data.discountEndsAt ? new Date(parsed.data.discountEndsAt) : null,
+    }).where(eq(subscriptionPlans.id, id)).returning({
+      id: subscriptionPlans.id,
+      price: subscriptionPlans.price,
+      isActive: subscriptionPlans.isActive,
+      discountType: subscriptionPlans.discountType,
+      discountValue: subscriptionPlans.discountValue,
+    });
+    if (!plan) return Response.json({ error: "Plan tidak ditemukan." }, { status: 404 });
+    return Response.json({ plan });
+  } catch (error) {
     console.error("Could not update subscription plan:", error);
     return Response.json({ error: "Plan gagal diperbarui." }, { status: 500 });
   }

@@ -2,8 +2,15 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { ArrowRight, Heart, MapPin, Palette, QrCode, Users } from "lucide-react";
+import { and, asc, desc, eq, gt } from "drizzle-orm";
 import { getPlanPrice } from "@/lib/plan-pricing";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { subscriptionPlans, subscriptions } from "@/lib/db/schema";
+import { getWeddingThemes } from "@/lib/themes";
+import { getAccountSession } from "@/lib/account-auth";
+import { isMidtransEnabled } from "@/lib/integration-settings";
+import PricingPlanCards from "./pricing-plan-cards";
+import DemoThemeCarousel from "./demo-theme-carousel";
 
 const services = [
   {
@@ -26,13 +33,55 @@ const services = [
 async function PricingSection() {
   await connection();
   const now = new Date();
-  const plans = await prisma.subscriptionPlan.findMany({
-    where: { isActive: true, price: { gt: 0 } },
-    orderBy: [{ guestLimit: "asc" }, { interval: "asc" }],
+  const [plans, user, midtransEnabled] = await Promise.all([
+    db.select().from(subscriptionPlans)
+      .where(and(eq(subscriptionPlans.isActive, true), gt(subscriptionPlans.price, 0)))
+      .orderBy(asc(subscriptionPlans.guestLimit), asc(subscriptionPlans.interval)),
+    getAccountSession(),
+    isMidtransEnabled(),
+  ]);
+  const activeSubscription = user
+    ? await db.query.subscriptions.findFirst({
+        where: and(
+          eq(subscriptions.userId, user.id),
+          eq(subscriptions.isActive, true),
+          gt(subscriptions.endsAt, now),
+        ),
+        with: { plan: { columns: { name: true } } },
+        orderBy: [desc(subscriptions.endsAt)],
+      })
+    : null;
+  const planCards = plans.map((plan) => {
+    const pricing = getPlanPrice(plan, now);
+    const promoStatus: "none" | "active" | "upcoming" | "ended" =
+      !plan.discountType || plan.discountValue === null
+        ? "none"
+        : plan.discountStartsAt && plan.discountStartsAt > now
+          ? "upcoming"
+          : plan.discountEndsAt && plan.discountEndsAt <= now
+            ? "ended"
+            : "active";
+    return {
+      id: plan.id,
+      name: plan.name,
+      description: plan.description,
+      price: plan.price,
+      currency: plan.currency,
+      interval: plan.interval,
+      guestLimit: plan.guestLimit,
+      invitationLimit: plan.invitationLimit,
+      effectivePrice: pricing.price,
+      discountActive: pricing.discountActive,
+      originalPrice: pricing.originalPrice,
+      discountAmount: pricing.discountAmount,
+      discountStartsAt: plan.discountStartsAt?.toISOString() ?? null,
+      discountEndsAt: plan.discountEndsAt?.toISOString() ?? null,
+      promoStatus,
+    };
   });
 
   return (
-    <section className="border-y border-[#dfd5c4] bg-white/60">
+    <section id="paket" className="border-y border-[#dfd5c4] bg-white/60">
       <div className="mx-auto max-w-7xl px-6 py-16 md:px-10 md:py-20">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -40,29 +89,47 @@ async function PricingSection() {
             <h2 className="mt-2 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Pilih kapasitas yang sesuai.</h2>
             <p className="mt-2 max-w-xl text-sm leading-6 text-[#756e63]">Paket 100, 200, dan 500 undangan tamu tersedia bulanan maupun tahunan.</p>
           </div>
-          <Link href="/login" className="rounded-full border border-[#d7cbb7] bg-white px-5 py-3 text-sm font-semibold">Masuk untuk berlangganan</Link>
+          <Link href={user ? "/akun" : "/login?redirectTo=%2Ftentang-kami"} className="rounded-full border border-[#d7cbb7] bg-white px-5 py-3 text-sm font-semibold">
+            {user ? "Dashboard pelanggan" : "Masuk untuk berlangganan"}
+          </Link>
         </div>
-        {plans.length === 0 ? (
+        {activeSubscription ? (
+          <div className="mt-7 flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-[#d9e4d3] bg-[#f1f6ee] p-6">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#52644b]">Paket sudah aktif</p>
+              <p className="mt-1 font-[family-name:var(--font-cormorant)] text-2xl font-semibold text-[#334c2c]">{activeSubscription.plan.name}</p>
+              <p className="mt-1 text-sm text-[#52644b]">Lanjutkan langsung ke pengisian undangan tanpa memilih paket lagi.</p>
+            </div>
+            <Link href="/akun" className="rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white">
+              Isi undangan
+            </Link>
+          </div>
+        ) : planCards.length === 0 ? (
           <p className="mt-6 rounded-2xl border border-[#dfd5c4] bg-white p-5 text-sm text-[#756e63]">Paket sedang disiapkan. Silakan kembali lagi nanti.</p>
         ) : (
-          <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {plans.map((plan) => {
-              const pricing = getPlanPrice(plan, now);
-              return (
-                <article key={plan.id} className="rounded-3xl border border-[#dfd5c4] bg-white p-5">
-                  <p className="text-xs font-bold uppercase tracking-[0.15em] text-[#9b4e3f]">{plan.interval === "YEAR" ? "Tahunan" : "Bulanan"}</p>
-                  <h3 className="mt-2 font-[family-name:var(--font-cormorant)] text-3xl font-semibold">{plan.guestLimit} tamu</h3>
-                  <p className="mt-3 text-2xl font-semibold">{new Intl.NumberFormat("id-ID", { style: "currency", currency: plan.currency, maximumFractionDigits: 0 }).format(pricing.price)}</p>
-                  {pricing.discountActive && <p className="mt-1 text-xs text-[#827866]"><span className="line-through">{new Intl.NumberFormat("id-ID", { style: "currency", currency: plan.currency, maximumFractionDigits: 0 }).format(plan.price)}</span><span className="ml-2 font-semibold text-[#9b4e3f]">Harga promo</span></p>}
-                  <p className="mt-1 text-xs text-[#827866]">per {plan.interval === "YEAR" ? "tahun" : "bulan"}</p>
-                  {plan.description && <p className="mt-3 text-sm text-[#756e63]">{plan.description}</p>}
-                  <Link href="/login" className="mt-5 block rounded-full bg-[#9b4e3f] px-4 py-3 text-center text-sm font-semibold text-white">Pilih paket</Link>
-                </article>
-              );
-            })}
-          </div>
+          <PricingPlanCards plans={planCards} authenticated={Boolean(user)} midtransEnabled={midtransEnabled} />
         )}
       </div>
+    </section>
+  );
+}
+
+async function DemoSection() {
+  await connection();
+  const themes = await getWeddingThemes();
+
+  return (
+    <section className="mx-auto max-w-7xl px-6 py-16 md:px-10 md:py-20">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#9b4e3f]">Demo undangan</p>
+          <h2 className="mt-2 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Lihat contoh tanpa mengisi undangan.</h2>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-[#756e63]">
+            Preview berisi data contoh, jadi kamu bisa melihat tampilan undangan sebelum membuat akun atau mengisi detail acara.
+          </p>
+        </div>
+      </div>
+      <DemoThemeCarousel themes={themes} />
     </section>
   );
 }
@@ -100,6 +167,10 @@ export default function AboutPage() {
           </div>
         </div>
       </section>
+
+      <Suspense fallback={<section className="px-6 py-16 text-center text-sm text-[#756e63]">Memuat demo undangan...</section>}>
+        <DemoSection />
+      </Suspense>
 
       <section className="border-y border-[#dfd5c4] bg-white/60">
         <div className="mx-auto grid max-w-7xl gap-10 px-6 py-14 md:grid-cols-[.8fr_1.2fr] md:px-10 md:py-20">

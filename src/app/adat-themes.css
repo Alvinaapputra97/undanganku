@@ -1,0 +1,310 @@
+/* =====================================================================
+   adat-themes.css  —  Tema undangan pernikahan adat Nusantara (17 tema)
+   Pakai: <div className="wi-root" data-adat="jawa-solo"> ... </div>
+   Semua warna/ornamen lewat CSS variables, jadi gampang diubah.
+   ===================================================================== */
+
+/* ---------- BASE (dipakai semua tema) ---------- */
+.wi-root{
+  position:relative; isolation:isolate;
+  background:var(--wi-bg); color:var(--wi-ink);
+  font-family:var(--wi-font-body-override,"Nunito Sans",system-ui,sans-serif);
+  line-height:1.65; overflow-x:clip;
+}
+/* Watermark ornamen satu halaman penuh */
+.wi-root::before{
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background-image:var(--wi-motif); background-size:auto var(--wi-tile-h);
+  opacity:var(--wi-motif-opacity);
+}
+/* Pita ornamen (taruh di atas/bawah section) */
+.wi-band{
+  height:var(--wi-tile-h);
+  background-image:var(--wi-motif); background-repeat:repeat-x;
+  background-size:auto 100%; background-position:center;
+}
+.wi-hero{
+  min-height:100svh; display:grid; place-content:center; justify-items:center;
+  gap:1rem; padding:clamp(2rem,6vw,5rem) 1.5rem; text-align:center;
+}
+.wi-frame{
+  border:1px solid var(--wi-line); outline:1px solid var(--wi-line); outline-offset:7px;
+  border-radius:var(--wi-radius); padding:clamp(1.5rem,6vw,3.5rem) clamp(1.25rem,5vw,3rem);
+  margin:8px;
+}
+.wi-label{ color:var(--wi-muted); font-size:.95rem; letter-spacing:.02em; margin:0; }
+.wi-names{
+  font-family:var(--wi-font-display); font-weight:600; color:var(--wi-heading);
+  font-size:clamp(2.4rem,9vw,5rem); line-height:1.05; margin:0;
+}
+.wi-amp{ display:block; font-size:.5em; font-weight:400; color:var(--wi-accent-2); }
+.wi-date{ font-family:var(--wi-font-display); font-size:clamp(1.1rem,3.5vw,1.5rem); color:var(--wi-ink); margin:0; }
+
+.wi-section{ max-width:42rem; margin-inline:auto; padding:clamp(3rem,8vw,6rem) 1.5rem; text-align:center; }
+.wi-h2{ font-family:var(--wi-font-display); font-weight:600; color:var(--wi-heading); font-size:clamp(1.6rem,5vw,2.4rem); margin:0 0 .75rem; }
+
+/* Pembatas dengan ornamen di tengah */
+.wi-divider{ display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:1rem; margin-block:1.5rem; }
+.wi-divider::before,.wi-divider::after{ content:""; height:1px; background:linear-gradient(90deg,transparent,var(--wi-accent-2)); }
+.wi-divider::after{ transform:scaleX(-1); }
+.wi-divider > i{ display:block; width:44px; height:44px; background:var(--wi-motif) center/contain no-repeat; }
+
+.wi-card{
+  background:var(--wi-surface); border:1px solid var(--wi-line);
+  border-radius:var(--wi-radius); padding:clamp(1.25rem,4vw,2rem);
+}
+.wi-btn{
+  display:inline-block; cursor:pointer; text-decoration:none; font:inherit; font-weight:600;
+  background:var(--wi-accent); color:var(--wi-on-accent);
+  border:1px solid var(--wi-accent); border-radius:var(--wi-radius); padding:.75rem 1.6rem;
+}
+.wi-btn:hover{ background:transparent; color:var(--wi-heading); }
+.wi-btn:focus-visible{ outline:3px solid var(--wi-accent-2); outline-offset:3px; }
+
+/* ---------- TEMA PER ADAT ---------- */
+/* Jawa – Solo (Surakarta) — Sogan cokelat & emas; diagonal terinspirasi parang */
+[data-adat="jawa-solo"]{
+  --wi-bg:#EADBB8; --wi-surface:#F6EFDF; --wi-ink:#3B2415; --wi-muted:#6C5743;
+  --wi-accent:#8A5A2B; --wi-accent-2:#B8892E; --wi-heading:#8A5A2B; --wi-on-accent:#FFFFFF;
+  --wi-line:color-mix(in srgb,#B8892E 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Cormorant Garamond",Georgia,serif);
+  --wi-radius:2px; --wi-tile-h:44px; --wi-motif-opacity:0.12;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath d='M0 40 L40 0' stroke='%238A5A2B' stroke-width='5' fill='none'/%3E%3Cpath d='M-2 22 L22 -2 M18 42 L42 18' stroke='%23B8892E' stroke-width='1.6' fill='none'/%3E%3Ccircle cx='10' cy='30' r='2.4' fill='%23B8892E'/%3E%3Ccircle cx='30' cy='10' r='2.4' fill='%23B8892E'/%3E%3C/svg%3E");
+}
+
+/* Jawa – Yogyakarta — Putih, biru indigo & emas; kawung */
+[data-adat="jawa-jogja"]{
+  --wi-bg:#F7F5EF; --wi-surface:#FBFAF8; --wi-ink:#1A1A2E; --wi-muted:#585764;
+  --wi-accent:#1F2F5C; --wi-accent-2:#B08D3C; --wi-heading:#1F2F5C; --wi-on-accent:#FFFFFF;
+  --wi-line:color-mix(in srgb,#B08D3C 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Marcellus",Georgia,serif);
+  --wi-radius:0; --wi-tile-h:44px; --wi-motif-opacity:0.1;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cg fill='none' stroke='%231F2F5C' stroke-width='1.6'%3E%3Cellipse cx='20' cy='9' rx='5.5' ry='9'/%3E%3Cellipse cx='20' cy='31' rx='5.5' ry='9'/%3E%3Cellipse cx='9' cy='20' rx='9' ry='5.5'/%3E%3Cellipse cx='31' cy='20' rx='9' ry='5.5'/%3E%3C/g%3E%3Ccircle cx='20' cy='20' r='2.5' fill='%23B08D3C'/%3E%3C/svg%3E");
+}
+
+/* Jawa Tengah (Pesisir) — Merah getih pitik & hijau teal; ceplok bunga */
+[data-adat="jawa-tengah"]{
+  --wi-bg:#F9EDE2; --wi-surface:#FCF7F2; --wi-ink:#3A1414; --wi-muted:#6F514E;
+  --wi-accent:#A3201E; --wi-accent-2:#1F6F6B; --wi-heading:#A3201E; --wi-on-accent:#FFFFFF;
+  --wi-line:color-mix(in srgb,#1F6F6B 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Playfair Display",Georgia,serif);
+  --wi-radius:14px; --wi-tile-h:44px; --wi-motif-opacity:0.11;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cg fill='%23A3201E' fill-opacity='.85'%3E%3Ccircle cx='24' cy='13' r='6'/%3E%3Ccircle cx='24' cy='35' r='6'/%3E%3Ccircle cx='13' cy='24' r='6'/%3E%3Ccircle cx='35' cy='24' r='6'/%3E%3C/g%3E%3Ccircle cx='24' cy='24' r='4' fill='%231F6F6B'/%3E%3Cg fill='%231F6F6B'%3E%3Ccircle cx='2' cy='2' r='2'/%3E%3Ccircle cx='46' cy='2' r='2'/%3E%3Ccircle cx='2' cy='46' r='2'/%3E%3Ccircle cx='46' cy='46' r='2'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Jawa Timur (Madura/Surabaya) — Merah-hitam-emas; ombak/gelombang */
+[data-adat="jawa-timur"]{
+  --wi-bg:#F6EDE4; --wi-surface:#FBF7F3; --wi-ink:#1B1B1B; --wi-muted:#585653;
+  --wi-accent:#C1121F; --wi-accent-2:#D99A1E; --wi-heading:#C1121F; --wi-on-accent:#FFFFFF;
+  --wi-line:color-mix(in srgb,#D99A1E 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Cinzel",Georgia,serif);
+  --wi-radius:6px; --wi-tile-h:40px; --wi-motif-opacity:0.1;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='24' viewBox='0 0 40 24'%3E%3Cpath d='M0 10 Q10 -4 20 10 T40 10' stroke='%23C1121F' stroke-width='3' fill='none'/%3E%3Cpath d='M0 20 Q10 6 20 20 T40 20' stroke='%23D99A1E' stroke-width='1.6' fill='none'/%3E%3C/svg%3E");
+}
+
+/* Sunda — Hijau daun, putih & emas; motif daun */
+[data-adat="sunda"]{
+  --wi-bg:#F2F6EC; --wi-surface:#F9FBF6; --wi-ink:#1E3A2B; --wi-muted:#596F61;
+  --wi-accent:#2E6B4F; --wi-accent-2:#B8962F; --wi-heading:#2E6B4F; --wi-on-accent:#FFFFFF;
+  --wi-line:color-mix(in srgb,#B8962F 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Marcellus",Georgia,serif);
+  --wi-radius:18px; --wi-tile-h:44px; --wi-motif-opacity:0.11;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath d='M20 3 C33 14 33 28 20 38 C7 28 7 14 20 3 Z' fill='%232E6B4F' fill-opacity='.85'/%3E%3Cpath d='M20 9 L20 36' stroke='%23B8962F' stroke-width='1.6'/%3E%3Cpath d='M20 18 L14 13 M20 18 L26 13 M20 26 L14 21 M20 26 L26 21' stroke='%23B8962F' stroke-width='1.2'/%3E%3C/svg%3E");
+}
+
+/* Bali — Prada emas di atas merah tua; belah ketupat */
+[data-adat="bali"]{
+  --wi-bg:#2A0A0A; --wi-surface:#371919; --wi-ink:#F6E7C1; --wi-muted:#BDA98E;
+  --wi-accent:#D4A431; --wi-accent-2:#A4161A; --wi-heading:#D4A431; --wi-on-accent:#1A1210;
+  --wi-line:color-mix(in srgb,#A4161A 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Cinzel Decorative",Georgia,serif);
+  --wi-radius:0; --wi-tile-h:44px; --wi-motif-opacity:0.14;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpolygon points='16,2 30,16 16,30 2,16' fill='none' stroke='%23D4A431' stroke-width='1.6'/%3E%3Cpolygon points='16,9 23,16 16,23 9,16' fill='%23A4161A'/%3E%3Cg fill='%23D4A431'%3E%3Ccircle cx='0' cy='0' r='2'/%3E%3Ccircle cx='32' cy='0' r='2'/%3E%3Ccircle cx='0' cy='32' r='2'/%3E%3Ccircle cx='32' cy='32' r='2'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Nusa Tenggara Timur — Tenun ikat terakota & nila; berundak */
+[data-adat="ntt"]{
+  --wi-bg:#F1E3CF; --wi-surface:#F9F2E9; --wi-ink:#2B1B12; --wi-muted:#625347;
+  --wi-accent:#8C2F1B; --wi-accent-2:#1D3557; --wi-heading:#8C2F1B; --wi-on-accent:#FFFFFF;
+  --wi-line:color-mix(in srgb,#1D3557 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Alegreya",Georgia,serif);
+  --wi-radius:4px; --wi-tile-h:44px; --wi-motif-opacity:0.12;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Crect x='18' y='10' width='4' height='4' fill='%238C2F1B'/%3E%3Crect x='14' y='14' width='4' height='4' fill='%238C2F1B'/%3E%3Crect x='18' y='14' width='4' height='4' fill='%238C2F1B'/%3E%3Crect x='22' y='14' width='4' height='4' fill='%238C2F1B'/%3E%3Crect x='10' y='18' width='4' height='4' fill='%238C2F1B'/%3E%3Crect x='14' y='18' width='4' height='4' fill='%238C2F1B'/%3E%3Crect x='18' y='18' width='4' height='4' fill='%231D3557'/%3E%3Crect x='22' y='18' width='4' height='4' fill='%238C2F1B'/%3E%3Crect x='26' y='18' width='4' height='4' fill='%238C2F1B'/%3E%3Crect x='14' y='22' width='4' height='4' fill='%238C2F1B'/%3E%3Crect x='18' y='22' width='4' height='4' fill='%238C2F1B'/%3E%3Crect x='22' y='22' width='4' height='4' fill='%238C2F1B'/%3E%3Crect x='18' y='26' width='4' height='4' fill='%238C2F1B'/%3E%3Cpath d='M0 4 H40 M0 36 H40' stroke='%231D3557' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+
+/* Nusa Tenggara Barat (Sasak) — Songket hitam-emas-merah; subahnale */
+[data-adat="ntb"]{
+  --wi-bg:#1C1410; --wi-surface:#2A221E; --wi-ink:#F3E3C3; --wi-muted:#B7A991;
+  --wi-accent:#C99A2E; --wi-accent-2:#B5342A; --wi-heading:#C99A2E; --wi-on-accent:#1A1210;
+  --wi-line:color-mix(in srgb,#B5342A 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Cinzel",Georgia,serif);
+  --wi-radius:0; --wi-tile-h:44px; --wi-motif-opacity:0.14;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpolygon points='20,2 38,20 20,38 2,20' fill='none' stroke='%23C99A2E' stroke-width='1.8'/%3E%3Cpolygon points='20,10 30,20 20,30 10,20' fill='none' stroke='%23B5342A' stroke-width='1.8'/%3E%3Crect x='17' y='17' width='6' height='6' fill='%23C99A2E'/%3E%3C/svg%3E");
+}
+
+/* Kalimantan (Dayak) — Hitam, merah & kuning; spiral */
+[data-adat="kalimantan"]{
+  --wi-bg:#1B1512; --wi-surface:#292320; --wi-ink:#F2E6D0; --wi-muted:#B6AB9B;
+  --wi-accent:#C8321E; --wi-accent-2:#E3B23C; --wi-heading:#E3B23C; --wi-on-accent:#FFFFFF;
+  --wi-line:color-mix(in srgb,#E3B23C 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Alegreya",Georgia,serif);
+  --wi-radius:2px; --wi-tile-h:44px; --wi-motif-opacity:0.13;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath d='M20 20 a2 2 0 0 1 4 0 a6 6 0 0 1 -12 0 a10 10 0 0 1 20 0' fill='none' stroke='%23C8321E' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='20' r='1.6' fill='%23E3B23C'/%3E%3Ccircle cx='4' cy='4' r='2' fill='%23E3B23C'/%3E%3Ccircle cx='36' cy='36' r='2' fill='%23E3B23C'/%3E%3C/svg%3E");
+}
+
+/* Batak (Sumut) — Ulos merah-hitam-putih; zigzag */
+[data-adat="batak"]{
+  --wi-bg:#1A1412; --wi-surface:#282220; --wi-ink:#F4EBDD; --wi-muted:#B7AFA4;
+  --wi-accent:#B3261E; --wi-accent-2:#F4EBDD; --wi-heading:#F4EBDD; --wi-on-accent:#FFFFFF;
+  --wi-line:color-mix(in srgb,#F4EBDD 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Bitter",Georgia,serif);
+  --wi-radius:0; --wi-tile-h:40px; --wi-motif-opacity:0.12;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='20' viewBox='0 0 40 20'%3E%3Cpolyline points='0,16 10,4 20,16 30,4 40,16' fill='none' stroke='%23B3261E' stroke-width='3'/%3E%3Ccircle cx='10' cy='14' r='2' fill='%23F4EBDD'/%3E%3Ccircle cx='30' cy='14' r='2' fill='%23F4EBDD'/%3E%3Cpath d='M0 1 H40 M0 19 H40' stroke='%23F4EBDD' stroke-width='1.2'/%3E%3C/svg%3E");
+}
+
+/* Minangkabau — Merah, hitam & emas songket; jalinan belah ketupat */
+[data-adat="minang"]{
+  --wi-bg:#F6E4D2; --wi-surface:#FBF3EB; --wi-ink:#3D0B10; --wi-muted:#714846;
+  --wi-accent:#9E1B24; --wi-accent-2:#C99B2B; --wi-heading:#9E1B24; --wi-on-accent:#FFFFFF;
+  --wi-line:color-mix(in srgb,#C99B2B 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Playfair Display",Georgia,serif);
+  --wi-radius:4px; --wi-tile-h:44px; --wi-motif-opacity:0.11;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M16 0 L32 16 L16 32 L0 16 Z' fill='none' stroke='%239E1B24' stroke-width='1.6'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23C99B2B'/%3E%3Cg fill='%239E1B24'%3E%3Ccircle cx='0' cy='0' r='1.8'/%3E%3Ccircle cx='32' cy='0' r='1.8'/%3E%3Ccircle cx='0' cy='32' r='1.8'/%3E%3Ccircle cx='32' cy='32' r='1.8'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+/* Lampung — Tapis marun & emas; kapal */
+[data-adat="lampung"]{
+  --wi-bg:#F7F1E1; --wi-surface:#FBF9F2; --wi-ink:#2A1A12; --wi-muted:#63564C;
+  --wi-accent:#7A1F1F; --wi-accent-2:#C8A33A; --wi-heading:#7A1F1F; --wi-on-accent:#FFFFFF;
+  --wi-line:color-mix(in srgb,#C8A33A 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Cormorant Garamond",Georgia,serif);
+  --wi-radius:10px; --wi-tile-h:44px; --wi-motif-opacity:0.12;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='32' viewBox='0 0 48 32'%3E%3Cpath d='M12 20 L36 20 L32 26 L16 26 Z' fill='%237A1F1F'/%3E%3Cpath d='M24 4 L24 18 L35 18 Z' fill='%23C8A33A'/%3E%3Cpath d='M24 3 V20' stroke='%237A1F1F' stroke-width='1.4'/%3E%3Cpath d='M0 29 Q6 25 12 29 T24 29 T36 29 T48 29' stroke='%23C8A33A' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+}
+
+/* Jambi — Hijau zaitun & emas; durian pecah */
+[data-adat="jambi"]{
+  --wi-bg:#F3EFE0; --wi-surface:#FAF8F1; --wi-ink:#2F2A12; --wi-muted:#66614C;
+  --wi-accent:#5C7A29; --wi-accent-2:#B4862E; --wi-heading:#5C7A29; --wi-on-accent:#FFFFFF;
+  --wi-line:color-mix(in srgb,#B4862E 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Marcellus",Georgia,serif);
+  --wi-radius:12px; --wi-tile-h:44px; --wi-motif-opacity:0.12;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='6' fill='%235C7A29'/%3E%3Cpath d='M29.0 20.0 L35.0 20.0' stroke='%23B4862E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M26.4 26.4 L30.6 30.6' stroke='%23B4862E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M20.0 29.0 L20.0 35.0' stroke='%23B4862E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M13.6 26.4 L9.4 30.6' stroke='%23B4862E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M11.0 20.0 L5.0 20.0' stroke='%23B4862E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M13.6 13.6 L9.4 9.4' stroke='%23B4862E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M20.0 11.0 L20.0 5.0' stroke='%23B4862E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M26.4 13.6 L30.6 9.4' stroke='%23B4862E' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* Riau (Melayu) — Kuning-hijau-merah Melayu; pucuk rebung */
+[data-adat="riau"]{
+  --wi-bg:#FBF2CF; --wi-surface:#FDF9E9; --wi-ink:#2B2A0F; --wi-muted:#656245;
+  --wi-accent:#1E7A3B; --wi-accent-2:#B8202A; --wi-heading:#1E7A3B; --wi-on-accent:#FFFFFF;
+  --wi-line:color-mix(in srgb,#B8202A 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Philosopher",Georgia,serif);
+  --wi-radius:8px; --wi-tile-h:44px; --wi-motif-opacity:0.12;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='32' viewBox='0 0 20 32'%3E%3Cpolygon points='0,32 10,4 20,32' fill='%231E7A3B'/%3E%3Cpolygon points='6,32 10,16 14,32' fill='%23B8202A'/%3E%3Cpath d='M0 31 H20' stroke='%23B8202A' stroke-width='1.5'/%3E%3C/svg%3E");
+}
+
+/* Sulawesi (Toraja/Bugis) — Merah, hitam, kuning; matahari pa’barre allo */
+[data-adat="sulawesi"]{
+  --wi-bg:#F5EBDA; --wi-surface:#FAF6EE; --wi-ink:#1B1210; --wi-muted:#584F49;
+  --wi-accent:#A61E1E; --wi-accent-2:#D9A526; --wi-heading:#A61E1E; --wi-on-accent:#FFFFFF;
+  --wi-line:color-mix(in srgb,#D9A526 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Cinzel",Georgia,serif);
+  --wi-radius:2px; --wi-tile-h:44px; --wi-motif-opacity:0.11;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Ccircle cx='24' cy='24' r='5' fill='%23D9A526'/%3E%3Cpath d='M32.0 24.0 L39.0 24.0' stroke='%23A61E1E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M30.9 28.0 L34.4 30.0' stroke='%23A61E1E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M28.0 30.9 L31.5 37.0' stroke='%23A61E1E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M24.0 32.0 L24.0 36.0' stroke='%23A61E1E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M20.0 30.9 L16.5 37.0' stroke='%23A61E1E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M17.1 28.0 L13.6 30.0' stroke='%23A61E1E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M16.0 24.0 L9.0 24.0' stroke='%23A61E1E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M17.1 20.0 L13.6 18.0' stroke='%23A61E1E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M20.0 17.1 L16.5 11.0' stroke='%23A61E1E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M24.0 16.0 L24.0 12.0' stroke='%23A61E1E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M28.0 17.1 L31.5 11.0' stroke='%23A61E1E' stroke-width='2.2' stroke-linecap='round'/%3E%3Cpath d='M30.9 20.0 L34.4 18.0' stroke='%23A61E1E' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* Maluku — Biru laut & merah cengkeh; ombak + cengkeh */
+[data-adat="maluku"]{
+  --wi-bg:#EAF3F2; --wi-surface:#F6FAF9; --wi-ink:#0E2F3A; --wi-muted:#4C666E;
+  --wi-accent:#0F6E86; --wi-accent-2:#B5282E; --wi-heading:#0F6E86; --wi-on-accent:#FFFFFF;
+  --wi-line:color-mix(in srgb,#B5282E 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Alegreya",Georgia,serif);
+  --wi-radius:16px; --wi-tile-h:44px; --wi-motif-opacity:0.12;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath d='M0 33 Q10 25 20 33 T40 33' stroke='%230F6E86' stroke-width='2' fill='none'/%3E%3Cpath d='M20 9 V25 M20 25 L14 19 M20 25 L26 19' stroke='%23B5282E' stroke-width='2.4' stroke-linecap='round' fill='none'/%3E%3Ccircle cx='20' cy='7' r='4' fill='%23B5282E'/%3E%3C/svg%3E");
+}
+
+/* Papua — Tanah, oker & putih kapur; ikan Sentani */
+[data-adat="papua"]{
+  --wi-bg:#1F140E; --wi-surface:#2C221C; --wi-ink:#F0DFC6; --wi-muted:#B5A692;
+  --wi-accent:#C2512B; --wi-accent-2:#E8D5B0; --wi-heading:#E8D5B0; --wi-on-accent:#FFFFFF;
+  --wi-line:color-mix(in srgb,#E8D5B0 60%,transparent);
+  --wi-font-display:var(--wi-font-display-override,"Bitter",Georgia,serif);
+  --wi-radius:4px; --wi-tile-h:44px; --wi-motif-opacity:0.13;
+  --wi-motif:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath d='M5 18 Q17 4 29 18 Q17 32 5 18 Z' fill='%23C2512B'/%3E%3Cpolygon points='29,18 38,9 38,27' fill='%23C2512B'/%3E%3Ccircle cx='11' cy='16' r='1.8' fill='%231F140E'/%3E%3Cg fill='%23E8D5B0'%3E%3Ccircle cx='6' cy='36' r='1.5'/%3E%3Ccircle cx='14' cy='38' r='1.5'/%3E%3Ccircle cx='22' cy='36' r='1.5'/%3E%3Ccircle cx='30' cy='38' r='1.5'/%3E%3Ccircle cx='38' cy='36' r='1.5'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+@media (prefers-reduced-motion:reduce){ .wi-root *{ animation:none!important; transition:none!important; } }
+
+/* ================= SENTUHAN SAKRAL ================= */
+.wi-gapura{
+  --wi-glow:color-mix(in srgb,var(--wi-accent-2) 32%,transparent);
+  position:relative; width:min(100%,30rem); margin:5.5rem auto 1rem;
+  padding:6rem clamp(1.5rem,6vw,3rem) 3rem;
+  background:radial-gradient(90% 55% at 50% 0%,var(--wi-glow),transparent 70%),var(--wi-surface);
+  border:2px solid var(--wi-accent-2);
+  border-radius:15rem 15rem var(--wi-radius) var(--wi-radius);
+  outline:1px solid var(--wi-line); outline-offset:8px;
+  box-shadow:0 0 3rem -1rem var(--wi-glow);
+  display:grid; justify-items:center; gap:.9rem; text-align:center;
+}
+/* Siluet rumah/bangunan adat, disepuh emas */
+.wi-crest{
+  position:absolute; top:-3.6rem; left:50%; translate:-50% 0;
+  width:11rem; height:5.5rem;
+  background:linear-gradient(180deg,var(--wi-accent-2),var(--wi-accent));
+  -webkit-mask:var(--wi-crest) center bottom/contain no-repeat;
+          mask:var(--wi-crest) center bottom/contain no-repeat;
+  filter:drop-shadow(0 0 .6rem var(--wi-glow));
+}
+/* Ornamen sudut bawah */
+.wi-gapura::before,.wi-gapura::after{
+  content:""; position:absolute; bottom:-14px; width:28px; height:28px;
+  background:var(--wi-motif) center/contain no-repeat;
+}
+.wi-gapura::before{ left:-14px; } .wi-gapura::after{ right:-14px; }
+.wi-salam{ font-family:var(--wi-font-display); font-size:clamp(1.3rem,4.5vw,1.8rem); color:var(--wi-accent-2); margin:0; }
+.wi-names{
+  background:linear-gradient(180deg,var(--wi-heading) 55%,color-mix(in srgb,var(--wi-heading) 55%,var(--wi-accent-2)));
+  -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+}
+.wi-amp{ -webkit-text-fill-color:var(--wi-accent-2); }
+.wi-doa{ font-size:1.05rem; max-width:34rem; margin:0 auto; }
+.wi-couple{ display:grid; gap:1rem; margin-top:1.5rem; }
+@media(min-width:640px){ .wi-couple{ grid-template-columns:1fr 1fr; } }
+.wi-card h3{ font-family:var(--wi-font-display); color:var(--wi-heading); font-size:1.5rem; margin:.25rem 0; }
+.wi-card p{ margin:.2rem 0; color:var(--wi-muted); }
+.wi-card .wi-detail{ color:var(--wi-ink); }
+/* Garis waktu ritus adat */
+.wi-rites{ list-style:none; margin:2rem 0 0; padding:0; display:grid; gap:1.75rem; position:relative; text-align:left; }
+.wi-rites::before{ content:""; position:absolute; left:15px; top:8px; bottom:8px; width:1px; background:var(--wi-line); }
+.wi-rites li{ position:relative; padding-left:3.25rem; }
+.wi-rites li::before{ content:""; position:absolute; left:0; top:0; width:32px; height:32px;
+  background:var(--wi-bg) var(--wi-motif) center/78% no-repeat; border-radius:50%; border:1px solid var(--wi-accent-2); }
+.wi-rites h3{ font-family:var(--wi-font-display); color:var(--wi-heading); font-size:1.3rem; margin:0; }
+.wi-rites p{ margin:.15rem 0 0; color:var(--wi-muted); }
+/* Form RSVP */
+.wi-form{ display:grid; gap:.9rem; text-align:left; margin-top:1.25rem; }
+.wi-form label{ display:grid; gap:.3rem; font-weight:600; }
+.wi-form input,.wi-form select,.wi-form textarea{
+  font:inherit; color:var(--wi-ink); background:var(--wi-bg);
+  border:1px solid var(--wi-accent-2); border-radius:var(--wi-radius); padding:.7rem .85rem;
+}
+.wi-form input:focus-visible,.wi-form select:focus-visible,.wi-form textarea:focus-visible{ outline:3px solid var(--wi-accent-2); outline-offset:2px; }
+.wi-closing{ font-family:var(--wi-font-display); font-size:clamp(1.6rem,6vw,2.6rem); color:var(--wi-heading); margin:.5rem 0; }
+
+[data-adat="jawa-solo"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M60 2 C64 14 70 18 76 26 C84 36 96 44 104 60 L16 60 C24 44 36 36 44 26 C50 18 56 14 60 2 Z'/%3E%3C/svg%3E"); }
+[data-adat="jawa-jogja"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M8 60 V50 L28 42 H40 L50 30 H70 L80 42 H92 L112 50 V60 Z M58 30 L60 12 L62 30 Z'/%3E%3C/svg%3E"); }
+[data-adat="jawa-tengah"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M10 60 V50 H110 V60 Z M24 50 L40 38 H80 L96 50 Z M44 38 L60 22 L76 38 Z M59 22 L60 8 L61 22 Z'/%3E%3C/svg%3E"); }
+[data-adat="jawa-timur"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M6 60 V40 L14 32 V22 L24 14 L32 22 V32 L38 40 V60 Z M82 60 V40 L88 32 V22 L96 14 L106 22 V32 L114 40 V60 Z'/%3E%3C/svg%3E"); }
+[data-adat="sunda"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M2 38 L58 10 H62 L118 38 L110 42 L60 22 L10 42 Z M16 60 V44 L60 26 L104 44 V60 Z'/%3E%3C/svg%3E"); }
+[data-adat="bali"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M10 60 H110 V56 H10 Z M22 56 V48 H98 V56 Z M32 48 V40 H88 V48 Z M42 40 V32 H78 V40 Z M50 32 V24 H70 V32 Z M56 24 L60 4 L64 24 Z'/%3E%3C/svg%3E"); }
+[data-adat="ntt"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M26 60 C26 32 42 12 60 4 C78 12 94 32 94 60 Z'/%3E%3C/svg%3E"); }
+[data-adat="ntb"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M14 34 C30 22 46 8 60 4 C74 8 90 22 106 34 Z M30 34 V50 H90 V34 Z M22 50 H98 V54 H22 Z M30 54 V60 H36 V54 Z M84 54 V60 H90 V54 Z'/%3E%3C/svg%3E"); }
+[data-adat="kalimantan"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M4 30 L20 16 H100 L116 30 Z M12 30 H108 V36 H12 Z M16 36 V60 H22 V36 Z M38 36 V60 H44 V36 Z M58 36 V60 H64 V36 Z M78 36 V60 H84 V36 Z M98 36 V60 H104 V36 Z'/%3E%3C/svg%3E"); }
+[data-adat="batak"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M2 8 L18 24 L42 30 H78 L102 24 L118 8 L112 34 H8 Z M16 34 H104 V44 H16 Z M24 44 V60 H30 V44 Z M90 44 V60 H96 V44 Z'/%3E%3C/svg%3E"); }
+[data-adat="minang"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M4 56 C10 36 12 20 8 4 C20 16 30 30 36 40 H84 C90 30 100 16 112 4 C108 20 110 36 116 56 H92 V60 H28 V56 Z'/%3E%3C/svg%3E"); }
+[data-adat="lampung"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M10 60 L16 26 L26 40 L36 14 L48 38 L60 6 L72 38 L84 14 L94 40 L104 26 L110 60 Z'/%3E%3C/svg%3E"); }
+[data-adat="jambi"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M4 20 L14 28 L60 12 L106 28 L116 20 L112 34 L60 20 L8 34 Z M20 34 H100 V60 H20 Z'/%3E%3C/svg%3E"); }
+[data-adat="riau"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M10 60 V42 L60 20 L110 42 V60 Z M56 20 L28 2 L26 6 L58 26 Z M64 20 L92 2 L94 6 L62 26 Z'/%3E%3C/svg%3E"); }
+[data-adat="sulawesi"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M2 6 C20 30 36 34 60 34 C84 34 100 30 118 6 C116 30 104 40 60 40 C16 40 4 30 2 6 Z M20 40 H100 V54 H20 Z M26 54 V60 H34 V54 Z M86 54 V60 H94 V54 Z'/%3E%3C/svg%3E"); }
+[data-adat="maluku"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M6 34 L40 10 H80 L114 34 Z M14 38 H106 V42 H14 Z M20 42 V60 H26 V42 Z M47 42 V60 H53 V42 Z M67 42 V60 H73 V42 Z M94 42 V60 H100 V42 Z'/%3E%3C/svg%3E"); }
+[data-adat="papua"]{ --wi-crest:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 60'%3E%3Cpath d='M16 60 L60 4 L104 60 Z'/%3E%3C/svg%3E"); }

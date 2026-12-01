@@ -6,13 +6,21 @@ import LoginForm from "./login-form";
 import { getAccountSession } from "@/lib/account-auth";
 import { isSmtpConfigured } from "@/lib/email";
 
-async function LoginContent({ searchParams }: { searchParams: Promise<{ error?: string; registered?: string; reset?: string }> }) {
+function safeInternalPath(path?: string) {
+  if (!path || !path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return undefined;
+  const parsed = new URL(path, "http://localhost");
+  return parsed.origin === "http://localhost" ? `${parsed.pathname}${parsed.search}${parsed.hash}` : undefined;
+}
+
+async function LoginContent({ searchParams }: { searchParams: Promise<{ error?: string; registered?: string; reset?: string; redirectTo?: string }> }) {
   await connection();
-  if (await getAccountSession()) redirect("/akun");
-  const { error, registered, reset } = await searchParams;
+  const { error, registered, reset, redirectTo: requestedRedirect } = await searchParams;
+  const redirectTo = safeInternalPath(requestedRedirect);
+  if (await getAccountSession()) redirect(redirectTo ?? "/akun");
   return (
     <LoginForm
-      emailEnabled={isSmtpConfigured()}
+      emailEnabled={await isSmtpConfigured()}
+      redirectTo={redirectTo}
       authMessage={error ? "Login tidak berhasil. Silakan coba lagi." : null}
       notice={
         registered === "success"

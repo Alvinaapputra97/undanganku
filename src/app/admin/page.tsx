@@ -2,10 +2,12 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
+import { and, count, desc, eq, gt, isNull, lte, notExists, sum } from "drizzle-orm";
 import AdminNav from "./admin-nav";
 import { getAdminSession } from "@/lib/admin-auth";
-import { prisma } from "@/lib/prisma";
-import { isSmtpConfigured } from "@/lib/email";
+import { db } from "@/lib/db";
+import { invitationThemes, invitations as invitationTable, payments, subscriptionPlans, subscriptions, users } from "@/lib/db/schema";
+import { getIntegrationSettingsSummary } from "@/lib/integration-settings";
 
 function formatCurrency(value: number | null) {
   return new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value ?? 0);
@@ -22,6 +24,18 @@ async function AdminDashboardContent() {
 
   const now = new Date();
   const weekLater = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const activeSubscriptionQuery = db
+    .select({ id: subscriptions.id })
+    .from(subscriptions)
+    .where(and(
+      eq(subscriptions.userId, users.id),
+      eq(subscriptions.isActive, true),
+      gt(subscriptions.endsAt, now),
+    ));
+  const paidRevenueQuery = db
+    .select({ total: sum(payments.amount) })
+    .from(payments)
+    .where(eq(payments.status, "PAID"));
   const [
     customers,
     inactiveCustomers,
@@ -39,34 +53,32 @@ async function AdminDashboardContent() {
     paidRevenue,
     recentPayments,
   ] = await Promise.all([
-    prisma.user.count({ where: { role: "CUSTOMER", deletedAt: null } }),
-    prisma.user.count({
-      where: {
-        role: "CUSTOMER",
-        deletedAt: null,
-        NOT: { subscriptions: { some: { isActive: true, endsAt: { gt: now } } } },
-      },
-    }),
-    prisma.invitation.count({ where: { deletedAt: null } }),
-    prisma.invitation.count({ where: { status: "PUBLISHED", deletedAt: null } }),
-    prisma.invitation.count({ where: { status: "DRAFT", deletedAt: null } }),
-    prisma.invitationTheme.count({ where: { deletedAt: null } }),
-    prisma.invitationTheme.count({ where: { isActive: true, deletedAt: null } }),
-    prisma.subscriptionPlan.count(),
-    prisma.subscriptionPlan.count({ where: { isActive: true, price: { gt: 0 } } }),
-    prisma.subscription.count({ where: { isActive: true, endsAt: { gt: now } } }),
-    prisma.subscription.count({ where: { isActive: true, endsAt: { gt: now, lte: weekLater } } }),
-    prisma.subscription.count({ where: { endsAt: { lte: now } } }),
-    prisma.payment.count({ where: { status: "PENDING" } }),
-    prisma.payment.aggregate({ where: { status: "PAID" }, _sum: { amount: true } }),
-    prisma.payment.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 8,
-      include: {
+    db.select({ value: count() }).from(users).where(and(eq(users.role, "CUSTOMER"), isNull(users.deletedAt))).then(([row]) => row.value),
+    db.select({ value: count() }).from(users).where(and(
+      eq(users.role, "CUSTOMER"),
+      isNull(users.deletedAt),
+      notExists(activeSubscriptionQuery),
+    )).then(([row]) => row.value),
+    db.select({ value: count() }).from(invitationTable).where(isNull(invitationTable.deletedAt)).then(([row]) => row.value),
+    db.select({ value: count() }).from(invitationTable).where(and(eq(invitationTable.status, "PUBLISHED"), isNull(invitationTable.deletedAt))).then(([row]) => row.value),
+    db.select({ value: count() }).from(invitationTable).where(and(eq(invitationTable.status, "DRAFT"), isNull(invitationTable.deletedAt))).then(([row]) => row.value),
+    db.select({ value: count() }).from(invitationThemes).where(isNull(invitationThemes.deletedAt)).then(([row]) => row.value),
+    db.select({ value: count() }).from(invitationThemes).where(and(eq(invitationThemes.isActive, true), isNull(invitationThemes.deletedAt))).then(([row]) => row.value),
+    db.select({ value: count() }).from(subscriptionPlans).then(([row]) => row.value),
+    db.select({ value: count() }).from(subscriptionPlans).where(and(eq(subscriptionPlans.isActive, true), gt(subscriptionPlans.price, 0))).then(([row]) => row.value),
+    db.select({ value: count() }).from(subscriptions).where(and(eq(subscriptions.isActive, true), gt(subscriptions.endsAt, now))).then(([row]) => row.value),
+    db.select({ value: count() }).from(subscriptions).where(and(eq(subscriptions.isActive, true), gt(subscriptions.endsAt, now), lte(subscriptions.endsAt, weekLater))).then(([row]) => row.value),
+    db.select({ value: count() }).from(subscriptions).where(lte(subscriptions.endsAt, now)).then(([row]) => row.value),
+    db.select({ value: count() }).from(payments).where(eq(payments.status, "PENDING")).then(([row]) => row.value),
+    paidRevenueQuery.then(([row]) => Number(row.total ?? 0)),
+    db.query.payments.findMany({
+      orderBy: [desc(payments.createdAt)],
+      limit: 8,
+      with: {
         subscription: {
-          include: {
-            user: { select: { name: true, email: true } },
-            plan: { select: { name: true } },
+          with: {
+            user: { columns: { name: true, email: true } },
+            plan: { columns: { name: true } },
           },
         },
       },
@@ -76,17 +88,26 @@ async function AdminDashboardContent() {
     { label: "Pelanggan", value: customers, note: `${inactiveCustomers} tanpa paket aktif`, href: "/admin/pelanggan", color: "text-[#2d261f]" },
     { label: "Langganan aktif", value: activeSubscriptions, note: `${expiringSubscriptions} berakhir dalam 7 hari`, href: "/admin/langganan?status=active", color: "text-[#46613d]" },
     { label: "Pembayaran tertunda", value: pendingPayments, note: "Menunggu konfirmasi gateway", href: "/admin/pembayaran?status=PENDING", color: "text-[#8b6723]" },
-    { label: "Pendapatan terkonfirmasi", value: formatCurrency(paidRevenue._sum.amount), note: "Akumulasi pembayaran berhasil", href: "/admin/pembayaran?status=PAID", color: "text-[#46613d]" },
+    { label: "Pendapatan terkonfirmasi", value: formatCurrency(paidRevenue), note: "Akumulasi pembayaran berhasil", href: "/admin/pembayaran?status=PAID", color: "text-[#46613d]" },
     { label: "Undangan", value: invitations, note: `${publishedInvitations} tayang · ${draftInvitations} draft`, href: "/admin/undangan", color: "text-[#2d261f]" },
     { label: "Tema aktif", value: activeThemes, note: `${themes} tema tersimpan`, href: "/admin/themes", color: "text-[#2d261f]" },
     { label: "Paket aktif", value: activePlans, note: `${plans} paket terdaftar`, href: "/admin/plans", color: "text-[#2d261f]" },
     { label: "Paket kedaluwarsa", value: expiredSubscriptions, note: "Bisa difilter dari menu langganan", href: "/admin/langganan?status=expired", color: "text-[#827866]" },
   ];
 
+  const integrationSettings = await getIntegrationSettingsSummary();
   const integrations = [
-    { name: "Email OTP", configured: isSmtpConfigured(), detail: "SMTP_HOST + SMTP_PORT + SMTP_USER + SMTP_PASSWORD + AUTH_EMAIL_FROM" },
-    { name: "Midtrans", configured: Boolean(process.env.MIDTRANS_SERVER_KEY), detail: "MIDTRANS_SERVER_KEY" },
-    { name: "Cloudinary", configured: Boolean(process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET), detail: "Cloud name + API credentials" },
+    { name: "Email OTP", configured: integrationSettings.email.configured, detail: "Dikelola dari Pengaturan integrasi" },
+    { name: "Midtrans", configured: integrationSettings.midtrans.configured, detail: "Dikelola dari Pengaturan integrasi" },
+    {
+      name: "Penyimpanan media",
+      configured: integrationSettings.mediaStorage.configured,
+      detail: integrationSettings.mediaStorage.provider === "local"
+        ? "Local"
+        : integrationSettings.mediaStorage.provider === "vercel_blob"
+          ? "Vercel Blob"
+          : "S3-compatible",
+    },
   ];
 
   return (
@@ -137,7 +158,7 @@ async function AdminDashboardContent() {
 
           <aside className="rounded-2xl border border-[#dfd5c4] bg-white p-5">
             <h2 className="font-semibold">Status integrasi</h2>
-            <p className="mt-1 text-xs text-[#827866]">Kredensial cukup diisi pada file `.env` lokal/server.</p>
+            <p className="mt-1 text-xs text-[#827866]">Atur kredensial dari menu pengaturan integrasi.</p>
             <div className="mt-4 space-y-3">
               {integrations.map((integration) => (
                 <div key={integration.name} className="flex items-start justify-between gap-3 border-b border-[#eee8de] pb-3 last:border-0 last:pb-0">

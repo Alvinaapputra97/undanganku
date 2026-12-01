@@ -1,8 +1,24 @@
 import { z } from "zod";
-import { getAccountSession } from "@/lib/account-auth";
+import { and, eq, isNull } from "drizzle-orm";
+import { getAccountSession, hasActiveAccountSubscription } from "@/lib/account-auth";
 import { isSameOrigin } from "@/lib/admin-auth";
-import { isCloudinaryImageUrl } from "@/lib/cloudinary";
-import { prisma } from "@/lib/prisma";
+import { getMediaStorageConfig } from "@/lib/integration-settings";
+import {
+  hasValidInvitationPhotoCounts,
+  invitationPhotoSchema,
+  storedMediaUrlSchema,
+} from "@/lib/invitation-media";
+import { isValidMusicUrl, isValidStoredImageUrl } from "@/lib/media-storage";
+import { adatKeys } from "@/lib/adat-content";
+import { db } from "@/lib/db";
+import {
+  invitationEvents,
+  invitationPhotos,
+  invitations,
+  invitationStories,
+  invitationThemes,
+  weddingGifts,
+} from "@/lib/db/schema";
 
 const eventSchema = z.object({
   name: z.string().trim().min(1).max(80),
@@ -25,6 +41,11 @@ const giftSchema = z.object({
   accountNumber: z.string().trim().max(80),
 });
 
+const adatRiteSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  description: z.string().trim().max(1500),
+}).strict();
+
 const invitationSchema = z.object({
   title: z.string().trim().min(2).max(120),
   themeId: z.string().min(1).max(64),
@@ -37,14 +58,20 @@ const invitationSchema = z.object({
   description: z.string().trim().max(2000),
   openingMessage: z.string().trim().max(2000),
   loveStory: z.string().trim().max(5000),
-  coverPhotoUrl: z.string().url().max(2048).nullable(),
-  musicUrl: z.string().url().max(2048).nullable(),
-  photos: z.array(z.string().url().max(2048)).max(8),
+  coverPhotoUrl: storedMediaUrlSchema.nullable(),
+  musicUrl: storedMediaUrlSchema.nullable(),
+  photos: z.array(invitationPhotoSchema).max(30),
   events: z.array(eventSchema).max(4),
   stories: z.array(storySchema).max(20),
   gifts: z.array(giftSchema).max(10),
   rsvpEnabled: z.boolean(),
   wishesEnabled: z.boolean(),
+  adatKey: z.enum(adatKeys).nullable(),
+  adatRitesEnabled: z.boolean(),
+  adatRites: z.array(adatRiteSchema).max(20),
+}).refine((value) => !value.adatRitesEnabled || value.adatRites.length > 0, {
+  message: "Tambahkan setidaknya satu tahapan adat atau nonaktifkan rangkaian adat.",
+  path: ["adatRites"],
 });
 
 export async function GET(
@@ -53,15 +80,18 @@ export async function GET(
 ) {
   const user = await getAccountSession();
   if (!user) return Response.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+  if (!(await hasActiveAccountSubscription(user.id))) {
+    return Response.json({ error: "Masa aktif paket berakhir. Perpanjang paket untuk mengelola undangan." }, { status: 402 });
+  }
   const { id } = await params;
-  const invitation = await prisma.invitation.findFirst({
-    where: { id, ownerId: user.id, deletedAt: null },
-    include: {
-      events: { orderBy: { sortOrder: "asc" } },
-      photos: { orderBy: { sortOrder: "asc" } },
-      stories: { orderBy: { sortOrder: "asc" } },
-      gifts: { orderBy: { sortOrder: "asc" } },
-      theme: { select: { id: true, name: true } },
+  const invitation = await db.query.invitations.findFirst({
+    where: and(eq(invitations.id, id), eq(invitations.ownerId, user.id), isNull(invitations.deletedAt)),
+    with: {
+      events: { orderBy: (event, { asc }) => [asc(event.sortOrder)] },
+      photos: { orderBy: (photo, { asc }) => [asc(photo.sortOrder)] },
+      stories: { orderBy: (story, { asc }) => [asc(story.sortOrder)] },
+      gifts: { orderBy: (gift, { asc }) => [asc(gift.sortOrder)] },
+      theme: { columns: { id: true, name: true } },
     },
   });
   if (!invitation) return Response.json({ error: "Undangan tidak ditemukan." }, { status: 404 });
@@ -91,6 +121,9 @@ export async function PATCH(
   }
   const user = await getAccountSession();
   if (!user) return Response.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+  if (!(await hasActiveAccountSubscription(user.id))) {
+    return Response.json({ error: "Masa aktif paket berakhir. Perpanjang paket untuk mengelola undangan." }, { status: 402 });
+  }
 
   let payload: unknown;
   try {
@@ -102,12 +135,16 @@ export async function PATCH(
   if (!parsed.success) {
     return Response.json({ error: parsed.error.issues[0]?.message ?? "Data pengaturan tidak valid." }, { status: 400 });
   }
+  if (!hasValidInvitationPhotoCounts(parsed.data.photos)) {
+    return Response.json({ error: "Jumlah foto per kategori melebihi batas yang diizinkan." }, { status: 400 });
+  }
   const imageUrls = [
     ...(parsed.data.coverPhotoUrl ? [parsed.data.coverPhotoUrl] : []),
-    ...parsed.data.photos,
+    ...parsed.data.photos.map((photo) => photo.url),
   ];
-  if (!imageUrls.every(isCloudinaryImageUrl)) {
-    return Response.json({ error: "Foto harus diunggah melalui penyimpanan Cloudinary." }, { status: 400 });
+  const mediaStorage = await getMediaStorageConfig();
+  if (!imageUrls.every((url) => isValidStoredImageUrl(url, mediaStorage.s3.publicBaseUrl))) {
+    return Response.json({ error: "Foto harus berasal dari penyimpanan media yang diizinkan." }, { status: 400 });
   }
   if (parsed.data.events.some((event) => {
     if (!event.mapsUrl) return false;
@@ -117,9 +154,8 @@ export async function PATCH(
     return Response.json({ error: "Tautan Maps harus menggunakan HTTP atau HTTPS." }, { status: 400 });
   }
   if (parsed.data.musicUrl) {
-    const protocol = new URL(parsed.data.musicUrl).protocol;
-    if (protocol !== "https:" && protocol !== "http:") {
-      return Response.json({ error: "Tautan musik harus menggunakan HTTP atau HTTPS." }, { status: 400 });
+    if (!isValidMusicUrl(parsed.data.musicUrl)) {
+      return Response.json({ error: "Tautan musik harus berasal dari penyimpanan media yang diizinkan atau menggunakan HTTP/HTTPS." }, { status: 400 });
     }
   }
   if (parsed.data.gifts.some((gift) => {
@@ -130,24 +166,24 @@ export async function PATCH(
   }
 
   const { id } = await params;
-  const existing = await prisma.invitation.findFirst({
-    where: { id, ownerId: user.id, deletedAt: null },
-    select: { id: true },
-  });
+  const [existing] = await db.select({ id: invitations.id, themeId: invitations.themeId })
+    .from(invitations).where(and(
+      eq(invitations.id, id), eq(invitations.ownerId, user.id), isNull(invitations.deletedAt),
+    )).limit(1);
   if (!existing) return Response.json({ error: "Undangan tidak ditemukan." }, { status: 404 });
 
-  const theme = await prisma.invitationTheme.findFirst({
-    where: { id: parsed.data.themeId, isActive: true, deletedAt: null },
-    select: { id: true },
-  });
-  if (!theme) return Response.json({ error: "Tema tidak tersedia." }, { status: 400 });
+  const [theme] = await db.select({ id: invitationThemes.id, isActive: invitationThemes.isActive }).from(invitationThemes).where(and(
+    eq(invitationThemes.id, parsed.data.themeId),
+    isNull(invitationThemes.deletedAt),
+  )).limit(1);
+  if (!theme || (theme.id !== existing.themeId && !theme.isActive)) {
+    return Response.json({ error: "Tema tidak tersedia." }, { status: 400 });
+  }
 
   const data = parsed.data;
   try {
-    await prisma.$transaction(async (tx) => {
-      await tx.invitation.update({
-        where: { id: existing.id },
-        data: {
+    await db.transaction(async (tx) => {
+      await tx.update(invitations).set({
           title: data.title,
           themeId: data.themeId,
           brideName: data.brideName || null,
@@ -163,13 +199,14 @@ export async function PATCH(
           musicUrl: data.musicUrl,
           rsvpEnabled: data.rsvpEnabled,
           wishesEnabled: data.wishesEnabled,
-        },
-      });
+          adatKey: data.adatKey,
+          adatRitesEnabled: data.adatRitesEnabled,
+          adatRites: data.adatRites,
+        }).where(eq(invitations.id, existing.id));
 
-      await tx.invitationEvent.deleteMany({ where: { invitationId: existing.id } });
+      await tx.delete(invitationEvents).where(eq(invitationEvents.invitationId, existing.id));
       if (data.events.length) {
-        await tx.invitationEvent.createMany({
-          data: data.events.map((event, index) => ({
+        await tx.insert(invitationEvents).values(data.events.map((event, index) => ({
             invitationId: existing.id,
             name: event.name,
             startsAt: new Date(event.startsAt),
@@ -178,47 +215,40 @@ export async function PATCH(
             address: event.address || null,
             mapsUrl: event.mapsUrl || null,
             sortOrder: index,
-          })),
-        });
+          })));
       }
 
-      await tx.invitationPhoto.deleteMany({ where: { invitationId: existing.id } });
+      await tx.delete(invitationPhotos).where(eq(invitationPhotos.invitationId, existing.id));
       if (data.photos.length) {
-        await tx.invitationPhoto.createMany({
-          data: data.photos.map((url, index) => ({
+        await tx.insert(invitationPhotos).values(data.photos.map((photo, index) => ({
             invitationId: existing.id,
-            url,
-            kind: "GALLERY",
+            url: photo.url,
+            kind: photo.kind,
             sortOrder: index,
-          })),
-        });
+          })));
       }
 
-      await tx.invitationStory.deleteMany({ where: { invitationId: existing.id } });
+      await tx.delete(invitationStories).where(eq(invitationStories.invitationId, existing.id));
       if (data.stories.length) {
-        await tx.invitationStory.createMany({
-          data: data.stories.map((story, index) => ({
+        await tx.insert(invitationStories).values(data.stories.map((story, index) => ({
             invitationId: existing.id,
             title: story.title,
             description: story.description,
             date: story.date ? new Date(story.date) : null,
             sortOrder: index,
-          })),
-        });
+          })));
       }
 
-      await tx.weddingGift.deleteMany({ where: { invitationId: existing.id } });
+      await tx.delete(weddingGifts).where(eq(weddingGifts.invitationId, existing.id));
       const gifts = data.gifts.filter((gift) => gift.bankName && gift.accountName && gift.accountNumber);
       if (gifts.length) {
-        await tx.weddingGift.createMany({
-          data: gifts.map((gift, index) => ({
+        await tx.insert(weddingGifts).values(gifts.map((gift, index) => ({
             invitationId: existing.id,
             bankName: gift.bankName,
             accountName: gift.accountName,
             accountNumber: gift.accountNumber,
             sortOrder: index,
-          })),
-        });
+          })));
       }
     });
     return Response.json({ ok: true });

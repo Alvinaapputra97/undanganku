@@ -1,7 +1,9 @@
-import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { eq } from "drizzle-orm";
+import { db, isUniqueViolation } from "@/lib/db";
+import { invitationThemes, themeCategories } from "@/lib/db/schema";
 import { getAdminSession, isSameOrigin } from "@/lib/admin-auth";
-import { prisma } from "@/lib/prisma";
+import { isValidThemeImageUrl } from "@/lib/media-storage";
 
 const themeSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -9,7 +11,7 @@ const themeSchema = z.object({
   description: z.string().trim().max(500).default(""),
   primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   secondaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-  previewUrl: z.string().trim().min(1).max(2048),
+  previewUrl: z.string().trim().max(2048).nullable().optional(),
 });
 
 function slugify(value: string) {
@@ -19,16 +21,6 @@ function slugify(value: string) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
-}
-
-function validImageUrl(value: string) {
-  if (value.startsWith("/images/")) return true;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && url.hostname === "res.cloudinary.com";
-  } catch {
-    return false;
-  }
 }
 
 export async function POST(request: Request) {
@@ -47,9 +39,9 @@ export async function POST(request: Request) {
   }
 
   const parsed = themeSchema.safeParse(payload);
-  if (!parsed.success || !validImageUrl(parsed.data?.previewUrl ?? "")) {
+  if (!parsed.success || (parsed.data.previewUrl && !isValidThemeImageUrl(parsed.data.previewUrl))) {
     return Response.json(
-      { error: parsed.success ? "Gambar harus berasal dari Cloudinary atau folder gambar lokal." : parsed.error.issues[0]?.message ?? "Data tema tidak valid." },
+      { error: parsed.success ? "Gunakan URL HTTPS atau path gambar lokal yang valid." : parsed.error.issues[0]?.message ?? "Data tema tidak valid." },
       { status: 400 },
     );
   }
@@ -62,33 +54,37 @@ export async function POST(request: Request) {
   }
 
   try {
-    const category = await prisma.themeCategory.upsert({
-      where: { slug: categorySlug },
-      update: {},
-      create: { name: data.category, slug: categorySlug },
-    });
+    const theme = await db.transaction(async (tx) => {
+      let [category] = await tx.select({ id: themeCategories.id }).from(themeCategories)
+        .where(eq(themeCategories.slug, categorySlug)).limit(1);
+      if (!category) {
+        [category] = await tx.insert(themeCategories).values({ name: data.category, slug: categorySlug })
+          .onConflictDoNothing({ target: themeCategories.slug })
+          .returning({ id: themeCategories.id });
+        if (!category) {
+          [category] = await tx.select({ id: themeCategories.id }).from(themeCategories)
+            .where(eq(themeCategories.slug, categorySlug)).limit(1);
+        }
+      }
+      if (!category) throw new Error("Theme category was not created.");
 
-    const theme = await prisma.invitationTheme.create({
-      data: {
+      const [created] = await tx.insert(invitationThemes).values({
         categoryId: category.id,
         name: data.name,
         slug: themeSlug,
         description: data.description || null,
         primaryColor: data.primaryColor,
         secondaryColor: data.secondaryColor,
-        previewUrl: data.previewUrl,
-        config: {
-          style: "custom",
-          ornaments: [],
-          palette: [data.primaryColor, data.secondaryColor],
-        },
-      },
-      select: { id: true, name: true, slug: true },
+        previewUrl: data.previewUrl || null,
+        config: { style: "custom", ornaments: [], palette: [data.primaryColor, data.secondaryColor] },
+      }).returning({ id: invitationThemes.id, name: invitationThemes.name, slug: invitationThemes.slug });
+      if (!created) throw new Error("Invitation theme was not created.");
+      return created;
     });
 
     return Response.json({ theme }, { status: 201 });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if (isUniqueViolation(error)) {
       return Response.json({ error: "Tema dengan nama dan kategori tersebut sudah ada." }, { status: 409 });
     }
     console.error("Could not create theme:", error);

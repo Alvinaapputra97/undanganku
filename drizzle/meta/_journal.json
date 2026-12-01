@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796092228120,
+      "tag": "0000_yellow_bedlam",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796096212310,
+      "tag": "0001_lyrical_sally_floyd",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796098462698,
+      "tag": "0002_media_storage_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796106314774,
+      "tag": "0003_optional_adat_rites",
+      "breakpoints": true
+    }
+  ]
+}

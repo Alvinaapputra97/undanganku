@@ -1,9 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { Prisma } from "@prisma/client";
+import { and, eq, gt, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { createAccountSession } from "@/lib/account-auth";
 import { isSameOrigin, sessionSecret } from "@/lib/admin-auth";
-import { prisma } from "@/lib/prisma";
+import { db, isUniqueViolation } from "@/lib/db";
+import { emailRegistrationCodes, users } from "@/lib/db/schema";
 
 const verifySchema = z.object({
   email: z.string().trim().email().max(254),
@@ -34,35 +35,41 @@ export async function POST(request: Request) {
   const email = parsed.data.email.toLowerCase();
   const submittedHash = hashCode(email, parsed.data.code);
   try {
-    const user = await prisma.$transaction(async (tx) => {
-      const record = await tx.emailRegistrationCode.findUnique({ where: { email } });
+    const user = await db.transaction(async (tx) => {
+      const [record] = await tx.select().from(emailRegistrationCodes)
+        .where(eq(emailRegistrationCodes.email, email)).limit(1);
       if (!record || record.expiresAt <= new Date() || record.attempts >= 5) {
-        if (record) await tx.emailRegistrationCode.delete({ where: { email } });
+        if (record) await tx.delete(emailRegistrationCodes).where(eq(emailRegistrationCodes.email, email));
         return null;
       }
 
       const expectedHash = Buffer.from(record.codeHash, "hex");
       const valid = expectedHash.length === submittedHash.length && timingSafeEqual(expectedHash, submittedHash);
       if (!valid) {
-        await tx.emailRegistrationCode.update({ where: { email }, data: { attempts: { increment: 1 } } });
+        await tx.update(emailRegistrationCodes)
+          .set({ attempts: sql`${emailRegistrationCodes.attempts} + 1` })
+          .where(eq(emailRegistrationCodes.email, email));
         return null;
       }
 
-      const consumed = await tx.emailRegistrationCode.deleteMany({
-        where: { email, codeHash: record.codeHash, expiresAt: { gt: new Date() }, attempts: { lt: 5 } },
-      });
-      if (consumed.count !== 1) return null;
+      const [consumed] = await tx.delete(emailRegistrationCodes)
+        .where(and(
+          eq(emailRegistrationCodes.email, email),
+          eq(emailRegistrationCodes.codeHash, record.codeHash),
+          gt(emailRegistrationCodes.expiresAt, new Date()),
+          lt(emailRegistrationCodes.attempts, 5),
+        ))
+        .returning({ email: emailRegistrationCodes.email });
+      if (!consumed) return null;
 
-      return tx.user.create({
-        data: {
+      const [user] = await tx.insert(users).values({
           name: record.name,
           email,
           passwordHash: record.passwordHash,
           emailVerified: new Date(),
           role: "CUSTOMER",
-        },
-        select: { id: true },
-      });
+        }).returning({ id: users.id });
+      return user;
     });
 
     if (!user) {
@@ -72,7 +79,7 @@ export async function POST(request: Request) {
     await createAccountSession(user.id);
     return Response.json({ ok: true, redirectTo: "/akun" }, { status: 201 });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if (isUniqueViolation(error)) {
       return Response.json({ error: "Email sudah terdaftar. Silakan masuk." }, { status: 409 });
     }
     console.error("Could not verify customer registration:", error);

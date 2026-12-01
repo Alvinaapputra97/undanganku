@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -54,15 +56,15 @@ export default function ResetPasswordForm({ email, token }: { email: string; tok
       <p className="mt-2 text-sm text-[#756e63]">Akun: {email}</p>
       <form onSubmit={submit} className="mt-6 space-y-4">
         <label className="block text-sm font-medium" htmlFor="password">Password baru (minimal 12 karakter)
-          <input id="password" name="password" type="password" autoComplete="new-password" minLength={12} maxLength={256} required className={fieldClass} />
+          <Input id="password" name="password" type="password" autoComplete="new-password" minLength={12} maxLength={256} required className={fieldClass} />
         </label>
         <label className="block text-sm font-medium" htmlFor="confirmPassword">Ulangi password baru
-          <input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={256} required className={fieldClass} />
+          <Input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={256} required className={fieldClass} />
         </label>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-        <button disabled={pending} className="w-full rounded-full bg-[#a00058] px-5 py-3 font-semibold text-white disabled:opacity-60">
+        <Button disabled={pending} className="w-full rounded-full bg-[#a00058] px-5 py-3 font-semibold text-white disabled:opacity-60">
           {pending ? "Menyimpan..." : "Simpan password baru"}
-        </button>
+        </Button>
       </form>
       <Link href="/login" className="mt-5 block text-center text-sm font-semibold text-[#9b4e3f] underline">Kembali ke login</Link>
     </section>

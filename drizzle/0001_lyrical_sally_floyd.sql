@@ -1,0 +1,1 @@
+ALTER TABLE "integration_settings" ADD COLUMN "mediaStorageProvider" text DEFAULT 'local' NOT NULL;

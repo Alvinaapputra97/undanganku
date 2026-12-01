@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -76,32 +78,32 @@ export default function RegisterForm() {
         {!codeSent ? (
           <>
             <label className="block text-sm font-medium" htmlFor="name">Nama
-              <input id="name" name="name" autoComplete="name" minLength={2} maxLength={120} required className={fieldClass} />
+              <Input id="name" name="name" autoComplete="name" minLength={2} maxLength={120} required className={fieldClass} />
             </label>
             <label className="block text-sm font-medium" htmlFor="email">Email
-              <input id="email" name="email" type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} className={fieldClass} />
+              <Input id="email" name="email" type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} className={fieldClass} />
             </label>
             <label className="block text-sm font-medium" htmlFor="password">Kata sandi (minimal 12 karakter)
-              <input id="password" name="password" type="password" autoComplete="new-password" minLength={12} maxLength={256} required className={fieldClass} />
+              <Input id="password" name="password" type="password" autoComplete="new-password" minLength={12} maxLength={256} required className={fieldClass} />
             </label>
             <label className="block text-sm font-medium" htmlFor="confirmPassword">Ulangi kata sandi
-              <input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={256} required className={fieldClass} />
+              <Input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={256} required className={fieldClass} />
             </label>
           </>
         ) : (
           <>
             <p className="rounded-xl bg-[#f8f4ec] p-3 text-sm text-[#756e63]">Masukkan kode 6 digit yang dikirim ke <strong>{email}</strong>.</p>
             <label className="block text-sm font-medium" htmlFor="code">Kode OTP
-              <input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} required className={`${fieldClass} text-center text-xl tracking-[0.4em]`} />
+              <Input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} required className={`${fieldClass} text-center text-xl tracking-[0.4em]`} />
             </label>
           </>
         )}
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         {message && <p role="status" className="text-sm text-[#46613d]">{message}</p>}
-        <button disabled={pending} className="w-full rounded-full bg-[#a00058] px-5 py-3 font-semibold text-white disabled:opacity-60">
+        <Button disabled={pending} className="w-full rounded-full bg-[#a00058] px-5 py-3 font-semibold text-white disabled:opacity-60">
           {pending ? "Memproses..." : codeSent ? "Verifikasi dan buat akun" : "Kirim kode OTP"}
-        </button>
-        {codeSent && <button type="button" onClick={() => { setCodeSent(false); setMessage(""); setError(""); }} className="w-full text-sm text-[#756e63] underline">Kembali ke data pendaftaran</button>}
+        </Button>
+        {codeSent && <Button type="button" onClick={() => { setCodeSent(false); setMessage(""); setError(""); }} className="w-full text-sm text-[#756e63] underline">Kembali ke data pendaftaran</Button>}
       </form>
       <p className="mt-5 text-center text-sm text-[#756e63]">Sudah punya akun? <Link href="/login" className="font-semibold text-[#9b4e3f] underline">Masuk</Link></p>
     </section>

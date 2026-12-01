@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
@@ -48,12 +50,12 @@ export default function ForgotPasswordPage() {
         <p className="mt-2 text-sm leading-6 text-[#756e63]">Masukkan email akun. Jika server SMTP sudah dikonfigurasi, kami akan mengirim tautan reset yang berlaku 30 menit.</p>
         <form onSubmit={submit} className="mt-6">
           <label htmlFor="email" className="block text-sm font-medium">Email akun</label>
-          <input id="email" type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} className={fieldClass} />
+          <Input id="email" type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} className={fieldClass} />
           {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           {message && <p role="status" className="mt-3 rounded-xl bg-green-50 p-3 text-sm text-green-800">{message}</p>}
-          <button disabled={pending} className="mt-5 w-full rounded-full bg-[#a00058] px-5 py-3 font-semibold text-white disabled:opacity-60">
+          <Button disabled={pending} className="mt-5 w-full rounded-full bg-[#a00058] px-5 py-3 font-semibold text-white disabled:opacity-60">
             {pending ? "Mengirim..." : "Kirim tautan reset"}
-          </button>
+          </Button>
         </form>
         <Link href="/login" className="mt-5 block text-center text-sm font-semibold text-[#9b4e3f] underline">Kembali ke login</Link>
       </section>

@@ -1,6 +1,9 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useState, type FormEvent } from "react";
+import { formatDateTime } from "@/lib/date-format";
 
 type CheckInData = { attendeeCount: number; checkedInAt: string } | null;
 
@@ -55,20 +58,20 @@ export default function CheckInForm({
         {checkIn ? (
           <div className="mt-7 rounded-2xl border border-[#d9e4d3] bg-[#f1f6ee] p-5">
             <p className="font-semibold text-[#46613d]">Kehadiran sudah tercatat</p>
-            <p className="mt-2 text-sm text-[#52644b]">{checkIn.attendeeCount} orang · {new Date(checkIn.checkedInAt).toLocaleString("id-ID")}</p>
+            <p className="mt-2 text-sm text-[#52644b]">{checkIn.attendeeCount} orang · {formatDateTime(checkIn.checkedInAt)}</p>
           </div>
         ) : (
           <form onSubmit={submit} className="mt-7">
             <label htmlFor="attendeeCount" className="block text-sm font-medium">Jumlah orang yang hadir (termasuk Anda)</label>
-            <select id="attendeeCount" value={attendeeCount} onChange={(event) => setAttendeeCount(Number(event.target.value))} className="mt-2 w-full rounded-xl border border-[#ded4c2] bg-white px-4 py-3 text-sm outline-none focus:border-[#9b4e3f]">
+            <NativeSelect id="attendeeCount" value={attendeeCount} onChange={(event) => setAttendeeCount(Number(event.target.value))} className="mt-2 w-full rounded-xl border border-[#ded4c2] bg-white px-4 py-3 text-sm outline-none focus:border-[#9b4e3f]">
               {Array.from({ length: maxAttendees }, (_, index) => index + 1).map((count) => (
                 <option key={count} value={count}>{count} orang</option>
               ))}
-            </select>
+            </NativeSelect>
             {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-            <button disabled={pending} className="mt-5 w-full rounded-full bg-[#9b4e3f] px-5 py-3 font-semibold text-white disabled:opacity-60">
+            <Button disabled={pending} className="mt-5 w-full rounded-full bg-[#9b4e3f] px-5 py-3 font-semibold text-white disabled:opacity-60">
               {pending ? "Mencatat kehadiran..." : "Konfirmasi kehadiran"}
-            </button>
+            </Button>
             <p className="mt-4 text-center text-xs leading-5 text-[#827866]">Tautan ini hanya dapat digunakan satu kali untuk check-in.</p>
           </form>
         )}

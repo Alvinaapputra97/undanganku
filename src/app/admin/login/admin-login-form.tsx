@@ -1,5 +1,7 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
@@ -57,11 +59,11 @@ export default function AdminLoginForm() {
       <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#9b4e3f]">Panel administrator</p>
       <h1 className="mt-2 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Masuk admin</h1>
       <label className="mt-7 block text-sm font-medium" htmlFor="email">Email</label>
-      <input id="email" name="email" type="email" autoComplete="username" required maxLength={254} className="mt-2 w-full rounded-xl border border-[#ded4c2] px-4 py-3 outline-none focus:border-[#9b4e3f]" />
+      <Input id="email" name="email" type="email" autoComplete="username" required maxLength={254} className="mt-2 w-full rounded-xl border border-[#ded4c2] px-4 py-3 outline-none focus:border-[#9b4e3f]" />
       <label className="mt-5 block text-sm font-medium" htmlFor="password">Kata sandi</label>
       <div className="relative mt-2">
-        <input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required maxLength={256} className="w-full rounded-xl border border-[#ded4c2] px-4 py-3 pr-12 outline-none focus:border-[#9b4e3f]" />
-        <button
+        <Input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required maxLength={256} className="w-full rounded-xl border border-[#ded4c2] px-4 py-3 pr-12 outline-none focus:border-[#9b4e3f]" />
+        <Button
           type="button"
           onClick={() => setShowPassword((visible) => !visible)}
           aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
@@ -69,12 +71,12 @@ export default function AdminLoginForm() {
           className="absolute inset-y-0 right-0 flex items-center px-4 text-[#756e63]"
         >
           {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-        </button>
+        </Button>
       </div>
       {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
-      <button disabled={pending} className="mt-6 w-full rounded-full bg-[#9b4e3f] px-5 py-3 font-semibold text-white disabled:opacity-60">
+      <Button disabled={pending} className="mt-6 w-full rounded-full bg-[#9b4e3f] px-5 py-3 font-semibold text-white disabled:opacity-60">
         {pending ? "Memeriksa..." : "Masuk"}
-      </button>
+      </Button>
     </form>
   );
 }

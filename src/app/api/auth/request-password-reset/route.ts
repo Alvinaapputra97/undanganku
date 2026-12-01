@@ -1,8 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { isSameOrigin } from "@/lib/admin-auth";
 import { authEmailErrorMessage, isSmtpConfigured, sendAuthEmail } from "@/lib/email";
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db";
+import { passwordResetTokens, users } from "@/lib/db/schema";
 
 const requestSchema = z.object({
   email: z.string().trim().email().max(254),
@@ -27,7 +29,7 @@ export async function POST(request: Request) {
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-  if (!isSmtpConfigured() || !appUrl) {
+  if (!(await isSmtpConfigured()) || !appUrl) {
     return Response.json({ error: "Reset password lewat email belum dikonfigurasi. Hubungi administrator." }, { status: 503 });
   }
 
@@ -42,16 +44,18 @@ export async function POST(request: Request) {
   }
 
   const email = parsed.data.email.toLowerCase();
-  const user = await prisma.user.findUnique({
-    where: { email },
-    select: { role: true, deletedAt: true, passwordHash: true },
-  });
+  const [user] = await db.select({
+    role: users.role,
+    deletedAt: users.deletedAt,
+    passwordHash: users.passwordHash,
+  }).from(users).where(eq(users.email, email)).limit(1);
   if (!user || user.role !== "CUSTOMER" || user.deletedAt || !user.passwordHash) {
     return Response.json({ ok: true, message: genericMessage });
   }
 
   const now = new Date();
-  const previous = await prisma.passwordResetToken.findUnique({ where: { email }, select: { resendAfter: true } });
+  const [previous] = await db.select({ resendAfter: passwordResetTokens.resendAfter })
+    .from(passwordResetTokens).where(eq(passwordResetTokens.email, email)).limit(1);
   if (previous && previous.resendAfter > now) {
     return Response.json({ ok: true, message: genericMessage });
   }
@@ -60,11 +64,11 @@ export async function POST(request: Request) {
   const tokenHash = createHash("sha256").update(token).digest("hex");
   const expiresAt = new Date(now.getTime() + 30 * 60 * 1000);
   const resendAfter = new Date(now.getTime() + 60 * 1000);
-  await prisma.passwordResetToken.upsert({
-    where: { email },
-    update: { tokenHash, expiresAt, resendAfter, attempts: 0 },
-    create: { email, tokenHash, expiresAt, resendAfter },
-  });
+  await db.insert(passwordResetTokens).values({ email, tokenHash, expiresAt, resendAfter })
+    .onConflictDoUpdate({
+      target: passwordResetTokens.email,
+      set: { tokenHash, expiresAt, resendAfter, attempts: 0 },
+    });
 
   const resetUrl = new URL("/reset-password", baseUrl);
   resetUrl.searchParams.set("email", email);
@@ -77,7 +81,8 @@ export async function POST(request: Request) {
       text: `Reset password Nusantara Wedding: ${resetUrl.toString()}. Tautan berlaku 30 menit.`,
     });
   } catch (error) {
-    await prisma.passwordResetToken.deleteMany({ where: { email, tokenHash } });
+    await db.delete(passwordResetTokens)
+      .where(and(eq(passwordResetTokens.email, email), eq(passwordResetTokens.tokenHash, tokenHash)));
     console.error("Could not send password reset email:", error);
     return Response.json({ error: authEmailErrorMessage(error) }, { status: 502 });
   }

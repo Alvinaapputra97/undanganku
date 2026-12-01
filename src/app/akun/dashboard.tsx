@@ -1,9 +1,15 @@
 "use client";
 
+import { sessionFetch } from "@/lib/session-fetch";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect } from "@/components/ui/native-select";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { groupThemesByCategory } from "@/lib/theme-groups";
+import { formatDate } from "@/lib/date-format";
 
 type Plan = {
   id: string;
@@ -18,7 +24,7 @@ type Plan = {
   discountAmount?: number;
   discountActive?: boolean;
 };
-type Theme = { id: string; name: string; slug: string; previewUrl: string | null };
+type Theme = { id: string; name: string; slug: string; previewUrl: string | null; category: { name: string } };
 type Invitation = { id: string; title: string; slug: string; status: string };
 type ActiveSubscription = {
   endsAt: string;
@@ -53,6 +59,7 @@ export default function AccountDashboard({
   const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
   const [checkoutUrl, setCheckoutUrl] = useState("");
+  const themesByCategory = groupThemesByCategory(themes);
 
   async function logout() {
     const response = await fetch("/api/auth/logout", { method: "POST" });
@@ -68,7 +75,7 @@ export default function AccountDashboard({
     setError("");
     setPending(true);
     try {
-      const response = await fetch("/api/account/checkout", {
+      const response = await sessionFetch("/api/account/checkout", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ planId }),
@@ -90,7 +97,7 @@ export default function AccountDashboard({
     const form = event.currentTarget;
     const formData = new FormData(form);
     try {
-      const response = await fetch("/api/account/invitations", {
+      const response = await sessionFetch("/api/account/invitations", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -114,11 +121,11 @@ export default function AccountDashboard({
 
   return (
     <main className="min-h-screen bg-[#f8f4ec]">
-      <nav className="flex flex-wrap items-center justify-between gap-4 border-b border-[#dfd5c4] bg-white/80 px-5 py-4">
+      <nav className="sticky top-0 z-50 flex flex-wrap items-center justify-between gap-4 border-b border-[#dfd5c4] bg-white/95 px-5 py-4 backdrop-blur">
         <Link href="/" className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Nusantara Wedding</Link>
         <div className="flex items-center gap-3 text-sm">
           <span className="text-[#756e63]">{email}</span>
-          <button type="button" onClick={logout} className="rounded-full border border-[#d7cbb7] px-4 py-2">Keluar</button>
+          <Button type="button" onClick={logout} className="rounded-full border border-[#d7cbb7] px-4 py-2">Keluar</Button>
         </div>
       </nav>
       <div className="mx-auto max-w-7xl px-5 py-8">
@@ -136,7 +143,7 @@ export default function AccountDashboard({
             <p className="text-xs uppercase tracking-[0.16em] text-[#52644b]">Plan aktif</p>
             <div className="mt-1 flex flex-wrap items-baseline justify-between gap-3">
               <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold text-[#334c2c]">{activeSubscription.plan.name}</h2>
-              <p className="text-sm text-[#52644b]">Maksimal {activeSubscription.plan.guestLimit} tamu personal · berlaku sampai {new Date(activeSubscription.endsAt).toLocaleDateString("id-ID")}</p>
+              <p className="text-sm text-[#52644b]">Maksimal {activeSubscription.plan.guestLimit} tamu personal · berlaku sampai {formatDate(activeSubscription.endsAt)}</p>
             </div>
           </section>
         ) : (
@@ -160,9 +167,9 @@ export default function AccountDashboard({
                     )}
                     <p className="mt-1 text-xs text-[#827866]">per {plan.interval === "YEAR" ? "tahun" : "bulan"}</p>
                     {plan.description && <p className="mt-3 text-sm text-[#756e63]">{plan.description}</p>}
-                    <button disabled={pending} onClick={() => buyPlan(plan.id)} className="mt-5 w-full rounded-full bg-[#9b4e3f] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
+                    <Button disabled={pending} onClick={() => buyPlan(plan.id)} className="mt-5 w-full rounded-full bg-[#9b4e3f] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
                       {pending ? "Menyiapkan pembayaran..." : "Pilih & bayar dengan Midtrans"}
-                    </button>
+                    </Button>
                   </article>
                 ))}
               </div>
@@ -224,9 +231,9 @@ export default function AccountDashboard({
           </div>
           {activeSubscription && themes.length > 0 && (
             <form onSubmit={createInvitation} className="mt-4 grid gap-3 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-              <label className="block text-sm">Nama acara<input name="title" required minLength={2} maxLength={120} className={fieldClass} placeholder="Pernikahan Andi & Siti" /></label>
-              <label className="block text-sm">Tema<select name="themeId" required className={fieldClass}>{themes.map((theme) => <option key={theme.id} value={theme.id}>{theme.name}</option>)}</select></label>
-              <button disabled={pending} className="rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">Buat undangan</button>
+              <label className="block text-sm">Nama acara<Input name="title" required minLength={2} maxLength={120} className={fieldClass} placeholder="Pernikahan Andi & Siti" /></label>
+              <label className="block text-sm">Tema<NativeSelect name="themeId" required className={fieldClass}>{Object.entries(themesByCategory).map(([category, options]) => <optgroup key={category} label={category}>{options.map((theme) => <option key={theme.id} value={theme.id}>{theme.name}</option>)}</optgroup>)}</NativeSelect></label>
+              <Button disabled={pending} className="rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">Buat undangan</Button>
             </form>
           )}
           {invitations.length === 0 ? (
