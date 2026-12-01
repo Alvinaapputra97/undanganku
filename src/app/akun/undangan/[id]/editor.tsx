@@ -168,6 +168,9 @@ export default function InvitationEditor({
   })));
   const [rsvpEnabled, setRsvpEnabled] = useState(invitation.rsvpEnabled);
   const [wishesEnabled, setWishesEnabled] = useState(invitation.wishesEnabled);
+  const [publishedUrl, setPublishedUrl] = useState(
+    invitation.status === "PUBLISHED" ? `/undangan/${encodeURIComponent(invitation.slug)}` : "",
+  );
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -449,9 +452,16 @@ export default function InvitationEditor({
     setPending(true);
     try {
       const response = await sessionFetch(`/api/account/invitations/${invitation.id}/publish`, { method: "POST" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Undangan gagal diterbitkan.");
-      setNotice(`Undangan tayang: ${window.location.origin}${result.url}`);
+      const result = (await response.json()) as { error?: unknown; url?: unknown };
+      if (!response.ok || typeof result.url !== "string") {
+        throw new Error(typeof result.error === "string" ? result.error : "Undangan gagal diterbitkan.");
+      }
+      const publicLink = new URL(result.url, window.location.origin);
+      if (publicLink.origin !== window.location.origin) {
+        throw new Error("Tautan undangan tidak valid.");
+      }
+      setPublishedUrl(`${publicLink.pathname}${publicLink.search}${publicLink.hash}`);
+      setNotice(`Undangan tayang: ${publicLink.href}`);
     } catch (publishError) {
       setError(publishError instanceof Error ? publishError.message : "Undangan gagal diterbitkan.");
     } finally {
@@ -535,7 +545,18 @@ export default function InvitationEditor({
         <h1 className="mt-1 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Atur detail acara</h1>
         <p className="mt-2 text-sm text-[#756e63]">Simpan sebagai draft kapan saja. Setelah diterbitkan, tamu hanya bisa melihat halaman undangan.</p>
         {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-        {notice && <p role="status" className="mt-4 break-all rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+        {notice && (
+          <p role="status" className="mt-4 break-all rounded-xl bg-green-50 p-3 text-sm text-green-800">
+            {notice.startsWith("Undangan tayang: ") && publishedUrl ? (
+              <>
+                Undangan tayang:{" "}
+                <Link href={publishedUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                  {notice.slice("Undangan tayang: ".length)}
+                </Link>
+              </>
+            ) : notice}
+          </p>
+        )}
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)]">
           <div className="space-y-5">
@@ -865,8 +886,8 @@ export default function InvitationEditor({
                   <p className="text-xs font-bold uppercase tracking-[0.15em] text-[#9b4e3f]">Preview langsung</p>
                   <p className="mt-1 text-xs text-[#827866]">{selectedTheme?.name ?? "Tema belum dipilih"}</p>
                 </div>
-                {invitation.status === "PUBLISHED" && (
-                  <Link href={`/undangan/${invitation.slug}`} target="_blank" className="shrink-0 text-xs font-semibold text-[#9b4e3f] underline">
+                {publishedUrl && (
+                  <Link href={publishedUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 text-xs font-semibold text-[#9b4e3f] underline">
                     Buka publik
                   </Link>
                 )}
