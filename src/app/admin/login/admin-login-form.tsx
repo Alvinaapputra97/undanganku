@@ -65,10 +65,12 @@ export default function AdminLoginForm() {
         <Input id="password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required maxLength={256} className="w-full rounded-xl border border-[#ded4c2] px-4 py-3 pr-12 outline-none focus:border-[#9b4e3f]" />
         <Button
           type="button"
+          variant="ghost"
+          size="icon"
           onClick={() => setShowPassword((visible) => !visible)}
           aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
           aria-pressed={showPassword}
-          className="absolute inset-y-0 right-0 flex items-center px-4 text-[#756e63]"
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full text-[#756e63] hover:bg-[#f8f4ec]"
         >
           {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
         </Button>

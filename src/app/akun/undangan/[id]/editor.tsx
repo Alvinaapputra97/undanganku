@@ -558,9 +558,53 @@ export default function InvitationEditor({
           </p>
         )}
 
+        <details className="mt-5 rounded-2xl border border-[#dfd5c4] bg-white">
+          <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-[#514940] marker:text-[#9b4e3f]">
+            Panduan pengisian undangan
+            <span className="mt-1 block text-xs font-normal text-[#827866]">
+              Urutan praktis untuk melengkapi, menyimpan, dan menerbitkan undangan.
+            </span>
+          </summary>
+          <div className="border-t border-[#eee8de] px-5 py-4">
+            <ol className="space-y-4 text-sm leading-6 text-[#514940]">
+              <li>
+                <a href="#tema-pasangan" className="font-semibold text-[#9b4e3f] underline">1. Tema dan pasangan</a>
+                <p>Pilih tema, isi judul acara serta nama kedua mempelai. Nama orang tua opsional. Tambahkan foto cover, pesan pembuka, dan musik bila diperlukan.</p>
+              </li>
+              <li>
+                <a href="#acara-lokasi" className="font-semibold text-[#9b4e3f] underline">2. Acara dan lokasi</a>
+                <p>Isi minimal satu acara beserta nama dan waktu mulai. Lengkapi lokasi, alamat, dan tautan Google Maps agar mudah ditemukan tamu. Anda dapat menambahkan hingga empat acara.</p>
+              </li>
+              <li>
+                <span className="font-semibold">
+                  3. <a href="#kata-pengantar" className="text-[#9b4e3f] underline">Kata pengantar</a>,{" "}
+                  <a href="#kisah-kami" className="text-[#9b4e3f] underline">kisah</a>, dan{" "}
+                  <a href="#rangkaian-adat" className="text-[#9b4e3f] underline">adat</a>
+                </span>
+                <p>Bagian kata pengantar dan kisah bersifat opsional. Jika ingin menampilkan rangkaian adat, aktifkan lalu pilih contoh adat atau isi tahapan sendiri. Memilih contoh adat akan mengganti daftar tahapan yang sedang diisi.</p>
+              </li>
+              <li>
+                <span className="font-semibold">
+                  4. <a href="#cerita-foto" className="text-[#9b4e3f] underline">Foto</a> dan{" "}
+                  <a href="#hadiah-rekening" className="text-[#9b4e3f] underline">hadiah</a>
+                </span>
+                <p>Unggah foto pada kategori yang sesuai dan isi rekening bila ingin menerima hadiah. Tunggu unggahan selesai; foto cover, foto lain, dan musik disimpan setelah berhasil diunggah atau dipilih.</p>
+              </li>
+              <li>
+                <a href="#pengaturan-rsvp" className="font-semibold text-[#9b4e3f] underline">5. RSVP dan ucapan</a>
+                <p>Aktifkan RSVP agar tamu dapat mengisi nama, status kehadiran, serta ucapan atau doa. Jika RSVP dimatikan, bagian Ucapan &amp; Doa tetap dapat diatur terpisah.</p>
+              </li>
+              <li>
+                <span className="font-semibold">6. Pratinjau, simpan, dan terbitkan</span>
+                <p>Pratinjau di kanan mengikuti perubahan isian. Klik <strong>Simpan pengaturan</strong> untuk menyimpan sebagai draf. Untuk menerbitkan, pastikan nama kedua mempelai dan minimal satu acara sudah diisi, lalu klik <strong>Terbitkan undangan</strong>. Setelah tayang, gunakan <strong>Buka publik</strong> atau tautan hijau untuk melihat undangan. Kelola daftar tamu melalui tombol di bagian atas.</p>
+              </li>
+            </ol>
+          </div>
+        </details>
+
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)]">
           <div className="space-y-5">
-            <section className="rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
+            <section id="tema-pasangan" className="scroll-mt-24 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
               <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Tema &amp; pasangan</h2>
               <label className="mt-4 block text-sm">Judul acara<Input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} required className={fieldClass} /></label>
               <label className="mt-3 block text-sm">Tema
@@ -630,7 +674,7 @@ export default function InvitationEditor({
               <p className="mt-1 text-xs text-[#827866]">Musik akan diputar setelah tamu menekan tombol buka undangan, sesuai aturan autoplay browser.</p>
             </section>
 
-            <section className="rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
+            <section id="acara-lokasi" className="scroll-mt-24 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
               <div className="flex items-center justify-between gap-3"><h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Acara &amp; lokasi</h2><Button type="button" variant="outline" disabled={events.length >= 4} onClick={() => setEvents((current) => [...current, { id: crypto.randomUUID(), name: "Resepsi", startsAt: "", endsAt: "", venueName: "", address: "", mapsUrl: "" }])} className="rounded-full border-[#d7cbb7] bg-white px-3 py-2 text-xs font-semibold text-[#514940] disabled:opacity-50">Tambah acara</Button></div>
               <div className="mt-4 space-y-4">
                 {events.map((event, index) => (
@@ -649,7 +693,7 @@ export default function InvitationEditor({
               </div>
             </section>
 
-            <section className="rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
+            <section id="kata-pengantar" className="scroll-mt-24 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Kata pengantar</h2>
                 {description && <Button type="button" variant="destructive" size="sm" onClick={() => setDescription("")}>Hapus kata pengantar</Button>}
@@ -657,7 +701,7 @@ export default function InvitationEditor({
               <label className="mt-4 block text-sm">Teks yang tampil di atas Kisah Kami<Textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={2000} rows={3} className={fieldClass} /></label>
             </section>
 
-            <section className="rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
+            <section id="rangkaian-adat" className="scroll-mt-24 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
               <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Rangkaian adat</h2>
               <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-2xl border border-[#ece5d9] bg-[#fdfbf7] p-4 text-sm">
                 <input
@@ -755,7 +799,7 @@ export default function InvitationEditor({
               )}
             </section>
 
-            <section className="rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
+            <section id="kisah-kami" className="scroll-mt-24 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
               <div className="flex items-center justify-between gap-3"><h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Kisah Kami</h2><Button type="button" variant="outline" disabled={stories.length >= 20} onClick={() => setStories((current) => [...current, { id: crypto.randomUUID(), title: "", date: "", description: "" }])} className="rounded-full border-[#d7cbb7] bg-white px-3 py-2 text-xs font-semibold text-[#514940] disabled:opacity-50">Tambah cerita</Button></div>
               <label className="mt-4 block text-sm">Ringkasan kisah<Textarea value={loveStory} onChange={(event) => setLoveStory(event.target.value)} maxLength={5000} rows={4} className={fieldClass} /></label>
               <div className="mt-4 space-y-3">
@@ -776,7 +820,7 @@ export default function InvitationEditor({
               </div>
             </section>
 
-            <section className="rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
+            <section id="cerita-foto" className="scroll-mt-24 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
               <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Cerita &amp; foto</h2>
               <p className="mt-2 text-sm text-[#756e63]">Foto dipratinjau langsung, lalu disimpan ke penyimpanan persisten dan dibedakan menurut kategori.</p>
               {uploadProgress !== null && (
@@ -818,7 +862,7 @@ export default function InvitationEditor({
               </div>
             </section>
 
-            <section className="rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
+            <section id="hadiah-rekening" className="scroll-mt-24 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Hadiah &amp; rekening</h2>
@@ -844,7 +888,7 @@ export default function InvitationEditor({
               </div>
             </section>
 
-            <section className="grid gap-3 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:grid-cols-2">
+            <section id="pengaturan-rsvp" className="scroll-mt-24 grid gap-3 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:grid-cols-2">
               <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-[#ece5d9] bg-[#fdfbf7] p-4">
                 <Input
                   type="checkbox"
