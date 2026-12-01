@@ -62,11 +62,11 @@ export default function ResetPasswordForm({ email, token }: { email: string; tok
           <Input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={256} required className={fieldClass} />
         </label>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-        <Button disabled={pending} className="w-full rounded-full bg-[#a00058] px-5 py-3 font-semibold text-white disabled:opacity-60">
+        <Button disabled={pending} className="h-12 w-full rounded-xl bg-[#a00058] px-5 font-semibold text-white shadow-sm shadow-[#a00058]/10 transition hover:bg-[#88004a] disabled:opacity-60">
           {pending ? "Menyimpan..." : "Simpan password baru"}
         </Button>
       </form>
-      <Link href="/login" className="mt-5 block text-center text-sm font-semibold text-[#9b4e3f] underline">Kembali ke login</Link>
+      <Link href="/login" className="mt-4 block h-11 w-full rounded-xl border border-[#dfd5c4] px-5 text-center text-sm font-semibold leading-[44px] text-[#756e63] transition hover:border-[#cbbdab] hover:bg-[#f8f4ec] hover:text-[#9b4e3f]">Kembali ke login</Link>
     </section>
   );
 }

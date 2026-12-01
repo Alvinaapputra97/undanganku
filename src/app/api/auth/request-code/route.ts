@@ -2,7 +2,7 @@ import { createHmac, randomInt } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { isSameOrigin, sessionSecret } from "@/lib/admin-auth";
-import { authEmailErrorMessage, isSmtpConfigured, sendAuthEmail } from "@/lib/email";
+import { authEmailErrorMessage, isAuthEmailConfigured, sendAuthEmail } from "@/lib/email";
 import { db } from "@/lib/db";
 import { emailLoginCodes } from "@/lib/db/schema";
 
@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Masukkan alamat email yang valid." }, { status: 400 });
   }
 
-  if (!(await isSmtpConfigured())) {
+  if (!(await isAuthEmailConfigured())) {
     return Response.json({ error: "Layanan email belum dikonfigurasi. Hubungi administrator." }, { status: 503 });
   }
 

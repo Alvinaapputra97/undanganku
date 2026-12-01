@@ -50,9 +50,26 @@ function smtpPortFromEnv() {
   return Number(process.env.SMTP_PORT ?? "1025");
 }
 
+export type AuthEmailProvider = "smtp" | "brevo";
+
+function parseSender(configured: string) {
+  const match = configured.match(/^\s*(.*?)\s*<([^<>]+)>\s*$/);
+  return {
+    email: match?.[2]?.trim() ?? configured.trim(),
+    name: match?.[1]?.trim() || "Nusantara Wedding",
+  };
+}
+
 function resolveEmailTransportConfig(stored: StoredSettings) {
   const useDatabase = stored?.smtpManaged ?? false;
+  const envSender = parseSender(process.env.BREVO_SENDER_EMAIL?.trim() ?? "");
+  const storedLegacySender = parseSender(stored?.authEmailFrom ?? "");
+  const storedProvider = stored?.authEmailProvider;
+  const provider: AuthEmailProvider = useDatabase
+    ? storedProvider === "brevo" ? "brevo" : "smtp"
+    : process.env.AUTH_EMAIL_PROVIDER?.trim().toLowerCase() === "brevo" ? "brevo" : "smtp";
   return {
+    provider,
     host: useDatabase ? stored?.smtpHost ?? "" : process.env.SMTP_HOST?.trim() ?? "",
     port: useDatabase ? stored?.smtpPort ?? 1025 : smtpPortFromEnv(),
     secure: useDatabase ? stored?.smtpSecure ?? false : process.env.SMTP_SECURE === "true",
@@ -61,6 +78,15 @@ function resolveEmailTransportConfig(stored: StoredSettings) {
       ? decryptSecret(stored?.smtpPasswordEncrypted ?? null)
       : process.env.SMTP_PASSWORD ?? "",
     from: useDatabase ? stored?.authEmailFrom ?? "" : process.env.AUTH_EMAIL_FROM?.trim() ?? "",
+    apiKey: useDatabase
+      ? decryptSecret(stored?.brevoApiKeyEncrypted ?? null) ?? ""
+      : process.env.BREVO_API_KEY?.trim() ?? "",
+    senderEmail: useDatabase
+      ? stored?.brevoSenderEmail ?? storedLegacySender.email
+      : envSender.email,
+    senderName: useDatabase
+      ? stored?.brevoSenderName ?? storedLegacySender.name
+      : process.env.BREVO_SENDER_NAME?.trim() || envSender.name,
     managed: useDatabase,
   };
 }
@@ -112,7 +138,7 @@ function isHttpsUrl(value: string) {
   }
 }
 
-export async function getEmailTransportConfig() {
+export async function getAuthEmailConfig() {
   return resolveEmailTransportConfig(await loadStoredSettings());
 }
 
@@ -148,6 +174,12 @@ export async function getIntegrationSettingsSummary() {
   const vercelBlobToken = resolveVercelBlobToken(stored);
   const s3 = resolveS3Settings(stored);
   const emailHasAuth = Boolean(email.user) === Boolean(email.password);
+  const emailConfigured = email.provider === "brevo"
+    ? Boolean(email.apiKey && email.senderEmail && email.senderName)
+    : Boolean(email.host && email.from && emailHasAuth) &&
+      Number.isInteger(email.port) &&
+      email.port > 0 &&
+      email.port <= 65535;
   const s3Configured = Boolean(
     isHttpsUrl(s3.endpoint) &&
     s3.bucket &&
@@ -159,17 +191,17 @@ export async function getIntegrationSettingsSummary() {
 
   return {
     email: {
+      provider: email.provider,
       host: email.host,
       port: email.port,
       secure: email.secure,
       user: email.user,
       from: email.from,
       hasPassword: Boolean(email.password),
-      configured:
-        Boolean(email.host && email.from && emailHasAuth) &&
-        Number.isInteger(email.port) &&
-        email.port > 0 &&
-        email.port <= 65535,
+      senderEmail: email.senderEmail,
+      senderName: email.senderName,
+      hasApiKey: Boolean(email.apiKey),
+      configured: emailConfigured,
       managed: email.managed,
     },
     midtrans: {
@@ -203,6 +235,7 @@ export async function getIntegrationSettingsSummary() {
 export type IntegrationSettingsUpdate =
   | {
       service: "email";
+      provider: "smtp";
       host: string;
       port: number;
       secure: boolean;
@@ -210,6 +243,14 @@ export type IntegrationSettingsUpdate =
       password?: string;
       clearPassword?: boolean;
       from: string;
+    }
+  | {
+      service: "email";
+      provider: "brevo";
+      apiKey?: string;
+      clearApiKey?: boolean;
+      senderEmail: string;
+      senderName: string;
     }
   | {
       service: "midtrans";
@@ -236,18 +277,51 @@ export type IntegrationSettingsUpdate =
 export async function saveIntegrationSettings(input: IntegrationSettingsUpdate) {
   if (input.service === "email") {
     const stored = await loadStoredSettings();
-    const password = input.clearPassword
-      ? null
-      : input.password
-      ? encryptSecret(input.password)
-      : stored?.smtpManaged
-        ? undefined
-        : process.env.SMTP_PASSWORD
-          ? encryptSecret(process.env.SMTP_PASSWORD)
-          : undefined;
-    await db.insert(integrationSettings).values({
+    if (input.provider === "brevo") {
+      const apiKey = input.clearApiKey
+        ? null
+        : input.apiKey?.trim()
+          ? encryptSecret(input.apiKey.trim())
+          : stored?.smtpManaged
+            ? undefined
+            : process.env.BREVO_API_KEY?.trim()
+              ? encryptSecret(process.env.BREVO_API_KEY.trim())
+              : undefined;
+      await db.insert(integrationSettings).values({
         id: SETTINGS_ID,
         smtpManaged: true,
+        authEmailProvider: "brevo",
+        brevoApiKeyEncrypted: apiKey ?? null,
+        brevoSenderEmail: input.senderEmail.trim(),
+        brevoSenderName: input.senderName.trim(),
+      }).onConflictDoUpdate({
+        target: integrationSettings.id,
+        set: {
+          smtpManaged: true,
+          authEmailProvider: "brevo",
+          ...(input.clearApiKey
+            ? { brevoApiKeyEncrypted: null }
+            : apiKey
+              ? { brevoApiKeyEncrypted: apiKey }
+              : {}),
+          brevoSenderEmail: input.senderEmail.trim(),
+          brevoSenderName: input.senderName.trim(),
+        },
+      });
+    } else {
+      const password = input.clearPassword
+        ? null
+        : input.password
+          ? encryptSecret(input.password)
+          : stored?.smtpManaged
+            ? undefined
+            : process.env.SMTP_PASSWORD
+              ? encryptSecret(process.env.SMTP_PASSWORD)
+              : undefined;
+      await db.insert(integrationSettings).values({
+        id: SETTINGS_ID,
+        smtpManaged: true,
+        authEmailProvider: "smtp",
         smtpHost: input.host,
         smtpPort: input.port,
         smtpSecure: input.secure,
@@ -257,19 +331,21 @@ export async function saveIntegrationSettings(input: IntegrationSettingsUpdate) 
       }).onConflictDoUpdate({
         target: integrationSettings.id,
         set: {
-        smtpManaged: true,
-        smtpHost: input.host,
-        smtpPort: input.port,
-        smtpSecure: input.secure,
-        smtpUser: input.user || null,
-        ...(input.clearPassword
-          ? { smtpPasswordEncrypted: null }
-          : password
-            ? { smtpPasswordEncrypted: password }
-            : {}),
-        authEmailFrom: input.from,
+          smtpManaged: true,
+          authEmailProvider: "smtp",
+          smtpHost: input.host,
+          smtpPort: input.port,
+          smtpSecure: input.secure,
+          smtpUser: input.user || null,
+          ...(input.clearPassword
+            ? { smtpPasswordEncrypted: null }
+            : password
+              ? { smtpPasswordEncrypted: password }
+              : {}),
+          authEmailFrom: input.from,
         },
       });
+    }
     return;
   }
 

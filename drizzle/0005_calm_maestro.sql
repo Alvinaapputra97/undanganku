@@ -1,0 +1,1 @@
+ALTER TABLE "email_registration_codes" ADD COLUMN "whatsapp" text;

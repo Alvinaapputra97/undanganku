@@ -9,12 +9,16 @@ import type { MediaStorageProvider } from "@/lib/media-storage-types";
 
 type SettingsSummary = {
   email: {
+    provider: "smtp" | "brevo";
     host: string;
     port: number;
     secure: boolean;
     user: string;
     from: string;
     hasPassword: boolean;
+    senderEmail: string;
+    senderName: string;
+    hasApiKey: boolean;
     configured: boolean;
     managed: boolean;
   };
@@ -63,6 +67,8 @@ export default function IntegrationSettingsForm({
   const [error, setError] = useState("");
   const [emailPassword, setEmailPassword] = useState("");
   const [clearEmailPassword, setClearEmailPassword] = useState(false);
+  const [brevoApiKey, setBrevoApiKey] = useState("");
+  const [clearBrevoApiKey, setClearBrevoApiKey] = useState(false);
   const [midtransServerKey, setMidtransServerKey] = useState("");
   const [midtransClientKey, setMidtransClientKey] = useState("");
   const [vercelBlobToken, setVercelBlobToken] = useState("");
@@ -88,6 +94,8 @@ export default function IntegrationSettingsForm({
       setSettings(result.settings);
       setEmailPassword("");
       setClearEmailPassword(false);
+      setBrevoApiKey("");
+      setClearBrevoApiKey(false);
       setMidtransServerKey("");
       setMidtransClientKey("");
       setVercelBlobToken("");
@@ -125,36 +133,112 @@ export default function IntegrationSettingsForm({
       <section className={cardClass}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold">Email OTP (SMTP)</h2>
+            <h2 className="text-lg font-semibold">Email OTP</h2>
             <p className="mt-1 text-sm text-[#827866]">Dipakai untuk kode login, pendaftaran, dan reset password.</p>
           </div>
           {statusBadge(settings.email.configured, settings.email.managed)}
         </div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <label className={labelClass}>SMTP host<Input className={inputClass} value={settings.email.host} onChange={(event) => setSettings({ ...settings, email: { ...settings.email, host: event.target.value } })} placeholder="smtp.example.com" /></label>
-          <label className={labelClass}>Port<Input className={inputClass} type="number" min="1" max="65535" value={settings.email.port} onChange={(event) => setSettings({ ...settings, email: { ...settings.email, port: Number(event.target.value) } })} /></label>
-          <label className={labelClass}>Username<Input className={inputClass} value={settings.email.user} onChange={(event) => setSettings({ ...settings, email: { ...settings.email, user: event.target.value } })} autoComplete="username" /></label>
-          <label className={labelClass}>Password SMTP<Input className={inputClass} type="password" value={emailPassword} onChange={(event) => setEmailPassword(event.target.value)} placeholder={settings.email.hasPassword ? "Tersimpan; kosongkan untuk mempertahankan" : "Masukkan password SMTP"} autoComplete="new-password" disabled={clearEmailPassword} /></label>
-          <label className={labelClass}>Alamat pengirim<Input className={inputClass} value={settings.email.from} onChange={(event) => setSettings({ ...settings, email: { ...settings.email, from: event.target.value } })} placeholder="Nusantara Wedding <noreply@example.com>" /></label>
-          <label className="flex items-center gap-2 self-end pb-3 text-sm text-[#4c4438]">
-            <input type="checkbox" className={checkboxClass} checked={settings.email.secure} onChange={(event) => setSettings({ ...settings, email: { ...settings.email, secure: event.target.checked } })} />
-            Gunakan koneksi TLS langsung (umumnya port 465)
-          </label>
-        </div>
-        <label className="mt-3 flex items-center gap-2 text-xs text-[#756e63]">
-          <input type="checkbox" className={checkboxClass} checked={clearEmailPassword} onChange={(event) => setClearEmailPassword(event.target.checked)} />
-          Hapus password SMTP tersimpan (untuk server tanpa autentikasi)
+        <label className={`${labelClass} mt-5 block max-w-md`}>
+          Provider email
+          <NativeSelect
+            className={inputClass}
+            value={settings.email.provider}
+            onChange={(event) => setSettings({
+              ...settings,
+              email: {
+                ...settings.email,
+                provider: event.target.value === "brevo" ? "brevo" : "smtp",
+              },
+            })}
+          >
+            <option value="brevo">Brevo API</option>
+            <option value="smtp">SMTP</option>
+          </NativeSelect>
         </label>
-        <p className="mt-3 text-xs text-[#827866]">Secret tidak ditampilkan kembali. Saat pertama disimpan, password dari environment akan disalin terenkripsi jika field ini kosong; setelah itu field kosong mempertahankan secret database.</p>
-        <Button className={`${buttonClass} mt-4`} disabled={busy !== null} onClick={() => void save("email", {
-          host: settings.email.host,
-          port: settings.email.port,
-          secure: settings.email.secure,
-          user: settings.email.user,
-          ...(emailPassword ? { password: emailPassword } : {}),
-          clearPassword: clearEmailPassword,
-          from: settings.email.from,
-        })}>{busy === "email" ? "Menyimpan..." : "Simpan email"}</Button>
+        {settings.email.provider === "brevo" ? (
+          <div className="mt-4 max-w-xl space-y-4">
+            <label className={labelClass}>
+              Brevo API key
+              <Input
+                type="password"
+                autoComplete="new-password"
+                value={brevoApiKey}
+                onChange={(event) => setBrevoApiKey(event.target.value)}
+                placeholder={settings.email.hasApiKey ? "Tersimpan; kosongkan untuk mempertahankan" : "Masukkan API key Brevo"}
+                disabled={clearBrevoApiKey}
+                className={inputClass}
+              />
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className={labelClass}>
+                Email pengirim terverifikasi
+                <Input
+                  type="email"
+                  autoComplete="email"
+                  value={settings.email.senderEmail}
+                  onChange={(event) => setSettings({ ...settings, email: { ...settings.email, senderEmail: event.target.value } })}
+                  placeholder="noreply@example.com"
+                  className={inputClass}
+                />
+              </label>
+              <label className={labelClass}>
+                Nama pengirim
+                <Input
+                  value={settings.email.senderName}
+                  onChange={(event) => setSettings({ ...settings, email: { ...settings.email, senderName: event.target.value } })}
+                  placeholder="Nusantara Wedding"
+                  className={inputClass}
+                />
+              </label>
+            </div>
+            <label className="flex items-start gap-2 text-xs text-[#756e63]">
+              <input
+                type="checkbox"
+                className={checkboxClass}
+                checked={clearBrevoApiKey}
+                onChange={(event) => setClearBrevoApiKey(event.target.checked)}
+              />
+              Hapus API key Brevo yang tersimpan
+            </label>
+            <p className="text-xs leading-5 text-[#827866]">API key disimpan terenkripsi dan tidak ditampilkan kembali. Pastikan sender sudah diverifikasi di akun Brevo. Kolom API key kosong akan mempertahankan key yang tersimpan.</p>
+            <Button className={buttonClass} disabled={busy !== null} onClick={() => void save("email", {
+              provider: "brevo",
+              apiKey: brevoApiKey,
+              clearApiKey: clearBrevoApiKey,
+              senderEmail: settings.email.senderEmail,
+              senderName: settings.email.senderName,
+            })}>{busy === "email" ? "Menyimpan..." : "Simpan pengaturan Brevo"}</Button>
+          </div>
+        ) : (
+          <>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              <label className={labelClass}>SMTP host<Input className={inputClass} value={settings.email.host} onChange={(event) => setSettings({ ...settings, email: { ...settings.email, host: event.target.value } })} placeholder="smtp.example.com" /></label>
+              <label className={labelClass}>Port<Input className={inputClass} type="number" min="1" max="65535" value={settings.email.port} onChange={(event) => setSettings({ ...settings, email: { ...settings.email, port: Number(event.target.value) } })} /></label>
+              <label className={labelClass}>Username<Input className={inputClass} value={settings.email.user} onChange={(event) => setSettings({ ...settings, email: { ...settings.email, user: event.target.value } })} autoComplete="username" /></label>
+              <label className={labelClass}>Password SMTP<Input className={inputClass} type="password" value={emailPassword} onChange={(event) => setEmailPassword(event.target.value)} placeholder={settings.email.hasPassword ? "Tersimpan; kosongkan untuk mempertahankan" : "Masukkan password SMTP"} autoComplete="new-password" disabled={clearEmailPassword} /></label>
+              <label className={labelClass}>Alamat pengirim<Input className={inputClass} value={settings.email.from} onChange={(event) => setSettings({ ...settings, email: { ...settings.email, from: event.target.value } })} placeholder="Nusantara Wedding <noreply@example.com>" /></label>
+              <label className="flex items-center gap-2 self-end pb-3 text-sm text-[#4c4438]">
+                <input type="checkbox" className={checkboxClass} checked={settings.email.secure} onChange={(event) => setSettings({ ...settings, email: { ...settings.email, secure: event.target.checked } })} />
+                Gunakan koneksi TLS langsung (umumnya port 465)
+              </label>
+            </div>
+            <label className="mt-3 flex items-center gap-2 text-xs text-[#756e63]">
+              <input type="checkbox" className={checkboxClass} checked={clearEmailPassword} onChange={(event) => setClearEmailPassword(event.target.checked)} />
+              Hapus password SMTP tersimpan (untuk server tanpa autentikasi)
+            </label>
+            <p className="mt-3 text-xs text-[#827866]">Secret tidak ditampilkan kembali. Saat pertama disimpan, password dari environment akan disalin terenkripsi jika field ini kosong; setelah itu field kosong mempertahankan secret database.</p>
+            <Button className={`${buttonClass} mt-4`} disabled={busy !== null} onClick={() => void save("email", {
+              provider: "smtp",
+              host: settings.email.host,
+              port: settings.email.port,
+              secure: settings.email.secure,
+              user: settings.email.user,
+              ...(emailPassword ? { password: emailPassword } : {}),
+              clearPassword: clearEmailPassword,
+              from: settings.email.from,
+            })}>{busy === "email" ? "Menyimpan..." : "Simpan pengaturan SMTP"}</Button>
+          </>
+        )}
       </section>
 
       <section className={cardClass}>

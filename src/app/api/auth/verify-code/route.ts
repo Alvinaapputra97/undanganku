@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { and, eq, gt, lt, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import { createAccountSession } from "@/lib/account-auth";
 import { isSameOrigin, sessionSecret } from "@/lib/admin-auth";
@@ -63,15 +63,12 @@ export async function POST(request: Request) {
       return { user: null, error: "Kode sudah digunakan. Minta kode baru." };
     }
 
-    const [existingUser] = await tx.select({ role: users.role, deletedAt: users.deletedAt })
-      .from(users).where(eq(users.email, email)).limit(1);
-    if (existingUser?.role === "ADMIN" || existingUser?.deletedAt) {
+    const [user] = await tx.select({ id: users.id, role: users.role })
+      .from(users).where(and(eq(users.email, email), isNull(users.deletedAt))).limit(1);
+    if (user?.role === "ADMIN") {
       return { user: null, error: "Akun ini tidak dapat masuk melalui login pelanggan." };
     }
-
-    const [user] = await tx.select({ id: users.id, role: users.role, deletedAt: users.deletedAt })
-      .from(users).where(eq(users.email, email)).limit(1);
-    if (!user || user.role !== "CUSTOMER" || user.deletedAt) {
+    if (!user || user.role !== "CUSTOMER") {
       return { user: null, error: "Akun belum terdaftar. Silakan buat akun terlebih dahulu." };
     }
 

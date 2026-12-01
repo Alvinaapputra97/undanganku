@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   foreignKey,
@@ -28,7 +28,7 @@ export const paymentStatus = pgEnum("PaymentStatus", ["PENDING", "PAID", "FAILED
 export const users = pgTable("users", {
   id: id(),
   name: text("name").notNull(),
-  email: text("email").notNull().unique("users_email_key"),
+  email: text("email").notNull(),
   emailVerified: nullableTimestamp("emailVerified"),
   passwordHash: text("passwordHash"),
   whatsapp: text("whatsapp"),
@@ -38,6 +38,7 @@ export const users = pgTable("users", {
   updatedAt: updatedAt(),
   deletedAt: nullableTimestamp("deletedAt"),
 }, (table) => [
+  uniqueIndex("users_email_active_key").on(table.email).where(sql`"deletedAt" IS NULL`),
   index("users_role_idx").on(table.role),
   index("users_createdAt_idx").on(table.createdAt),
 ]);
@@ -102,6 +103,7 @@ export const emailLoginCodes = pgTable("email_login_codes", {
 export const emailRegistrationCodes = pgTable("email_registration_codes", {
   email: text("email").primaryKey(),
   name: text("name").notNull(),
+  whatsapp: text("whatsapp"),
   passwordHash: text("passwordHash").notNull(),
   codeHash: text("codeHash").notNull(),
   expiresAt: timestamp("expiresAt", { precision: 3 }).notNull(),
@@ -525,6 +527,10 @@ export const integrationSettings = pgTable("integration_settings", {
   smtpUser: text("smtpUser"),
   smtpPasswordEncrypted: text("smtpPasswordEncrypted"),
   authEmailFrom: text("authEmailFrom"),
+  authEmailProvider: text("authEmailProvider").notNull().default("smtp"),
+  brevoApiKeyEncrypted: text("brevoApiKeyEncrypted"),
+  brevoSenderEmail: text("brevoSenderEmail"),
+  brevoSenderName: text("brevoSenderName"),
   midtransEnabled: boolean("midtransEnabled").notNull().default(true),
   midtransManaged: boolean("midtransManaged").notNull().default(false),
   midtransServerKeyEncrypted: text("midtransServerKeyEncrypted"),

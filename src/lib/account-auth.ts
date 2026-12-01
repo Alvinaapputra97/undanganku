@@ -28,10 +28,7 @@ export async function getAccountSession() {
   const cookieStore = await cookies();
   const token = cookieStore.get(ACCOUNT_SESSION_COOKIE)?.value;
   if (!token) return null;
-  if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) {
-    cookieStore.delete(ACCOUNT_SESSION_COOKIE);
-    return null;
-  }
+  if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) return null;
 
   const session = await db.query.sessions.findFirst({
     where: eq(sessions.sessionToken, hashSessionToken(token)),
@@ -45,7 +42,6 @@ export async function getAccountSession() {
     session.user.deletedAt
   ) {
     await db.delete(sessions).where(eq(sessions.sessionToken, hashSessionToken(token)));
-    cookieStore.delete(ACCOUNT_SESSION_COOKIE);
     return null;
   }
 

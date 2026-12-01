@@ -1,15 +1,19 @@
 import { createHmac, randomInt } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { hashPassword, isSameOrigin, sessionSecret } from "@/lib/admin-auth";
-import { authEmailErrorMessage, isSmtpConfigured, sendAuthEmail } from "@/lib/email";
+import { authEmailErrorMessage, isAuthEmailConfigured, sendAuthEmail } from "@/lib/email";
 import { db } from "@/lib/db";
 import { emailRegistrationCodes, users } from "@/lib/db/schema";
+import { isPasswordStrong, PASSWORD_REQUIREMENTS_MESSAGE } from "@/lib/password-policy";
+import { normalizeIndonesianPhone } from "@/lib/indonesian-phone";
 
 const requestSchema = z.object({
   name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().max(254),
-  password: z.string().min(12).max(256),
+  phone: z.string().trim().min(1).max(30),
+  password: z.string().min(8, { error: "Password minimal 8 karakter." }).max(256)
+    .refine(isPasswordStrong, { message: PASSWORD_REQUIREMENTS_MESSAGE }),
 });
 
 function hashCode(email: string, code: string) {
@@ -32,14 +36,18 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return Response.json({ error: parsed.error.issues[0]?.message ?? "Data pendaftaran tidak valid." }, { status: 400 });
   }
-  if (!(await isSmtpConfigured())) {
-    return Response.json({ error: "Pendaftaran OTP belum aktif. Administrator perlu mengatur server SMTP." }, { status: 503 });
+  const phone = normalizeIndonesianPhone(parsed.data.phone);
+  if (!phone) {
+    return Response.json({ error: "Masukkan nomor telepon Indonesia yang valid, misalnya 08xxxxxxxxxx atau +628xxxxxxxxxx." }, { status: 400 });
   }
-
   const email = parsed.data.email.toLowerCase();
-  const [existingUser] = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).limit(1);
+  const [existingUser] = await db.select({ id: users.id }).from(users)
+    .where(and(eq(users.email, email), isNull(users.deletedAt))).limit(1);
   if (existingUser) {
     return Response.json({ error: "Email sudah terdaftar. Silakan masuk." }, { status: 409 });
+  }
+  if (!(await isAuthEmailConfigured())) {
+    return Response.json({ error: "Pendaftaran OTP belum aktif. Administrator perlu mengatur provider email." }, { status: 503 });
   }
 
   const now = new Date();
@@ -60,6 +68,7 @@ export async function POST(request: Request) {
   await db.insert(emailRegistrationCodes).values({
     email,
     name,
+    whatsapp: phone,
     passwordHash,
     codeHash,
     expiresAt,
@@ -68,6 +77,7 @@ export async function POST(request: Request) {
     target: emailRegistrationCodes.email,
     set: {
       name: parsed.data.name,
+      whatsapp: phone,
       passwordHash,
       codeHash,
       expiresAt,

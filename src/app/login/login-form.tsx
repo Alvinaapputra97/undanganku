@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
+import OtpCodeInput from "@/components/otp-code-input";
 
 const fieldClass = "mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-4 py-3 text-sm outline-none focus:border-[#9b4e3f]";
 
@@ -23,6 +24,7 @@ export default function LoginForm({
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [codeSent, setCodeSent] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(false);
@@ -75,6 +77,7 @@ export default function LoginForm({
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Kode gagal dikirim.");
+      setOtpCode("");
       setCodeSent(true);
       setMessage(result.message);
     } catch (requestError) {
@@ -88,12 +91,11 @@ export default function LoginForm({
     event.preventDefault();
     setError("");
     setPending(true);
-    const formData = new FormData(event.currentTarget);
     try {
       const response = await fetch("/api/auth/verify-code", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email, code: formData.get("code") }),
+        body: JSON.stringify({ email, code: otpCode }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Kode tidak valid.");
@@ -114,12 +116,12 @@ export default function LoginForm({
       {authMessage && <p role="alert" className="mt-4 rounded-xl bg-[#fff9eb] p-3 text-sm text-[#766342]">{authMessage}</p>}
       {notice && <p role="status" className="mt-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
       {mode === "password" ? (
-        <form onSubmit={passwordLogin} className="mt-6">
+        <form key="password" onSubmit={passwordLogin} className="mt-6">
           <label htmlFor="login-email" className="block text-sm font-medium">Email</label>
           <Input id="login-email" name="email" type="email" autoComplete="username" required maxLength={254} className={fieldClass} />
           <div className="mt-5 flex items-center justify-between gap-3">
             <label htmlFor="login-password" className="text-sm font-medium">Password</label>
-            <Link href="/lupa-password" className="text-xs font-semibold text-[#a00058] hover:underline">Lupa password?</Link>
+            <Link href="/lupa-password" className="rounded-full px-2 py-1 text-xs font-semibold text-[#a00058] hover:bg-[#f8eef3]">Lupa password?</Link>
           </div>
           <div className="relative mt-1.5">
             <Input id="login-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required maxLength={256} className={`${fieldClass} pr-12`} />
@@ -128,27 +130,32 @@ export default function LoginForm({
             </Button>
           </div>
           {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-          <Button disabled={pending} className="mt-6 w-full rounded-full bg-[#a00058] px-5 py-3 font-semibold text-white disabled:opacity-60">
+          <Button disabled={pending} className="mt-6 h-12 w-full rounded-xl bg-[#a00058] px-5 font-semibold text-white shadow-sm shadow-[#a00058]/10 transition hover:bg-[#88004a] disabled:opacity-60">
             {pending ? "Memeriksa..." : "Masuk"}
           </Button>
         </form>
       ) : (
-        <form onSubmit={codeSent ? verifyCode : requestCode} className="mt-6">
-          <label htmlFor="otp-email" className="block text-sm font-medium">Alamat email</label>
-          <Input id="otp-email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} className={fieldClass} />
-          {codeSent ? (
+        <form key="otp" onSubmit={codeSent ? verifyCode : requestCode} className="mt-6">
+          {!codeSent ? (
             <>
-              <p className="mt-3 text-sm text-[#756e63]">Kode dikirim ke <strong>{email}</strong>.</p>
-              <label htmlFor="code" className="mt-4 block text-sm font-medium">Kode akses 6 digit</label>
-              <Input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} required className={`${fieldClass} text-center text-xl tracking-[0.4em]`} />
+              <label htmlFor="otp-email" className="block text-sm font-medium">Alamat email</label>
+              <Input id="otp-email" type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value)} className={fieldClass} />
+              <p className="mt-2 text-xs text-[#827866]">Kami kirim kode masuk sekali pakai ke email Anda.</p>
             </>
-          ) : <p className="mt-2 text-xs text-[#827866]">Kami kirim kode masuk sekali pakai ke email Anda.</p>}
+          ) : (
+            <>
+              <p className="text-sm text-[#756e63]">Masukkan kode akses 6 digit yang dikirim ke email Anda.</p>
+              <p className="mt-4 text-sm font-medium">Kode akses</p>
+              <OtpCodeInput idPrefix="login-otp" value={otpCode} onChange={setOtpCode} />
+              <Button type="button" onClick={() => { setCodeSent(false); setOtpCode(""); setError(""); setMessage(""); }} className="mt-3 h-auto p-0 text-xs font-medium text-[#756e63] underline shadow-none hover:bg-transparent">Ubah email</Button>
+            </>
+          )}
           {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
           {message && <p role="status" className="mt-3 text-sm text-[#46613d]">{message}</p>}
-          <Button disabled={pending} className="mt-5 w-full rounded-full bg-[#2d3047] px-5 py-3 font-semibold text-white disabled:opacity-60">
+          <Button disabled={pending || (codeSent && otpCode.length !== 6)} className="mt-5 h-12 w-full rounded-xl bg-[#2d3047] px-5 font-semibold text-white shadow-sm transition hover:bg-[#22243a] disabled:opacity-60">
             {pending ? "Memproses..." : codeSent ? "Verifikasi dan masuk" : "Kirim kode akses"}
           </Button>
-          <Button type="button" onClick={() => { setMode("password"); setCodeSent(false); setError(""); setMessage(""); }} className="mt-3 w-full text-sm text-[#756e63] underline">Kembali ke login password</Button>
+          <Button type="button" onClick={() => { setMode("password"); setCodeSent(false); setOtpCode(""); setError(""); setMessage(""); }} className="mt-3 h-11 w-full rounded-xl border border-[#dfd5c4] bg-white text-sm font-semibold text-[#756e63] shadow-none hover:bg-[#f8f4ec]">Kembali ke login password</Button>
         </form>
       )}
 
@@ -161,7 +168,7 @@ export default function LoginForm({
             Masuk dengan kode akses
           </Button>
         )}
-        {!emailEnabled && <p className="text-center text-xs leading-5 text-[#827866]">Login OTP dan reset password memerlukan konfigurasi SMTP lengkap, termasuk kredensial pengirim. Login dengan password tetap bisa digunakan.</p>}
+        {!emailEnabled && <p className="text-center text-xs leading-5 text-[#827866]">Login OTP dan reset password memerlukan konfigurasi provider email dan alamat pengirim yang lengkap. Login dengan password tetap bisa digunakan.</p>}
         <Link href="/daftar" className="block w-full rounded-xl bg-[#f8eef3] px-5 py-3 text-center text-sm font-medium text-[#a00058] hover:bg-[#f3e3ec]">Buat akun baru</Link>
       </div>
     </section>

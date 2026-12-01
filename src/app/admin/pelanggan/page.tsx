@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
-import { and, count, desc, eq, exists, gt, ilike, isNull, not, or } from "drizzle-orm";
+import { and, count, desc, eq, exists, gt, ilike, isNotNull, isNull, not, or } from "drizzle-orm";
 import AdminNav from "../admin-nav";
 import { CreateCustomerForm, CustomerActions } from "./customer-actions";
 import { getAdminSession } from "@/lib/admin-auth";
@@ -36,11 +36,13 @@ async function CustomerContent({ searchParams }: { searchParams: Promise<SearchP
   const params = await searchParams;
   const search = (firstParam(params.q) ?? "").trim().slice(0, 100);
   const requestedStatus = firstParam(params.status) ?? "all";
-  const status = ["active", "inactive", "pending"].includes(requestedStatus) ? requestedStatus : "all";
+  const status = ["active", "inactive", "pending", "trash"].includes(requestedStatus) ? requestedStatus : "all";
   const requestedPage = Number.parseInt(firstParam(params.page) ?? "1", 10);
   const now = new Date();
   const page = Number.isFinite(requestedPage) ? Math.max(1, requestedPage) : 1;
-  const baseWhere = and(eq(users.role, "CUSTOMER"), isNull(users.deletedAt));
+  const activeCustomerWhere = and(eq(users.role, "CUSTOMER"), isNull(users.deletedAt));
+  const trashCustomerWhere = and(eq(users.role, "CUSTOMER"), isNotNull(users.deletedAt));
+  const baseWhere = status === "trash" ? trashCustomerWhere : activeCustomerWhere;
   const activeSubscription = db.select({ id: subscriptions.id }).from(subscriptions).where(and(
     eq(subscriptions.userId, users.id),
     eq(subscriptions.isActive, true),
@@ -56,7 +58,11 @@ async function CustomerContent({ searchParams }: { searchParams: Promise<SearchP
       eq(payments.status, "PENDING"),
     ));
   const searchFilter = search
-    ? or(ilike(users.name, `%${search}%`), ilike(users.email, `%${search}%`))
+    ? or(
+        ilike(users.name, `%${search}%`),
+        ilike(users.email, `%${search}%`),
+        ilike(users.whatsapp, `%${search}%`),
+      )
     : undefined;
   const statusFilter = status === "active"
     ? exists(activeSubscription)
@@ -66,11 +72,11 @@ async function CustomerContent({ searchParams }: { searchParams: Promise<SearchP
         ? and(not(exists(activeSubscription)), not(exists(pendingSubscription)))
         : undefined;
   const where = and(baseWhere, searchFilter, statusFilter);
-  const activeWhere = and(baseWhere, exists(activeSubscription));
-  const pendingWhere = and(baseWhere, exists(pendingSubscription), not(exists(activeSubscription)));
+  const activeWhere = and(activeCustomerWhere, exists(activeSubscription));
+  const pendingWhere = and(activeCustomerWhere, exists(pendingSubscription), not(exists(activeSubscription)));
 
   const [totalCustomers, activeCustomers, pendingCustomers, filteredCount] = await Promise.all([
-    db.select({ value: count() }).from(users).where(baseWhere).then(([row]) => row.value),
+    db.select({ value: count() }).from(users).where(activeCustomerWhere).then(([row]) => row.value),
     db.select({ value: count() }).from(users).where(activeWhere).then(([row]) => row.value),
     db.select({ value: count() }).from(users).where(pendingWhere).then(([row]) => row.value),
     db.select({ value: count() }).from(users).where(where).then(([row]) => row.value),
@@ -86,8 +92,10 @@ async function CustomerContent({ searchParams }: { searchParams: Promise<SearchP
       id: true,
       name: true,
       email: true,
+      whatsapp: true,
       createdAt: true,
       passwordHash: true,
+      deletedAt: true,
     },
     with: {
       accounts: { columns: { provider: true } },
@@ -145,7 +153,7 @@ async function CustomerContent({ searchParams }: { searchParams: Promise<SearchP
             type="search"
             name="q"
             defaultValue={search}
-            placeholder="Cari nama atau email"
+            placeholder="Cari nama, email, atau telepon"
             className="min-w-52 flex-1 rounded-xl border border-[#ded4c2] px-4 py-2.5 text-sm outline-none focus:border-[#9b4e3f]"
           />
           <NativeSelect name="status" defaultValue={status} className="rounded-xl border border-[#ded4c2] bg-white px-4 py-2.5 text-sm">
@@ -153,6 +161,7 @@ async function CustomerContent({ searchParams }: { searchParams: Promise<SearchP
             <option value="active">Paket aktif</option>
             <option value="pending">Menunggu pembayaran</option>
             <option value="inactive">Tidak aktif</option>
+            <option value="trash">Trash</option>
           </NativeSelect>
           <Button className="rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white">Terapkan</Button>
         </form>
@@ -188,6 +197,7 @@ async function CustomerContent({ searchParams }: { searchParams: Promise<SearchP
                       <td className="px-4 py-4">
                         <p className="font-semibold text-[#2d261f]">{customer.name}</p>
                         <p className="mt-1 text-xs text-[#756e63]">{customer.email}</p>
+                        <p className="mt-1 text-xs text-[#827866]">{customer.whatsapp || "Nomor telepon belum diisi"}</p>
                       </td>
                       <td className="px-4 py-4 text-[#514940]">
                         <p>{dateLabel(customer.createdAt)}</p>
@@ -196,8 +206,8 @@ async function CustomerContent({ searchParams }: { searchParams: Promise<SearchP
                         </p>
                       </td>
                       <td className="px-4 py-4">
-                        <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${activeSubscription ? "bg-[#e2ecdf] text-[#46613d]" : pendingSubscription ? "bg-[#fff3d3] text-[#8b6723]" : "bg-[#eee8de] text-[#756e63]"}`}>
-                          {label}
+                        <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${customer.deletedAt ? "bg-red-50 text-red-700" : activeSubscription ? "bg-[#e2ecdf] text-[#46613d]" : pendingSubscription ? "bg-[#fff3d3] text-[#8b6723]" : "bg-[#eee8de] text-[#756e63]"}`}>
+                          {customer.deletedAt ? "Di trash" : label}
                         </span>
                         <p className="mt-2 font-medium text-[#2d261f]">{subscription?.plan.name ?? "Belum berlangganan"}</p>
                         {subscription && <p className="mt-1 text-xs text-[#827866]">{subscription.plan.guestLimit} tamu · {subscription.plan.interval === "YEAR" ? "Tahunan" : "Bulanan"}</p>}
@@ -220,7 +230,13 @@ async function CustomerContent({ searchParams }: { searchParams: Promise<SearchP
                             : "—"}
                       </td>
                       <td className="px-4 py-4">
-                        <CustomerActions customer={{ id: customer.id, name: customer.name, email: customer.email }} />
+                        <CustomerActions customer={{
+                          id: customer.id,
+                          name: customer.name,
+                          email: customer.email,
+                          phone: customer.whatsapp,
+                          inTrash: Boolean(customer.deletedAt),
+                        }} />
                       </td>
                     </tr>
                   );

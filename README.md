@@ -25,11 +25,13 @@ Platform undangan pernikahan digital bertema budaya Nusantara.
 3. Isi `DATABASE_URL` dengan connection string Neon/PostgreSQL. Untuk Neon,
    gunakan connection string dengan SSL (biasanya `?sslmode=require`).
    Isi juga `ADMIN_SESSION_SECRET` dengan nilai acak minimal 32 byte serta email
-   dan password admin. Kredensial SMTP dan Midtrans dapat diatur
+   dan password admin. Provider email dan Midtrans dapat diatur
    setelah login di `/admin/pengaturan`; environment variable lama tetap
    digunakan sebagai fallback. Login pelanggan menggunakan email/password;
-   pendaftaran wajib diverifikasi dengan OTP email. Login OTP dan reset password
-   juga dikirim lewat SMTP.
+   pendaftaran wajib diverifikasi dengan OTP email dan nomor telepon/WhatsApp
+   Indonesia berformat valid (dinormalisasi ke `+62`, tanpa verifikasi SMS).
+   Login OTP dan reset password
+   dapat dikirim melalui SMTP atau Brevo API.
    Penyimpanan media default memakai folder lokal `.local-media` untuk
    development. Pustaka musik bawaan kosong; admin dapat menambahkan track
    berlisensi atau pemilik undangan mengunggah musik sendiri.
@@ -49,7 +51,7 @@ Platform undangan pernikahan digital bertema budaya Nusantara.
    `localhost:1025` dan kotak masuk uji di `http://localhost:8025`. Email hanya
    ditangkap untuk pengujian dan tidak dikirim ke alamat eksternal.
 
-   Untuk produksi, Anda dapat memasukkan SMTP dan Midtrans dari menu admin
+   Untuk produksi, Anda dapat memasukkan provider email (SMTP atau Brevo) dan Midtrans dari menu admin
    `/admin/pengaturan`. Kredensial disimpan terenkripsi di database.
    `ADMIN_SESSION_SECRET` wajib stabil dan minimal 32 byte karena menjadi kunci
    enkripsi; menggantinya akan membuat kredensial database yang sudah tersimpan
@@ -70,19 +72,19 @@ Platform undangan pernikahan digital bertema budaya Nusantara.
    Di server sendiri, `LOCAL_MEDIA_DIR` dapat diarahkan ke volume persisten.
    Mengganti provider tidak memindahkan media yang sudah tersimpan.
 
-   Jika ingin memakai Resend melalui environment, verifikasi domain terlebih
-   dahulu dan gunakan konfigurasi berikut di `.env.local` (lokal) atau
-   environment deployment (production):
+   Untuk memakai Brevo API melalui environment, verifikasi sender di akun Brevo
+   lalu gunakan konfigurasi berikut di `.env.local` (lokal) atau environment
+   deployment (production):
 
    ```env
-   SMTP_HOST="smtp.resend.com"
-   SMTP_PORT="465"
-   SMTP_SECURE="true"
-   SMTP_USER="resend"
-   SMTP_PASSWORD="YOUR_RESEND_API_KEY"
-   AUTH_EMAIL_FROM="Nusantara Wedding <noreply@your-verified-domain>"
+   AUTH_EMAIL_PROVIDER="brevo"
+   BREVO_API_KEY="YOUR_BREVO_API_KEY"
+   BREVO_SENDER_EMAIL="noreply@your-verified-domain"
+   BREVO_SENDER_NAME="Nusantara Wedding"
    ```
 
+   Atau pilih **Brevo API** di `/admin/pengaturan`, lalu isi API key, email sender
+   terverifikasi, dan nama pengirim. API key yang disimpan di admin dienkripsi.
    Jangan masukkan API key asli ke `.env.example`, README, Git, atau chat.
 
 5. Untuk PostgreSQL lokal baru, terapkan baseline Drizzle dan isi data awal:
@@ -124,7 +126,7 @@ Platform undangan pernikahan digital bertema budaya Nusantara.
 Buka `http://localhost:3000`.
 
 Masuk ke `/admin/login` untuk mengelola tema, buku tamu, paket, dan integrasi.
-Pengaturan SMTP, Midtrans, dan media tersedia di `/admin/pengaturan`.
+Pengaturan email (Brevo API atau SMTP), Midtrans, dan media tersedia di `/admin/pengaturan`.
 Tema baru disimpan di PostgreSQL dan gambar mengikuti provider media yang
 dipilih admin. Pada halaman buku tamu, buat
 data undangan, daftarkan tamu, lalu buka QR personal untuk dibagikan atau
@@ -132,8 +134,8 @@ dipindai. Tautan QR mencatat check-in maksimal satu kali per tamu dan jumlah
 kehadiran dapat mencakup pendamping sesuai batas yang ditetapkan.
 
 Pelanggan mendaftar dengan email, kata sandi, dan OTP verifikasi di `/daftar`,
-lalu masuk dengan email/password atau OTP di `/login`. SMTP harus tersedia untuk
-pendaftaran, login OTP, dan reset password. Setelah masuk,
+lalu masuk dengan email/password atau OTP di `/login`. Provider email harus
+tersedia untuk pendaftaran, login OTP, dan reset password. Setelah masuk,
 pelanggan memilih paket tamu
 bulanan/tahunan setelah harga diatur admin di `/admin/plans`, lalu membayar
 melalui Midtrans Snap. Untuk Sandbox gunakan Server Key Sandbox dan
@@ -152,6 +154,10 @@ Setiap tema aktif juga memiliki tautan preview demo dari dashboard pelanggan.
 Profil perusahaan tersedia di `/tentang-kami`. Admin dapat mencari pelanggan
 dan memfilter paket aktif, menunggu pembayaran, atau tidak aktif di
 `/admin/pelanggan`; status tersebut menunjukkan langganan, bukan aktivitas login.
+Pelanggan yang dipindahkan ke trash tetap menyimpan riwayat undangan dan transaksi,
+serta dapat dipulihkan dari filter Trash. Email pelanggan di Trash dapat digunakan
+lagi untuk mendaftar; pemulihan akun lama tidak tersedia selama email tersebut
+dipakai akun aktif lain.
 Dashboard admin ada di `/admin`, dengan menu pelanggan, langganan, pembayaran,
 undangan, tema, paket/harga, buku tamu, dan pengaturan integrasi. Harga paket dapat diberi diskon
 persentase atau potongan nominal dengan jadwal mulai/akhir; total diskon

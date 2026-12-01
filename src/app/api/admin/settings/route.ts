@@ -25,9 +25,10 @@ const optionalHttpsUrlSchema = z.string().trim().max(512).refine((value) => {
   }
 }, "Endpoint dan URL publik S3 harus berupa URL HTTPS tanpa kredensial.");
 
-const settingsSchema = z.discriminatedUnion("service", [
+const settingsSchema = z.union([
   z.object({
     service: z.literal("email"),
+    provider: z.literal("smtp"),
     host: z.string().trim().min(1).max(255).regex(/^[A-Za-z0-9.-]+$/),
     port: z.number().int().min(1).max(65535),
     secure: z.boolean(),
@@ -37,6 +38,16 @@ const settingsSchema = z.discriminatedUnion("service", [
     from: senderSchema,
   }).refine((value) => !value.clearPassword || !value.password, {
     message: "Pilih password baru atau hapus password tersimpan, bukan keduanya.",
+  }),
+  z.object({
+    service: z.literal("email"),
+    provider: z.literal("brevo"),
+    apiKey: z.string().trim().max(4096).optional(),
+    clearApiKey: z.boolean().optional(),
+    senderEmail: z.email().max(254),
+    senderName: z.string().trim().min(1).max(100),
+  }).refine((value) => !value.clearApiKey || !value.apiKey, {
+    message: "Masukkan API key baru atau hapus API key tersimpan, bukan keduanya.",
   }),
   z.object({
     service: z.literal("midtrans"),

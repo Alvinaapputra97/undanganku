@@ -4,7 +4,7 @@ import { z } from "zod";
 import { createAccountSession } from "@/lib/account-auth";
 import { isSameOrigin, sessionSecret } from "@/lib/admin-auth";
 import { db, isUniqueViolation } from "@/lib/db";
-import { emailRegistrationCodes, users } from "@/lib/db/schema";
+import { emailLoginCodes, emailRegistrationCodes, passwordResetTokens, users } from "@/lib/db/schema";
 
 const verifySchema = z.object({
   email: z.string().trim().email().max(254),
@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     const user = await db.transaction(async (tx) => {
       const [record] = await tx.select().from(emailRegistrationCodes)
         .where(eq(emailRegistrationCodes.email, email)).limit(1);
-      if (!record || record.expiresAt <= new Date() || record.attempts >= 5) {
+      if (!record || !record.whatsapp || record.expiresAt <= new Date() || record.attempts >= 5) {
         if (record) await tx.delete(emailRegistrationCodes).where(eq(emailRegistrationCodes.email, email));
         return null;
       }
@@ -65,10 +65,13 @@ export async function POST(request: Request) {
       const [user] = await tx.insert(users).values({
           name: record.name,
           email,
+          whatsapp: record.whatsapp,
           passwordHash: record.passwordHash,
           emailVerified: new Date(),
           role: "CUSTOMER",
         }).returning({ id: users.id });
+      await tx.delete(emailLoginCodes).where(eq(emailLoginCodes.email, email));
+      await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.email, email));
       return user;
     });
 

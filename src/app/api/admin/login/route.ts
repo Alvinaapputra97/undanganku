@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { createAdminSession, isSameOrigin, sessionSecret, verifyPassword } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
@@ -35,10 +35,11 @@ export async function POST(request: Request) {
   }
 
   const email = parsed.data.email.toLowerCase();
-  const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+  const [user] = await db.select().from(users)
+    .where(and(eq(users.email, email), isNull(users.deletedAt))).limit(1);
   const passwordMatches = verifyPassword(parsed.data.password, user?.passwordHash ?? null);
 
-  if (!user || user.role !== "ADMIN" || user.deletedAt || !passwordMatches) {
+  if (!user || user.role !== "ADMIN" || !passwordMatches) {
     return Response.json({ error: "Email atau kata sandi salah." }, { status: 401 });
   }
 

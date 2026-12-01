@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { hashPassword, isSameOrigin } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
@@ -48,9 +48,9 @@ export async function POST(request: Request) {
       return "invalid";
     }
 
-    const [user] = await tx.select({ id: users.id, role: users.role, deletedAt: users.deletedAt })
-      .from(users).where(eq(users.email, email)).limit(1);
-    if (!user || user.role !== "CUSTOMER" || user.deletedAt) {
+    const [user] = await tx.select({ id: users.id, role: users.role })
+      .from(users).where(and(eq(users.email, email), isNull(users.deletedAt))).limit(1);
+    if (!user || user.role !== "CUSTOMER") {
       await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.email, email));
       return "restricted";
     }

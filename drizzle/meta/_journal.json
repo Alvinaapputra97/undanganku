@@ -29,6 +29,27 @@
       "when": 1796106314774,
       "tag": "0003_optional_adat_rites",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796135854498,
+      "tag": "0004_odd_falcon",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796144009565,
+      "tag": "0005_calm_maestro",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796144941012,
+      "tag": "0006_skinny_marauders",
+      "breakpoints": true
     }
   ]
 }

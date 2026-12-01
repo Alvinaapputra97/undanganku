@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { isSameOrigin } from "@/lib/admin-auth";
-import { authEmailErrorMessage, isSmtpConfigured, sendAuthEmail } from "@/lib/email";
+import { authEmailErrorMessage, isAuthEmailConfigured, sendAuthEmail } from "@/lib/email";
 import { db } from "@/lib/db";
 import { passwordResetTokens, users } from "@/lib/db/schema";
 
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;
-  if (!(await isSmtpConfigured()) || !appUrl) {
+  if (!(await isAuthEmailConfigured()) || !appUrl) {
     return Response.json({ error: "Reset password lewat email belum dikonfigurasi. Hubungi administrator." }, { status: 503 });
   }
 
@@ -46,10 +46,9 @@ export async function POST(request: Request) {
   const email = parsed.data.email.toLowerCase();
   const [user] = await db.select({
     role: users.role,
-    deletedAt: users.deletedAt,
     passwordHash: users.passwordHash,
-  }).from(users).where(eq(users.email, email)).limit(1);
-  if (!user || user.role !== "CUSTOMER" || user.deletedAt || !user.passwordHash) {
+  }).from(users).where(and(eq(users.email, email), isNull(users.deletedAt))).limit(1);
+  if (!user || user.role !== "CUSTOMER" || !user.passwordHash) {
     return Response.json({ ok: true, message: genericMessage });
   }
 

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import LoginForm from "./login-form";
 import { getAccountSession } from "@/lib/account-auth";
-import { isSmtpConfigured } from "@/lib/email";
+import { isAuthEmailConfigured } from "@/lib/email";
 
 function safeInternalPath(path?: string) {
   if (!path || !path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return undefined;
@@ -19,7 +19,7 @@ async function LoginContent({ searchParams }: { searchParams: Promise<{ error?: 
   if (await getAccountSession()) redirect(redirectTo ?? "/akun");
   return (
     <LoginForm
-      emailEnabled={await isSmtpConfigured()}
+      emailEnabled={await isAuthEmailConfigured()}
       redirectTo={redirectTo}
       authMessage={error ? "Login tidak berhasil. Silakan coba lagi." : null}
       notice={
