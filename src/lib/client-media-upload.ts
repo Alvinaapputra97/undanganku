@@ -1,4 +1,4 @@
-import { upload } from "@vercel/blob/client";
+import { upload, uploadPresigned } from "@vercel/blob/client";
 import { sessionFetch } from "@/lib/session-fetch";
 import type { MediaStorageProvider } from "@/lib/media-storage-types";
 
@@ -28,11 +28,18 @@ export async function uploadMediaFile(
   endpoint: string,
   provider: MediaStorageProvider,
 ) {
+  let vercelBlobUploadMode: "client-token" | "presigned" = "client-token";
   if (provider !== "local") {
     const accessResponse = await sessionFetch(endpoint, { method: "GET", cache: "no-store" });
     if (!accessResponse.ok) {
       const result = await accessResponse.json() as { error?: unknown };
       throw new Error(typeof result.error === "string" ? result.error : "Akses upload ditolak.");
+    }
+    if (provider === "vercel_blob") {
+      vercelBlobUploadMode =
+        accessResponse.headers.get("x-vercel-blob-upload-mode") === "presigned"
+          ? "presigned"
+          : "client-token";
     }
   }
 
@@ -40,7 +47,8 @@ export async function uploadMediaFile(
     const extension = extensionByContentType[file.type];
     if (!extension) throw new Error("Format media tidak didukung.");
 
-    const blob = await upload(
+    const uploadBlob = vercelBlobUploadMode === "presigned" ? uploadPresigned : upload;
+    const blob = await uploadBlob(
       `uploads/${crypto.randomUUID()}${extension}`,
       file,
       {

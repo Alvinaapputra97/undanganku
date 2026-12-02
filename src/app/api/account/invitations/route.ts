@@ -48,7 +48,6 @@ export async function POST(request: Request) {
     const invitation = await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT id FROM users WHERE id = ${user.id} FOR UPDATE`);
       const [activeSubscription] = await tx.select({
-        interval: subscriptionPlans.interval,
         invitationLimit: subscriptionPlans.invitationLimit,
       }).from(subscriptions)
         .innerJoin(subscriptionPlans, eq(subscriptions.planId, subscriptionPlans.id))
@@ -64,13 +63,9 @@ export async function POST(request: Request) {
       const [countResult] = await tx.select({ count: count() }).from(invitations).where(and(
         eq(invitations.ownerId, user.id), isNull(invitations.deletedAt),
       ));
-      const invitationLimit = activeSubscription.interval === "MONTH"
-        ? 1
-        : activeSubscription.invitationLimit;
+      const invitationLimit = activeSubscription.invitationLimit;
       if (invitationLimit !== null && countResult.count >= invitationLimit) {
-        throw new Error(activeSubscription.interval === "MONTH"
-          ? "MONTHLY_INVITATION_LIMIT_REACHED"
-          : "YEARLY_INVITATION_LIMIT_REACHED");
+        throw new Error("INVITATION_LIMIT_REACHED");
       }
 
       const [created] = await tx.insert(invitations).values({
@@ -92,14 +87,9 @@ export async function POST(request: Request) {
     if (error instanceof Error && error.message === "ACTIVE_SUBSCRIPTION_REQUIRED") {
       return Response.json({ error: "Pilih dan selesaikan pembayaran paket terlebih dahulu." }, { status: 402 });
     }
-    if (error instanceof Error && error.message === "MONTHLY_INVITATION_LIMIT_REACHED") {
+    if (error instanceof Error && error.message === "INVITATION_LIMIT_REACHED") {
       return Response.json({
-        error: "Paket bulanan hanya mencakup 1 undangan. Upgrade ke paket tahunan untuk membuat beberapa undangan.",
-      }, { status: 409 });
-    }
-    if (error instanceof Error && error.message === "YEARLY_INVITATION_LIMIT_REACHED") {
-      return Response.json({
-        error: "Batas undangan paket tahunan sudah tercapai. Hapus undangan yang tidak digunakan atau hubungi admin untuk menyesuaikan paket.",
+        error: "Batas undangan paket sudah tercapai. Hapus undangan yang tidak digunakan atau hubungi admin untuk menyesuaikan paket.",
       }, { status: 409 });
     }
     console.error("Could not create customer invitation:", error);

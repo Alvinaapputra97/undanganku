@@ -13,6 +13,9 @@ import Link from "next/link";
 import ThemeGallery from "./theme-gallery";
 import { connection } from "next/server";
 import { getWeddingThemes } from "@/lib/themes";
+import { redirect } from "next/navigation";
+import { getAccountSession } from "@/lib/account-auth";
+import { getAdminSession } from "@/lib/admin-auth";
 
 async function ThemeSection() {
   await connection();
@@ -20,7 +23,15 @@ async function ThemeSection() {
   return <ThemeGallery themes={themes} />;
 }
 
-export default function Home() {
+async function HomeContent() {
+  await connection();
+
+  const admin = await getAdminSession();
+  if (admin) redirect("/admin");
+
+  const customer = await getAccountSession();
+  if (customer) redirect("/akun");
+
   return (
     <main className="min-h-screen overflow-hidden">
       <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-6 md:px-10">
@@ -143,5 +154,13 @@ export default function Home() {
         </div>
       </section>
     </main>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={<main className="grid min-h-screen place-items-center text-sm text-[#756e63]">Memuat halaman...</main>}>
+      <HomeContent />
+    </Suspense>
   );
 }

@@ -2,12 +2,12 @@ import "server-only";
 
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
-import { eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { sessions } from "@/lib/db/schema";
+import { SESSION_IDLE_TIMEOUT_MS } from "@/lib/session-config";
 
 export const ADMIN_SESSION_COOKIE = "nusantara_admin_session";
-const SESSION_DURATION_MS = 12 * 60 * 60 * 1000;
 
 export function sessionSecret() {
   const secret = process.env.ADMIN_SESSION_SECRET;
@@ -41,7 +41,7 @@ export function hashSessionToken(token: string) {
 
 export async function createAdminSession(userId: string) {
   const token = randomBytes(32).toString("base64url");
-  const expires = new Date(Date.now() + SESSION_DURATION_MS);
+  const expires = new Date(Date.now() + SESSION_IDLE_TIMEOUT_MS);
 
   await db.insert(sessions).values({
     userId,
@@ -69,10 +69,12 @@ export async function getAdminSession() {
     where: eq(sessions.sessionToken, hashSessionToken(token)),
     with: { user: true },
   });
+  const now = new Date();
 
   if (
     !session ||
-    session.expires <= new Date() ||
+    session.expires <= now ||
+    session.expires.getTime() > now.getTime() + SESSION_IDLE_TIMEOUT_MS ||
     session.user.role !== "ADMIN" ||
     session.user.deletedAt
   ) {
@@ -81,6 +83,42 @@ export async function getAdminSession() {
   }
 
   return session.user;
+}
+
+export async function refreshAdminSession() {
+  const user = await getAdminSession();
+  const cookieStore = await cookies();
+  const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
+  if (!user || !token || !/^[A-Za-z0-9_-]{40,60}$/.test(token)) {
+    if (token) cookieStore.delete(ADMIN_SESSION_COOKIE);
+    return false;
+  }
+
+  const now = new Date();
+  const expires = new Date(now.getTime() + SESSION_IDLE_TIMEOUT_MS);
+  const [refreshedSession] = await db
+    .update(sessions)
+    .set({ expires })
+    .where(and(
+      eq(sessions.sessionToken, hashSessionToken(token)),
+      eq(sessions.userId, user.id),
+      gt(sessions.expires, now),
+    ))
+    .returning({ id: sessions.id });
+
+  if (!refreshedSession) {
+    cookieStore.delete(ADMIN_SESSION_COOKIE);
+    return false;
+  }
+
+  cookieStore.set(ADMIN_SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "strict",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires,
+  });
+  return true;
 }
 
 export async function destroyAdminSession() {

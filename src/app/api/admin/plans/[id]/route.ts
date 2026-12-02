@@ -54,14 +54,13 @@ export async function PATCH(
 
   const { id } = await params;
   try {
-    const [existingPlan] = await db.select({ interval: subscriptionPlans.interval })
+    const [existingPlan] = await db.select({ id: subscriptionPlans.id })
       .from(subscriptionPlans).where(eq(subscriptionPlans.id, id)).limit(1);
     if (!existingPlan) {
       return Response.json({ error: "Plan tidak ditemukan." }, { status: 404 });
     }
     const [plan] = await db.update(subscriptionPlans).set({
       ...parsed.data,
-      invitationLimit: existingPlan.interval === "MONTH" ? 1 : parsed.data.invitationLimit,
       discountStartsAt: parsed.data.discountStartsAt ? new Date(parsed.data.discountStartsAt) : null,
       discountEndsAt: parsed.data.discountEndsAt ? new Date(parsed.data.discountEndsAt) : null,
     }).where(eq(subscriptionPlans.id, id)).returning({

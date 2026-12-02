@@ -55,7 +55,7 @@ export async function POST(request: Request) {
   try {
     const [plan] = await db.insert(subscriptionPlans).values({
       ...parsed.data,
-      invitationLimit: parsed.data.interval === "MONTH" ? 1 : parsed.data.invitationLimit ?? null,
+      invitationLimit: parsed.data.invitationLimit ?? null,
       description: parsed.data.description || null,
       currency: "IDR",
       slug: `${baseSlug}-${parsed.data.guestLimit}-${parsed.data.interval.toLowerCase()}`,

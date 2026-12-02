@@ -60,10 +60,16 @@ Platform undangan pernikahan digital bertema budaya Nusantara.
    Mailpit untuk pengiriman produksi.
 
    Di Vercel, gunakan Vercel Blob untuk media: buat Blob store dengan akses
-   `Public`, masukkan Read-Write Token di `/admin/pengaturan` atau set
-   `BLOB_READ_WRITE_TOKEN` di environment, lalu pilih **Vercel Blob**. Token yang
-   dimasukkan di admin disimpan terenkripsi. Untuk Cloudflare R2/AWS S3, pilih
-   **S3-compatible**, isi endpoint, bucket, region, URL publik, dan access key.
+   `Public`, lalu hubungkan store ke project dan environment aplikasi. Aplikasi
+   menggunakan OIDC dan unggahan presigned; koneksi Blob menyediakan
+   `BLOB_STORE_ID`, `VERCEL_OIDC_TOKEN`, dan `BLOB_WEBHOOK_PUBLIC_KEY` secara
+   otomatis. Pilih **Vercel Blob** di `/admin/pengaturan`; Read-Write Token tidak
+   diperlukan untuk OIDC. Untuk fallback non-OIDC, masukkan Read-Write Token di
+   `/admin/pengaturan` atau set `BLOB_READ_WRITE_TOKEN` di environment. Token
+   yang dimasukkan di admin disimpan terenkripsi. Untuk development lokal,
+   sertakan environment **Development** pada koneksi store lalu jalankan
+   `vercel env pull`. Untuk Cloudflare R2/AWS S3,
+   pilih **S3-compatible**, isi endpoint, bucket, region, URL publik, dan access key.
    Bucket harus dapat dibaca publik serta mengizinkan CORS `POST` dari domain
    aplikasi. Penyimpanan Local hanya untuk development atau server dengan disk
    persisten; file Local tidak ikut terbawa ke deployment Vercel.

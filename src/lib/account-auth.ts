@@ -6,12 +6,13 @@ import { and, desc, eq, gt, lte } from "drizzle-orm";
 import { hashSessionToken } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
 import { sessions, subscriptions } from "@/lib/db/schema";
+import { SESSION_IDLE_TIMEOUT_MS } from "@/lib/session-config";
 
 export const ACCOUNT_SESSION_COOKIE = "nusantara_customer_session";
 
 export async function createAccountSession(userId: string) {
   const token = randomBytes(32).toString("base64url");
-  const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  const expires = new Date(Date.now() + SESSION_IDLE_TIMEOUT_MS);
   await db.insert(sessions).values({ userId, sessionToken: hashSessionToken(token), expires });
 
   const cookieStore = await cookies();
@@ -34,10 +35,12 @@ export async function getAccountSession() {
     where: eq(sessions.sessionToken, hashSessionToken(token)),
     with: { user: true },
   });
+  const now = new Date();
 
   if (
     !session ||
-    session.expires <= new Date() ||
+    session.expires <= now ||
+    session.expires.getTime() > now.getTime() + SESSION_IDLE_TIMEOUT_MS ||
     session.user.role !== "CUSTOMER" ||
     session.user.deletedAt
   ) {
@@ -46,6 +49,42 @@ export async function getAccountSession() {
   }
 
   return session.user;
+}
+
+export async function refreshAccountSession() {
+  const user = await getAccountSession();
+  const cookieStore = await cookies();
+  const token = cookieStore.get(ACCOUNT_SESSION_COOKIE)?.value;
+  if (!user || !token || !/^[A-Za-z0-9_-]{40,60}$/.test(token)) {
+    if (token) cookieStore.delete(ACCOUNT_SESSION_COOKIE);
+    return false;
+  }
+
+  const now = new Date();
+  const expires = new Date(now.getTime() + SESSION_IDLE_TIMEOUT_MS);
+  const [refreshedSession] = await db
+    .update(sessions)
+    .set({ expires })
+    .where(and(
+      eq(sessions.sessionToken, hashSessionToken(token)),
+      eq(sessions.userId, user.id),
+      gt(sessions.expires, now),
+    ))
+    .returning({ id: sessions.id });
+
+  if (!refreshedSession) {
+    cookieStore.delete(ACCOUNT_SESSION_COOKIE);
+    return false;
+  }
+
+  cookieStore.set(ACCOUNT_SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires,
+  });
+  return true;
 }
 
 export async function hasActiveAccountSubscription(userId: string) {

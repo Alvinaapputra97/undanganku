@@ -14,8 +14,13 @@ export async function GET(
 ) {
   const { id } = await params;
   try {
+    const storage = await getMediaStorageConfig();
     await authorizeInvitationMediaUpload(request, id, false);
-    return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+    const headers = new Headers({ "Cache-Control": "no-store" });
+    if (storage.provider === "vercel_blob") {
+      headers.set("x-vercel-blob-upload-mode", storage.vercelBlobUploadMode);
+    }
+    return Response.json({ ok: true }, { headers });
   } catch (error) {
     if (error instanceof MediaStorageError) {
       return Response.json({ error: error.message }, {
@@ -40,7 +45,13 @@ export async function POST(
   const authorize = () => authorizeInvitationMediaUpload(request, id);
 
   if (storage.provider === "vercel_blob") {
-    return handleVercelBlobClientUpload(request, "audio", authorize, storage.vercelBlobToken);
+    return handleVercelBlobClientUpload(
+      request,
+      "audio",
+      authorize,
+      storage.vercelBlobToken,
+      storage.vercelBlobUploadMode,
+    );
   }
   if (storage.provider === "s3_compatible") {
     return handleS3CompatibleClientUpload(request, "audio", authorize, storage.s3);

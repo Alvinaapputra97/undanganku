@@ -112,9 +112,30 @@ function resolveMediaStorageProvider(stored: StoredSettings): MediaStorageProvid
 }
 
 function resolveVercelBlobToken(stored: StoredSettings) {
-  return decryptSecret(stored?.vercelBlobTokenEncrypted ?? null)
-    ?? process.env.BLOB_READ_WRITE_TOKEN?.trim()
-    ?? null;
+  return decryptSecret(stored?.vercelBlobTokenEncrypted ?? null)?.trim()
+    || process.env.BLOB_READ_WRITE_TOKEN?.trim()
+    || null;
+}
+
+function hasVercelBlobOidcCredentials() {
+  return Boolean(process.env.BLOB_STORE_ID?.trim() && process.env.VERCEL_OIDC_TOKEN?.trim());
+}
+
+function hasVercelBlobWebhookPublicKey() {
+  return Boolean(process.env.BLOB_WEBHOOK_PUBLIC_KEY?.trim());
+}
+
+function resolveVercelBlobUploadMode(token: string | null) {
+  const hasOidcCredentials = hasVercelBlobOidcCredentials();
+  const hasWebhookPublicKey = hasVercelBlobWebhookPublicKey();
+  const hasStaticToken = Boolean(token);
+  if (
+    (hasWebhookPublicKey && (hasOidcCredentials || hasStaticToken)) ||
+    (hasOidcCredentials && !hasStaticToken)
+  ) {
+    return "presigned" as const;
+  }
+  return "client-token" as const;
 }
 
 function resolveS3Settings(stored: StoredSettings) {
@@ -159,9 +180,11 @@ export type S3CompatibleMediaSettings = ReturnType<typeof resolveS3Settings>;
 
 export async function getMediaStorageConfig() {
   const stored = await loadStoredSettings();
+  const vercelBlobToken = resolveVercelBlobToken(stored);
   return {
     provider: resolveMediaStorageProvider(stored),
-    vercelBlobToken: resolveVercelBlobToken(stored),
+    vercelBlobToken,
+    vercelBlobUploadMode: resolveVercelBlobUploadMode(vercelBlobToken),
     s3: resolveS3Settings(stored),
   };
 }
@@ -172,6 +195,8 @@ export async function getIntegrationSettingsSummary() {
   const midtrans = resolveMidtransConfig(stored);
   const mediaStorageProvider = resolveMediaStorageProvider(stored);
   const vercelBlobToken = resolveVercelBlobToken(stored);
+  const vercelBlobOidcConfigured = hasVercelBlobOidcCredentials();
+  const vercelBlobWebhookPublicKeyAvailable = hasVercelBlobWebhookPublicKey();
   const s3 = resolveS3Settings(stored);
   const emailHasAuth = Boolean(email.user) === Boolean(email.password);
   const emailConfigured = email.provider === "brevo"
@@ -216,6 +241,8 @@ export async function getIntegrationSettingsSummary() {
       provider: mediaStorageProvider,
       localAvailable: process.env.VERCEL !== "1",
       hasVercelBlobToken: Boolean(vercelBlobToken),
+      vercelBlobOidcConfigured,
+      vercelBlobWebhookPublicKeyAvailable,
       s3Endpoint: s3.endpoint,
       s3Bucket: s3.bucket,
       s3Region: s3.region,
@@ -225,7 +252,10 @@ export async function getIntegrationSettingsSummary() {
       configured: mediaStorageProvider === "local"
         ? process.env.VERCEL !== "1"
         : mediaStorageProvider === "vercel_blob"
-          ? Boolean(vercelBlobToken)
+          ? Boolean(
+              vercelBlobToken ||
+              (vercelBlobOidcConfigured && vercelBlobWebhookPublicKeyAvailable),
+            )
           : s3Configured,
       managed: Boolean(stored?.mediaStorageProvider),
     },

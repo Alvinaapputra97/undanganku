@@ -118,9 +118,7 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           price: Number(draft.price),
-          invitationLimit: plan.interval === "MONTH"
-            ? 1
-            : draft.invitationLimit.trim() ? Number(draft.invitationLimit) : null,
+          invitationLimit: draft.invitationLimit.trim() ? Number(draft.invitationLimit) : null,
           isActive: draft.isActive,
           discountType: draft.discountType || null,
           discountValue: draft.discountType ? Number(draft.discountValue) : null,
@@ -163,8 +161,9 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
               <option value="YEAR">Tahunan</option>
             </NativeSelect>
           </label>
-          <label className="block text-sm">Batas undangan tahunan
+          <label className="block text-sm">Batas undangan
             <Input name="invitationLimit" type="number" min={1} max={10000} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" placeholder="Kosong = unlimited" />
+            <span className="mt-1 block text-xs text-[#827866]">Berlaku untuk paket bulanan maupun tahunan.</span>
           </label>
           <label className="block text-sm">Harga normal (IDR)
             <Input name="price" type="number" min={0} max={1000000000} step={1000} required defaultValue={0} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" />
@@ -194,7 +193,7 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
                 <h2 className="font-semibold">{plan.name}</h2>
                 <p className="mt-1 text-xs text-[#827866]">{plan.guestLimit} tamu personal · {plan.interval === "YEAR" ? "12 bulan" : "1 bulan"}</p>
                 <p className="mt-1 text-xs text-[#827866]">
-                  {plan.interval === "MONTH" ? "Maksimal 1 undangan" : plan.invitationLimit === null ? "Undangan unlimited" : `Maksimal ${plan.invitationLimit} undangan`}
+                  {plan.invitationLimit === null ? "Undangan unlimited" : `Maksimal ${plan.invitationLimit} undangan`}
                 </p>
                 {plan.description && <p className="mt-1 text-xs text-[#827866]">{plan.description}</p>}
                 </div>
@@ -212,13 +211,12 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
                     type="number"
                     min={1}
                     max={10000}
-                    disabled={plan.interval === "MONTH"}
-                    value={plan.interval === "MONTH" ? "1" : draft.invitationLimit}
+                    value={draft.invitationLimit}
                     onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, invitationLimit: event.target.value } }))}
-                    className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5 disabled:bg-[#f1eee8]"
+                    className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5"
                     placeholder="Kosong = unlimited"
                   />
-                  <span className="mt-1 block text-xs text-[#827866]">Bulanan selalu 1; batas tahunan kosong berarti unlimited.</span>
+                  <span className="mt-1 block text-xs text-[#827866]">Batas berlaku selama periode langganan; kosong berarti unlimited.</span>
                 </label>
                 <label className="block text-sm">Jenis diskon
                   <NativeSelect value={draft.discountType} onChange={(event) => {

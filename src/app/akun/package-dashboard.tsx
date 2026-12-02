@@ -190,11 +190,9 @@ export default function PackageDashboard({
                 {formatDate(activeSubscription.endsAt)}
               </p>
               <p className="mt-1 text-sm text-[#52644b]">
-                {activeSubscription.plan.interval === "MONTH"
-                  ? "Maksimal 1 undangan pada paket bulanan."
-                  : activeSubscription.plan.invitationLimit === null
-                    ? "Pembuatan undangan unlimited."
-                    : `Maksimal ${activeSubscription.plan.invitationLimit} undangan.`}
+                {activeSubscription.plan.invitationLimit === null
+                  ? "Pembuatan undangan unlimited."
+                  : `Maksimal ${activeSubscription.plan.invitationLimit} undangan.`}
               </p>
               <p className="mt-2 text-xs text-[#52644b]">Paket sudah aktif dan tidak dapat diubah dari dashboard.</p>
             </section>
@@ -279,11 +277,9 @@ export default function PackageDashboard({
                       {plan.guestLimit} tamu
                     </h2>
                     <p className="mt-1 text-xs text-[#827866]">
-                      {plan.interval === "MONTH"
-                        ? "Maksimal 1 undangan"
-                        : plan.invitationLimit === null
-                          ? "Undangan unlimited"
-                          : `Maksimal ${plan.invitationLimit} undangan`}
+                      {plan.invitationLimit === null
+                        ? "Undangan unlimited"
+                        : `Maksimal ${plan.invitationLimit} undangan`}
                     </p>
                     <p className="mt-2 text-2xl font-semibold">{formatPrice(plan.effectivePrice ?? plan.price, plan.currency)}</p>
                     {plan.discountActive && (

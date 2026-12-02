@@ -3,9 +3,15 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { issueSignedToken } from "@vercel/blob";
 import { S3Client } from "@aws-sdk/client-s3";
 import { createPresignedPost } from "@aws-sdk/s3-presigned-post";
-import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
+import {
+  handleUpload,
+  handleUploadPresigned,
+  type HandleUploadBody,
+  type HandleUploadPresignedBody,
+} from "@vercel/blob/client";
 import { isSameOrigin } from "@/lib/admin-auth";
 import type { S3CompatibleMediaSettings } from "@/lib/integration-settings";
 import { isLocalMediaFilename } from "@/lib/media-storage-types";
@@ -214,30 +220,76 @@ export async function handleVercelBlobClientUpload(
   kind: MediaKind,
   authorize: () => Promise<void>,
   token: string | null,
+  uploadMode: "client-token" | "presigned",
 ) {
-  if (!token) {
-    return Response.json(
-      { error: "Vercel Blob belum siap. Isi token Vercel Blob di pengaturan media." },
-      { status: 503 },
-    );
-  }
   if (Number(request.headers.get("content-length") ?? 0) > 32 * 1024) {
     return Response.json({ error: "Permintaan upload tidak valid." }, { status: 413 });
   }
 
-  let body: HandleUploadBody;
+  if (uploadMode === "client-token") {
+    if (!token) {
+      return Response.json(
+        { error: "Vercel Blob belum siap. Hubungkan Blob store ke project atau isi Read-Write Token." },
+        { status: 503 },
+      );
+    }
+
+    let body: HandleUploadBody;
+    try {
+      body = await request.json() as HandleUploadBody;
+    } catch {
+      return Response.json({ error: "Permintaan upload tidak valid." }, { status: 400 });
+    }
+
+    try {
+      const result = await handleUpload({
+        body,
+        request,
+        token,
+        onBeforeGenerateToken: async (pathname) => {
+          if (!isSameOrigin(request)) {
+            throw new MediaStorageError("Permintaan tidak valid.", 403);
+          }
+          await authorize();
+          if (!isAllowedBlobPathname(pathname, kind)) {
+            throw new MediaStorageError("Nama file upload tidak valid.");
+          }
+          return {
+            allowedContentTypes: [...contentTypesFor(kind)],
+            maximumSizeInBytes: maxSizeFor(kind),
+            addRandomSuffix: true,
+          };
+        },
+      });
+      return Response.json(result);
+    } catch (error) {
+      if (error instanceof MediaStorageError) {
+        return Response.json({ error: error.message }, { status: error.status });
+      }
+      console.error("Could not create Vercel Blob upload token:", error);
+      return Response.json({ error: "Vercel Blob gagal menyiapkan unggahan." }, { status: 502 });
+    }
+  }
+
+  if (!process.env.BLOB_WEBHOOK_PUBLIC_KEY?.trim()) {
+    return Response.json(
+      { error: "Koneksi Blob belum menyediakan BLOB_WEBHOOK_PUBLIC_KEY. Perbarui koneksi store ke project." },
+      { status: 503 },
+    );
+  }
+
+  let body: HandleUploadPresignedBody;
   try {
-    body = await request.json() as HandleUploadBody;
+    body = await request.json() as HandleUploadPresignedBody;
   } catch {
     return Response.json({ error: "Permintaan upload tidak valid." }, { status: 400 });
   }
 
   try {
-    const result = await handleUpload({
+    const result = await handleUploadPresigned({
       body,
       request,
-      token,
-      onBeforeGenerateToken: async (pathname) => {
+      getSignedToken: async (pathname) => {
         if (!isSameOrigin(request)) {
           throw new MediaStorageError("Permintaan tidak valid.", 403);
         }
@@ -245,10 +297,31 @@ export async function handleVercelBlobClientUpload(
         if (!isAllowedBlobPathname(pathname, kind)) {
           throw new MediaStorageError("Nama file upload tidak valid.");
         }
+
+        const allowedContentTypes = [...contentTypesFor(kind)];
+        const maximumSizeInBytes = maxSizeFor(kind);
+        const validUntil = Date.now() + 10 * 60 * 1000;
+        const hasOidcCredentials = Boolean(
+          process.env.BLOB_STORE_ID?.trim() && process.env.VERCEL_OIDC_TOKEN?.trim(),
+        );
+        const signedToken = await issueSignedToken({
+          ...(hasOidcCredentials ? {} : { token: token ?? undefined }),
+          pathname,
+          operations: ["put"],
+          allowedContentTypes,
+          maximumSizeInBytes,
+          validUntil,
+        });
+
         return {
-          allowedContentTypes: [...contentTypesFor(kind)],
-          maximumSizeInBytes: maxSizeFor(kind),
-          addRandomSuffix: true,
+          token: signedToken,
+          urlOptions: {
+            allowedContentTypes,
+            maximumSizeInBytes,
+            validUntil,
+            addRandomSuffix: true,
+            allowOverwrite: false,
+          },
         };
       },
     });
@@ -257,7 +330,7 @@ export async function handleVercelBlobClientUpload(
     if (error instanceof MediaStorageError) {
       return Response.json({ error: error.message }, { status: error.status });
     }
-    console.error("Could not create Vercel Blob upload token:", error);
+    console.error("Could not create Vercel Blob presigned upload:", error);
     return Response.json({ error: "Vercel Blob gagal menyiapkan unggahan." }, { status: 502 });
   }
 }

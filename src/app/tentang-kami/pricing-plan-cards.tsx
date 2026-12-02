@@ -97,11 +97,9 @@ export default function PricingPlanCards({
             <p className="text-xs font-bold uppercase tracking-[0.15em] text-[#9b4e3f]">{plan.interval === "YEAR" ? "Tahunan" : "Bulanan"}</p>
             <h3 className="mt-2 font-[family-name:var(--font-cormorant)] text-3xl font-semibold">{plan.guestLimit} tamu</h3>
             <p className="mt-1 text-xs text-[#827866]">
-              {plan.interval === "MONTH"
-                ? "Maksimal 1 undangan"
-                : plan.invitationLimit === null
-                  ? "Undangan unlimited"
-                  : `Maksimal ${plan.invitationLimit} undangan`}
+              {plan.invitationLimit === null
+                ? "Undangan unlimited"
+                : `Maksimal ${plan.invitationLimit} undangan`}
             </p>
             <p className="mt-3 text-2xl font-semibold">{formatPrice(plan.effectivePrice, plan.currency)}</p>
             {plan.discountActive && (

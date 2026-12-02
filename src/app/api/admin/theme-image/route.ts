@@ -10,8 +10,13 @@ import { authorizeAdminMediaUpload } from "@/lib/media-upload-auth";
 
 export async function GET(request: Request) {
   try {
+    const storage = await getMediaStorageConfig();
     await authorizeAdminMediaUpload(request, false);
-    return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+    const headers = new Headers({ "Cache-Control": "no-store" });
+    if (storage.provider === "vercel_blob") {
+      headers.set("x-vercel-blob-upload-mode", storage.vercelBlobUploadMode);
+    }
+    return Response.json({ ok: true }, { headers });
   } catch (error) {
     if (error instanceof MediaStorageError) {
       return Response.json({ error: error.message }, {
@@ -32,7 +37,13 @@ export async function POST(request: Request) {
   const authorize = () => authorizeAdminMediaUpload(request);
 
   if (storage.provider === "vercel_blob") {
-    return handleVercelBlobClientUpload(request, "image", authorize, storage.vercelBlobToken);
+    return handleVercelBlobClientUpload(
+      request,
+      "image",
+      authorize,
+      storage.vercelBlobToken,
+      storage.vercelBlobUploadMode,
+    );
   }
   if (storage.provider === "s3_compatible") {
     return handleS3CompatibleClientUpload(request, "image", authorize, storage.s3);

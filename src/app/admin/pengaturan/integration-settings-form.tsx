@@ -34,6 +34,8 @@ type SettingsSummary = {
     provider: MediaStorageProvider;
     localAvailable: boolean;
     hasVercelBlobToken: boolean;
+    vercelBlobOidcConfigured: boolean;
+    vercelBlobWebhookPublicKeyAvailable: boolean;
     s3Endpoint: string;
     s3Bucket: string;
     s3Region: string;
@@ -306,9 +308,14 @@ export default function IntegrationSettingsForm({
               ? "File disimpan di folder .local-media pada server ini. Jangan gunakan Local di Vercel/serverless karena file dapat hilang saat deployment."
               : "Penyimpanan Local tidak tersedia di Vercel. Pilih Vercel Blob."
             : settings.mediaStorage.provider === "vercel_blob"
-              ? settings.mediaStorage.hasVercelBlobToken
-                ? "Token tersedia. Unggahan dilakukan langsung ke Vercel Blob."
-                : "Masukkan Read-Write Token dari Blob store bertipe Public di bawah."
+              ? settings.mediaStorage.vercelBlobOidcConfigured &&
+                settings.mediaStorage.vercelBlobWebhookPublicKeyAvailable
+                ? "OIDC dan webhook Blob siap. Read-Write Token tidak diperlukan."
+                : settings.mediaStorage.hasVercelBlobToken
+                  ? "Read-Write Token tersedia sebagai autentikasi fallback."
+                  : settings.mediaStorage.vercelBlobOidcConfigured
+                    ? "OIDC terdeteksi, tetapi BLOB_WEBHOOK_PUBLIC_KEY belum tersedia. Perbarui koneksi Blob store ke project."
+                    : "Hubungkan Blob store ke project Vercel atau masukkan Read-Write Token di bawah."
               : settings.mediaStorage.configured
                 ? "Konfigurasi S3 siap. Bucket harus mengizinkan akses baca publik dan CORS POST dari domain aplikasi."
                 : "Lengkapi endpoint, bucket, region, URL publik, dan kredensial S3-compatible di bawah."}
@@ -317,7 +324,7 @@ export default function IntegrationSettingsForm({
         {settings.mediaStorage.provider === "vercel_blob" && (
           <div className="mt-4 max-w-xl space-y-3">
             <label className={labelClass}>
-              Vercel Blob Read-Write Token
+              Vercel Blob Read-Write Token (opsional)
               <Input
                 type="password"
                 autoComplete="new-password"
@@ -328,7 +335,7 @@ export default function IntegrationSettingsForm({
                 className={inputClass}
               />
             </label>
-            <p className="text-xs leading-5 text-[#827866]">Token yang dimasukkan di sini disimpan terenkripsi. Token environment `BLOB_READ_WRITE_TOKEN` tetap menjadi fallback.</p>
+            <p className="text-xs leading-5 text-[#827866]">Jika OIDC Blob sudah terhubung, token statis tidak diperlukan. Token yang dimasukkan di sini disimpan terenkripsi dan dipakai sebagai fallback.</p>
             <label className="flex items-start gap-2 text-xs text-[#756e63]">
               <input
                 type="checkbox"
