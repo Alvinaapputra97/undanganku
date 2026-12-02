@@ -2,6 +2,7 @@
 
 import { sessionFetch } from "@/lib/session-fetch";
 import { uploadMediaFile } from "@/lib/client-media-upload";
+import { removeImageBackground } from "@/lib/remove-image-background";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -64,6 +65,8 @@ type InvitationData = {
   couplePhotoUrl: string | null;
   couplePhotoPositionX: number;
   couplePhotoPositionY: number;
+  coverPhotoPositionX: number;
+  coverPhotoPositionY: number;
   musicUrl: string | null;
   rsvpEnabled: boolean;
   wishesEnabled: boolean;
@@ -138,8 +141,13 @@ export default function InvitationEditor({
   const [openingMessage, setOpeningMessage] = useState(invitation.openingMessage ?? "");
   const [loveStory, setLoveStory] = useState(invitation.loveStory ?? "");
   const [coverPhotoUrl, setCoverPhotoUrl] = useState(invitation.coverPhotoUrl ?? "");
+  const [coverImagePositionX, setCoverImagePositionX] = useState(invitation.coverPhotoPositionX);
+  const [coverImagePositionY, setCoverImagePositionY] = useState(invitation.coverPhotoPositionY);
   const [coupleImagePositionX, setCoupleImagePositionX] = useState(invitation.couplePhotoPositionX);
   const [coupleImagePositionY, setCoupleImagePositionY] = useState(invitation.couplePhotoPositionY);
+  const [removeCoverBackground, setRemoveCoverBackground] = useState(true);
+  const [removePreweddingBackground, setRemovePreweddingBackground] = useState(true);
+  const [isRemovingBackground, setIsRemovingBackground] = useState(false);
   const [musicUrl, setMusicUrl] = useState(invitation.musicUrl ?? "");
   const [gifts, setGifts] = useState<GiftDraft[]>(invitation.gifts.map((gift) => ({
     ...gift,
@@ -209,18 +217,25 @@ export default function InvitationEditor({
 
   async function uploadCover(file?: File) {
     if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setError("Foto cover harus JPG, PNG, atau WebP dan maksimal 5 MB.");
+      return;
+    }
     setError("");
     setNotice("");
     const previousCoverUrl = coverPhotoUrl;
-    const previewUrl = URL.createObjectURL(file);
-    setCoverPhotoUrl((current) => {
-      if (current.startsWith("blob:")) URL.revokeObjectURL(current);
-      return previewUrl;
-    });
     setPending(true);
+    setIsRemovingBackground(removeCoverBackground);
     let uploadedUrl = "";
+    let previewUrl = "";
     try {
-      uploadedUrl = await uploadFile(file);
+      const uploadFileValue = removeCoverBackground ? await removeImageBackground(file) : file;
+      previewUrl = URL.createObjectURL(uploadFileValue);
+      setCoverPhotoUrl((current) => {
+        if (current.startsWith("blob:")) URL.revokeObjectURL(current);
+        return previewUrl;
+      });
+      uploadedUrl = await uploadFile(uploadFileValue);
       await persistMedia({ coverPhotoUrl: uploadedUrl });
       setCoverPhotoUrl((current) => current === previewUrl ? uploadedUrl : current);
       setNotice("Foto cover berhasil diunggah dan disimpan.");
@@ -228,7 +243,8 @@ export default function InvitationEditor({
       setCoverPhotoUrl((current) => current === previewUrl ? previousCoverUrl : current);
       setError(uploadError instanceof Error ? uploadError.message : "Foto cover gagal diunggah.");
     } finally {
-      URL.revokeObjectURL(previewUrl);
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      setIsRemovingBackground(false);
       setPending(false);
     }
   }
@@ -302,17 +318,30 @@ export default function InvitationEditor({
     setError("");
     setNotice("");
     const basePhotos = replacing ? photos.filter((photo) => photo.kind !== kind) : photos;
-    const previews = selected.map((file) => ({
-      id: crypto.randomUUID(),
-      url: URL.createObjectURL(file),
-      kind,
-    }));
-    setPhotos([...basePhotos, ...previews]);
     setPending(true);
     setUploadProgress(0);
+    setIsRemovingBackground(kind === "PREWEDDING" && removePreweddingBackground);
+    let previews: PhotoDraft[] = [];
     try {
+      const filesToUpload: File[] = [];
+      if (kind === "PREWEDDING" && removePreweddingBackground) {
+        setNotice("Menghapus latar foto secara lokal di browser. Proses pertama kali memerlukan unduhan model.");
+        for (const file of selected) {
+          filesToUpload.push(await removeImageBackground(file));
+        }
+      } else {
+        filesToUpload.push(...selected);
+      }
+      previews = filesToUpload.map((file) => ({
+        id: crypto.randomUUID(),
+        url: URL.createObjectURL(file),
+        kind,
+      }));
+      setPhotos([...basePhotos, ...previews]);
+      setNotice("");
+
       let completed = 0;
-      const results = await Promise.all(selected.map(async (file, index) => {
+      const results = await Promise.all(filesToUpload.map(async (file, index) => {
         const preview = previews[index];
         if (!preview) return { success: false as const, error: new Error("Foto tidak dapat diproses.") };
         try {
@@ -349,10 +378,12 @@ export default function InvitationEditor({
       if (firstFailure !== undefined) throw firstFailure;
       if (uploadedPhotos.length > 0) setNotice(`${category.label} berhasil diunggah dan disimpan.`);
     } catch (uploadError) {
+      if (previews.length === 0) setPhotos(photos);
       setError(uploadError instanceof Error ? uploadError.message : "Foto gagal diunggah.");
     } finally {
       previews.forEach((preview) => URL.revokeObjectURL(preview.url));
       setUploadProgress(null);
+      setIsRemovingBackground(false);
       setPending(false);
     }
   }
@@ -412,6 +443,8 @@ export default function InvitationEditor({
           groomName,
           groomFather,
           groomMother,
+          coverPhotoPositionX: coverImagePositionX,
+          coverPhotoPositionY: coverImagePositionY,
           description,
           openingMessage,
           loveStory,
@@ -500,6 +533,8 @@ export default function InvitationEditor({
     description: description || null,
     loveStory: loveStory || null,
     coverImage: coverPhotoUrl || selectedTheme?.previewUrl || null,
+    coverImagePositionX,
+    coverImagePositionY,
     coupleImage: invitation.couplePhotoUrl || photos.find((photo) => photo.kind === "PREWEDDING")?.url || photos.find((photo) => photo.kind === "GALLERY")?.url || coverPhotoUrl || selectedTheme?.previewUrl || null,
     coupleImagePositionX,
     coupleImagePositionY,
@@ -563,6 +598,11 @@ export default function InvitationEditor({
                 </Link>
               </>
             ) : notice}
+          </p>
+        )}
+        {isRemovingBackground && (
+          <p role="status" className="mt-4 rounded-xl bg-[#fdfbf7] p-3 text-sm text-[#756e63]">
+            Menghapus background di browser. Foto tidak dikirim ke layanan pemrosesan.
           </p>
         )}
 
@@ -647,6 +687,16 @@ export default function InvitationEditor({
               </div>
               <label className="mt-4 block text-sm">Foto cover (JPG, PNG, WebP · maks. 5 MB)
                 <Input type="file" accept="image/jpeg,image/png,image/webp" disabled={pending} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; void uploadCover(file); }} className={`${fieldClass} file:mr-3 file:rounded-full file:border-0 file:bg-[#f1e8d8] file:px-3 file:py-1.5`} />
+              </label>
+              <label className="mt-2 flex items-start gap-2 text-xs text-[#756e63]">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 shrink-0 accent-[#9b4e3f]"
+                  checked={removeCoverBackground}
+                  disabled={pending}
+                  onChange={(event) => setRemoveCoverBackground(event.target.checked)}
+                />
+                <span>Hapus background cover otomatis saat upload. Diproses di browser; upload ulang foto lama untuk menerapkannya.</span>
               </label>
               {coverPhotoUrl && <div className="relative mt-3 aspect-[2/1] overflow-hidden rounded-2xl"><Image src={coverPhotoUrl} alt="Foto cover undangan" fill unoptimized className="object-cover" /></div>}
               {coverPhotoUrl && <Button type="button" variant="destructive" disabled={pending} onClick={() => void removeCover()} className="mt-2 rounded-full px-3 py-1.5 text-xs font-semibold">Hapus foto cover</Button>}
@@ -832,7 +882,9 @@ export default function InvitationEditor({
               <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Cerita &amp; foto</h2>
               <p className="mt-2 text-sm text-[#756e63]">Foto dipratinjau langsung, lalu disimpan ke penyimpanan persisten dan dibedakan menurut kategori.</p>
               {uploadProgress !== null && (
-                <p role="status" className="mt-3 text-sm text-[#756e63]">Mengunggah foto: {uploadProgress}%</p>
+                <p role="status" className="mt-3 text-sm text-[#756e63]">
+                  {isRemovingBackground ? "Menyiapkan foto prewedding transparan..." : `Mengunggah foto: ${uploadProgress}%`}
+                </p>
               )}
               <div className="mt-5 space-y-4">
                 {photoCategories.map((category) => {
@@ -854,6 +906,18 @@ export default function InvitationEditor({
                         }}
                         className={`${fieldClass} file:mr-3 file:rounded-full file:border-0 file:bg-[#f1e8d8] file:px-3 file:py-1.5`}
                       />
+                      {category.kind === "PREWEDDING" && (
+                        <label className="mt-2 flex items-start gap-2 text-xs text-[#756e63]">
+                          <input
+                            type="checkbox"
+                            className="mt-0.5 size-4 shrink-0 accent-[#9b4e3f]"
+                            checked={removePreweddingBackground}
+                            disabled={pending}
+                            onChange={(event) => setRemovePreweddingBackground(event.target.checked)}
+                          />
+                          <span>Hapus background otomatis saat upload foto prewedding. Diproses di browser; foto lama perlu diunggah ulang.</span>
+                        </label>
+                      )}
                       {categoryPhotos.length > 0 && (
                         <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4">
                           {categoryPhotos.map((photo) => (
@@ -950,6 +1014,10 @@ export default function InvitationEditor({
                   theme={previewTheme}
                   preview
                   embedded
+                  onCoverImagePositionChange={(x, y) => {
+                    setCoverImagePositionX(x);
+                    setCoverImagePositionY(y);
+                  }}
                   onCoupleImagePositionChange={(x, y) => {
                     setCoupleImagePositionX(x);
                     setCoupleImagePositionY(y);
@@ -957,7 +1025,7 @@ export default function InvitationEditor({
                 />
               </div>
               <p className="border-t border-[#eee8de] px-4 py-3 text-xs leading-5 text-[#827866]">
-                Geser foto pasangan pada pratinjau untuk menyesuaikan posisinya. Klik Simpan pengaturan untuk menyimpan.
+                Geser foto di sampul awal atau foto pasangan setelah undangan dibuka. Keduanya memiliki posisi terpisah; klik Simpan pengaturan untuk menyimpan.
               </p>
             </section>
             <Button type="button" variant="outline" onClick={saveDraft} disabled={pending} className="w-full rounded-full border-[#d7cbb7] bg-white px-5 py-3 text-sm font-semibold text-[#514940] hover:bg-[#f1ece2] disabled:opacity-60">{pending ? "Menyimpan..." : "Simpan pengaturan"}</Button>

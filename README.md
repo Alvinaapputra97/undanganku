@@ -183,7 +183,10 @@ dengan `pnpm db:generate`, lalu terapkan dengan `pnpm db:migrate` (lokal) atau
    dan ucapan.
 4. Preview editor berubah langsung saat isian diperbarui. Media tersimpan setelah
    unggahan berhasil; pengaturan undangan disimpan melalui tombol simpan, dan
-   RSVP serta buku tamu publik dicatat ke database.
+   RSVP serta buku tamu publik dicatat ke database. Foto di sampul awal dan foto
+   pasangan pada isi undangan dapat digeser dengan posisi tersimpan terpisah.
+   Background cover dan prewedding dapat dihapus otomatis di browser sebelum
+   hasilnya diunggah; foto sumber tidak dikirim ke layanan pemrosesan.
 
 Preview tema dan undangan publik memakai renderer yang sama. Preset desain dan
 palet starter ada di `src/lib/starter-templates.ts`; tema adat dari database

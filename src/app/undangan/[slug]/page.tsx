@@ -129,6 +129,8 @@ async function PublishedInvitation({
     description: invitation.description,
     loveStory: invitation.loveStory,
     coverImage: invitation.coverPhotoUrl ?? invitation.theme?.previewUrl ?? null,
+    coverImagePositionX: invitation.coverPhotoPositionX,
+    coverImagePositionY: invitation.coverPhotoPositionY,
     coupleImage: invitation.couplePhotoUrl
       ?? invitation.photos.find((photo) => photo.kind === "PREWEDDING")?.url
       ?? invitation.photos.find((photo) => photo.kind === "GALLERY")?.url

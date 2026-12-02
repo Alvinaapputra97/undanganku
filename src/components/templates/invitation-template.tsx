@@ -41,6 +41,8 @@ export type InvitationTemplateData = {
   description: string | null;
   loveStory: string | null;
   coverImage: string | null;
+  coverImagePositionX?: number;
+  coverImagePositionY?: number;
   coupleImage: string | null;
   coupleImagePositionX?: number;
   coupleImagePositionY?: number;
@@ -80,7 +82,9 @@ type ThemeVariables = CSSProperties & {
 };
 
 type CountdownParts = { days: number; hours: number; minutes: number; seconds: number };
-type CoupleImageDrag = {
+type ImagePositionTarget = "cover" | "couple";
+type ImagePositionDrag = {
+  target: ImagePositionTarget;
   pointerId: number;
   startX: number;
   startY: number;
@@ -116,18 +120,20 @@ export default function InvitationTemplate({
   theme,
   preview = false,
   embedded = false,
+  onCoverImagePositionChange,
   onCoupleImagePositionChange,
 }: {
   invitation: InvitationTemplateData;
   theme: StarterTemplate;
   preview?: boolean;
   embedded?: boolean;
+  onCoverImagePositionChange?: (x: number, y: number) => void;
   onCoupleImagePositionChange?: (x: number, y: number) => void;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
-  const coupleImageDrag = useRef<CoupleImageDrag | null>(null);
+  const imagePositionDrag = useRef<ImagePositionDrag | null>(null);
   const [opened, setOpened] = useState(preview);
-  const [coupleImageDragging, setCoupleImageDragging] = useState(false);
+  const [draggingImageTarget, setDraggingImageTarget] = useState<ImagePositionTarget | null>(null);
   const [countdown, setCountdown] = useState<CountdownParts | null>(null);
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [musicPausedByUser, setMusicPausedByUser] = useState(false);
@@ -154,6 +160,8 @@ export default function InvitationTemplate({
   const displayDate = invitation.events[0]?.startsAt ?? invitation.date ?? invitation.createdAt;
   const coverImage = invitation.coverImage || "/images/joglo-cover.svg";
   const coupleImage = invitation.coupleImage || coverImage;
+  const coverImagePositionX = Math.min(100, Math.max(0, invitation.coverImagePositionX ?? 50));
+  const coverImagePositionY = Math.min(100, Math.max(0, invitation.coverImagePositionY ?? 50));
   const coupleImagePositionX = Math.min(100, Math.max(0, invitation.coupleImagePositionX ?? 50));
   const coupleImagePositionY = Math.min(100, Math.max(0, invitation.coupleImagePositionY ?? 50));
   const photoSections = [
@@ -182,8 +190,20 @@ export default function InvitationTemplate({
     return () => window.clearInterval(timer);
   }, [displayDate]);
 
-  function startCoupleImageDrag(event: PointerEvent<HTMLDivElement>) {
-    if (!onCoupleImagePositionChange || event.button !== 0) return;
+  function onImagePositionChange(target: ImagePositionTarget) {
+    return target === "cover" ? onCoverImagePositionChange : onCoupleImagePositionChange;
+  }
+
+  function imagePosition(target: ImagePositionTarget) {
+    return target === "cover"
+      ? { x: coverImagePositionX, y: coverImagePositionY }
+      : { x: coupleImagePositionX, y: coupleImagePositionY };
+  }
+
+  function startImagePositionDrag(event: PointerEvent<HTMLDivElement>) {
+    const target = event.currentTarget.dataset.positionTarget;
+    if ((target !== "cover" && target !== "couple") || event.button !== 0) return;
+    if (!onImagePositionChange(target)) return;
     const image = event.currentTarget.querySelector("img");
     if (!image?.naturalWidth || !image.naturalHeight) return;
 
@@ -196,19 +216,22 @@ export default function InvitationTemplate({
 
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    coupleImageDrag.current = {
+    const position = imagePosition(target);
+    imagePositionDrag.current = {
+      target,
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      positionX: coupleImagePositionX,
-      positionY: coupleImagePositionY,
+      positionX: position.x,
+      positionY: position.y,
     };
-    setCoupleImageDragging(true);
+    setDraggingImageTarget(target);
   }
 
-  function moveCoupleImage(event: PointerEvent<HTMLDivElement>) {
-    const drag = coupleImageDrag.current;
-    if (!drag || drag.pointerId !== event.pointerId || !onCoupleImagePositionChange) return;
+  function moveImagePosition(event: PointerEvent<HTMLDivElement>) {
+    const drag = imagePositionDrag.current;
+    const onChange = drag ? onImagePositionChange(drag.target) : undefined;
+    if (!drag || drag.pointerId !== event.pointerId || !onChange) return;
 
     const image = event.currentTarget.querySelector("img");
     if (!image?.naturalWidth || !image.naturalHeight) return;
@@ -223,13 +246,13 @@ export default function InvitationTemplate({
       ? Math.min(100, Math.max(0, Math.round(drag.positionY - ((event.clientY - drag.startY) / overflowY) * 100)))
       : drag.positionY;
 
-    onCoupleImagePositionChange(positionX, positionY);
+    onChange(positionX, positionY);
   }
 
-  function finishCoupleImageDrag(event: PointerEvent<HTMLDivElement>) {
-    if (coupleImageDrag.current?.pointerId !== event.pointerId) return;
-    coupleImageDrag.current = null;
-    setCoupleImageDragging(false);
+  function finishImagePositionDrag(event: PointerEvent<HTMLDivElement>) {
+    if (imagePositionDrag.current?.pointerId !== event.pointerId) return;
+    imagePositionDrag.current = null;
+    setDraggingImageTarget(null);
   }
 
   async function submitRsvp(event: FormEvent<HTMLFormElement>) {
@@ -344,8 +367,33 @@ export default function InvitationTemplate({
       )}
 
       {!opened ? (
-        <section className={styles.cover}>
-          <Image src={coverImage} alt="" fill priority unoptimized className={styles.coverImage} />
+        <section
+          className={styles.cover}
+          data-cover-draggable={onCoverImagePositionChange ? "true" : undefined}
+        >
+          <div
+            className={styles.coverImageWrap}
+            data-draggable={onCoverImagePositionChange ? "true" : undefined}
+            data-dragging={draggingImageTarget === "cover" ? "true" : undefined}
+            data-position-target={onCoverImagePositionChange ? "cover" : undefined}
+            aria-label={onCoverImagePositionChange ? "Geser foto pada sampul awal untuk menyesuaikan posisi" : undefined}
+            onPointerDown={startImagePositionDrag}
+            onPointerMove={moveImagePosition}
+            onPointerUp={finishImagePositionDrag}
+            onPointerCancel={finishImagePositionDrag}
+            onLostPointerCapture={finishImagePositionDrag}
+          >
+            <Image
+              src={coverImage}
+              alt=""
+              fill
+              priority
+              unoptimized
+              draggable={false}
+              className={styles.coverImage}
+              style={{ objectPosition: `${coverImagePositionX}% ${coverImagePositionY}%` }}
+            />
+          </div>
           <div className={styles.coverShade} />
           <div className={styles.coverInner}>
             <Heart className={styles.coverHeart} aria-hidden="true" />
@@ -378,12 +426,14 @@ export default function InvitationTemplate({
             <div
               className={styles.heroImageWrap}
               data-draggable={onCoupleImagePositionChange ? "true" : undefined}
-              data-dragging={coupleImageDragging ? "true" : undefined}
+              data-dragging={draggingImageTarget === "couple" ? "true" : undefined}
+              data-position-target={onCoupleImagePositionChange ? "couple" : undefined}
               aria-label={onCoupleImagePositionChange ? "Geser foto pasangan untuk menyesuaikan posisi" : undefined}
-              onPointerDown={startCoupleImageDrag}
-              onPointerMove={moveCoupleImage}
-              onPointerUp={finishCoupleImageDrag}
-              onPointerCancel={finishCoupleImageDrag}
+              onPointerDown={startImagePositionDrag}
+              onPointerMove={moveImagePosition}
+              onPointerUp={finishImagePositionDrag}
+              onPointerCancel={finishImagePositionDrag}
+              onLostPointerCapture={finishImagePositionDrag}
             >
               <Image
                 src={coupleImage}

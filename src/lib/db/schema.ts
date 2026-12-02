@@ -176,6 +176,8 @@ export const invitations = pgTable("invitations", {
   groomFather: text("groomFather"),
   groomMother: text("groomMother"),
   coverPhotoUrl: text("coverPhotoUrl"),
+  coverPhotoPositionX: integer("coverPhotoPositionX").notNull().default(50),
+  coverPhotoPositionY: integer("coverPhotoPositionY").notNull().default(50),
   openingMessage: text("openingMessage"),
   musicUrl: text("musicUrl"),
   couplePhotoUrl: text("couplePhotoUrl"),
