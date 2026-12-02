@@ -1,0 +1,2 @@
+ALTER TABLE "invitations" ADD COLUMN "couplePhotoPositionX" integer DEFAULT 50 NOT NULL;--> statement-breakpoint
+ALTER TABLE "invitations" ADD COLUMN "couplePhotoPositionY" integer DEFAULT 50 NOT NULL;

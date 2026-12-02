@@ -62,6 +62,8 @@ type InvitationData = {
   loveStory: string | null;
   coverPhotoUrl: string | null;
   couplePhotoUrl: string | null;
+  couplePhotoPositionX: number;
+  couplePhotoPositionY: number;
   musicUrl: string | null;
   rsvpEnabled: boolean;
   wishesEnabled: boolean;
@@ -136,6 +138,8 @@ export default function InvitationEditor({
   const [openingMessage, setOpeningMessage] = useState(invitation.openingMessage ?? "");
   const [loveStory, setLoveStory] = useState(invitation.loveStory ?? "");
   const [coverPhotoUrl, setCoverPhotoUrl] = useState(invitation.coverPhotoUrl ?? "");
+  const [coupleImagePositionX, setCoupleImagePositionX] = useState(invitation.couplePhotoPositionX);
+  const [coupleImagePositionY, setCoupleImagePositionY] = useState(invitation.couplePhotoPositionY);
   const [musicUrl, setMusicUrl] = useState(invitation.musicUrl ?? "");
   const [gifts, setGifts] = useState<GiftDraft[]>(invitation.gifts.map((gift) => ({
     ...gift,
@@ -412,6 +416,8 @@ export default function InvitationEditor({
           openingMessage,
           loveStory,
           coverPhotoUrl: coverPhotoUrl || null,
+          couplePhotoPositionX: coupleImagePositionX,
+          couplePhotoPositionY: coupleImagePositionY,
           musicUrl: musicUrl || null,
           photos: photos.map(({ url, kind }) => ({ url, kind })),
           events: events.filter((event) => event.name && event.startsAt).map((event) => ({
@@ -495,6 +501,8 @@ export default function InvitationEditor({
     loveStory: loveStory || null,
     coverImage: coverPhotoUrl || selectedTheme?.previewUrl || null,
     coupleImage: invitation.couplePhotoUrl || photos.find((photo) => photo.kind === "PREWEDDING")?.url || photos.find((photo) => photo.kind === "GALLERY")?.url || coverPhotoUrl || selectedTheme?.previewUrl || null,
+    coupleImagePositionX,
+    coupleImagePositionY,
     brideImage: photos.find((photo) => photo.kind === "BRIDE")?.url ?? null,
     groomImage: photos.find((photo) => photo.kind === "GROOM")?.url ?? null,
     greetingName: null,
@@ -937,8 +945,20 @@ export default function InvitationEditor({
                 )}
               </div>
               <div className="h-[calc(100vh-12rem)] min-h-[520px] overflow-y-auto">
-                <InvitationTemplate invitation={previewInvitation} theme={previewTheme} preview embedded />
+                <InvitationTemplate
+                  invitation={previewInvitation}
+                  theme={previewTheme}
+                  preview
+                  embedded
+                  onCoupleImagePositionChange={(x, y) => {
+                    setCoupleImagePositionX(x);
+                    setCoupleImagePositionY(y);
+                  }}
+                />
               </div>
+              <p className="border-t border-[#eee8de] px-4 py-3 text-xs leading-5 text-[#827866]">
+                Geser foto pasangan pada pratinjau untuk menyesuaikan posisinya. Klik Simpan pengaturan untuk menyimpan.
+              </p>
             </section>
             <Button type="button" variant="outline" onClick={saveDraft} disabled={pending} className="w-full rounded-full border-[#d7cbb7] bg-white px-5 py-3 text-sm font-semibold text-[#514940] hover:bg-[#f1ece2] disabled:opacity-60">{pending ? "Menyimpan..." : "Simpan pengaturan"}</Button>
             <Button type="button" onClick={publishInvitation} disabled={pending} className="w-full rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">{pending ? "Memproses..." : invitation.status === "PUBLISHED" ? "Simpan & perbarui tautan" : "Terbitkan undangan"}</Button>

@@ -134,6 +134,8 @@ async function PublishedInvitation({
       ?? invitation.photos.find((photo) => photo.kind === "GALLERY")?.url
       ?? invitation.coverPhotoUrl
       ?? null,
+    coupleImagePositionX: invitation.couplePhotoPositionX,
+    coupleImagePositionY: invitation.couplePhotoPositionY,
     brideImage: invitation.photos.find((photo) => photo.kind === "BRIDE")?.url ?? null,
     groomImage: invitation.photos.find((photo) => photo.kind === "GROOM")?.url ?? null,
     greetingName: personalGuest?.name ?? null,

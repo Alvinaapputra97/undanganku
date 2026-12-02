@@ -183,6 +183,16 @@
   border-radius: 48% 48% 3px 3px;
 }
 
+.heroImageWrap[data-draggable="true"] {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.heroImageWrap[data-dragging="true"] {
+  cursor: grabbing;
+}
+
 .heroImage {
   object-fit: cover;
 }

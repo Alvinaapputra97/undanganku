@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import Image from "next/image";
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from "react";
 import {
   CalendarDays,
   Clock3,
@@ -42,6 +42,8 @@ export type InvitationTemplateData = {
   loveStory: string | null;
   coverImage: string | null;
   coupleImage: string | null;
+  coupleImagePositionX?: number;
+  coupleImagePositionY?: number;
   brideImage: string | null;
   groomImage: string | null;
   greetingName: string | null;
@@ -78,6 +80,13 @@ type ThemeVariables = CSSProperties & {
 };
 
 type CountdownParts = { days: number; hours: number; minutes: number; seconds: number };
+type CoupleImageDrag = {
+  pointerId: number;
+  startX: number;
+  startY: number;
+  positionX: number;
+  positionY: number;
+};
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("id-ID", {
@@ -107,14 +116,18 @@ export default function InvitationTemplate({
   theme,
   preview = false,
   embedded = false,
+  onCoupleImagePositionChange,
 }: {
   invitation: InvitationTemplateData;
   theme: StarterTemplate;
   preview?: boolean;
   embedded?: boolean;
+  onCoupleImagePositionChange?: (x: number, y: number) => void;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const coupleImageDrag = useRef<CoupleImageDrag | null>(null);
   const [opened, setOpened] = useState(preview);
+  const [coupleImageDragging, setCoupleImageDragging] = useState(false);
   const [countdown, setCountdown] = useState<CountdownParts | null>(null);
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [musicPausedByUser, setMusicPausedByUser] = useState(false);
@@ -141,6 +154,8 @@ export default function InvitationTemplate({
   const displayDate = invitation.events[0]?.startsAt ?? invitation.date ?? invitation.createdAt;
   const coverImage = invitation.coverImage || "/images/joglo-cover.svg";
   const coupleImage = invitation.coupleImage || coverImage;
+  const coupleImagePositionX = Math.min(100, Math.max(0, invitation.coupleImagePositionX ?? 50));
+  const coupleImagePositionY = Math.min(100, Math.max(0, invitation.coupleImagePositionY ?? 50));
   const photoSections = [
     { kind: "PREWEDDING", title: "Foto Prewedding" },
     { kind: "GALLERY", title: "Galeri Bahagia" },
@@ -166,6 +181,56 @@ export default function InvitationTemplate({
     const timer = window.setInterval(updateCountdown, 1_000);
     return () => window.clearInterval(timer);
   }, [displayDate]);
+
+  function startCoupleImageDrag(event: PointerEvent<HTMLDivElement>) {
+    if (!onCoupleImagePositionChange || event.button !== 0) return;
+    const image = event.currentTarget.querySelector("img");
+    if (!image?.naturalWidth || !image.naturalHeight) return;
+
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const scale = Math.max(bounds.width / image.naturalWidth, bounds.height / image.naturalHeight);
+    if (
+      image.naturalWidth * scale <= bounds.width &&
+      image.naturalHeight * scale <= bounds.height
+    ) return;
+
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    coupleImageDrag.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      positionX: coupleImagePositionX,
+      positionY: coupleImagePositionY,
+    };
+    setCoupleImageDragging(true);
+  }
+
+  function moveCoupleImage(event: PointerEvent<HTMLDivElement>) {
+    const drag = coupleImageDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId || !onCoupleImagePositionChange) return;
+
+    const image = event.currentTarget.querySelector("img");
+    if (!image?.naturalWidth || !image.naturalHeight) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const scale = Math.max(bounds.width / image.naturalWidth, bounds.height / image.naturalHeight);
+    const overflowX = image.naturalWidth * scale - bounds.width;
+    const overflowY = image.naturalHeight * scale - bounds.height;
+    const positionX = overflowX > 0
+      ? Math.min(100, Math.max(0, Math.round(drag.positionX - ((event.clientX - drag.startX) / overflowX) * 100)))
+      : drag.positionX;
+    const positionY = overflowY > 0
+      ? Math.min(100, Math.max(0, Math.round(drag.positionY - ((event.clientY - drag.startY) / overflowY) * 100)))
+      : drag.positionY;
+
+    onCoupleImagePositionChange(positionX, positionY);
+  }
+
+  function finishCoupleImageDrag(event: PointerEvent<HTMLDivElement>) {
+    if (coupleImageDrag.current?.pointerId !== event.pointerId) return;
+    coupleImageDrag.current = null;
+    setCoupleImageDragging(false);
+  }
 
   async function submitRsvp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -310,8 +375,26 @@ export default function InvitationTemplate({
             <p className={styles.muted}>
               {invitation.brideName} <span>♥</span> {invitation.groomName}
             </p>
-            <div className={styles.heroImageWrap}>
-              <Image src={coupleImage} alt={`Foto ${bride} dan ${groom}`} fill priority unoptimized className={styles.heroImage} />
+            <div
+              className={styles.heroImageWrap}
+              data-draggable={onCoupleImagePositionChange ? "true" : undefined}
+              data-dragging={coupleImageDragging ? "true" : undefined}
+              aria-label={onCoupleImagePositionChange ? "Geser foto pasangan untuk menyesuaikan posisi" : undefined}
+              onPointerDown={startCoupleImageDrag}
+              onPointerMove={moveCoupleImage}
+              onPointerUp={finishCoupleImageDrag}
+              onPointerCancel={finishCoupleImageDrag}
+            >
+              <Image
+                src={coupleImage}
+                alt={`Foto ${bride} dan ${groom}`}
+                fill
+                priority
+                unoptimized
+                draggable={false}
+                className={styles.heroImage}
+                style={{ objectPosition: `${coupleImagePositionX}% ${coupleImagePositionY}%` }}
+              />
             </div>
             <p className={styles.dateLine}>{formatDate(displayDate)}</p>
             {countdown && (
