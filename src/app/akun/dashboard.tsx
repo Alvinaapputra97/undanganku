@@ -61,6 +61,12 @@ export default function AccountDashboard({
   const [checkoutUrl, setCheckoutUrl] = useState("");
   const themesByCategory = groupThemesByCategory(themes);
 
+  function shareInvitation(invitation: Invitation) {
+    const invitationUrl = new URL(`/undangan/${encodeURIComponent(invitation.slug)}`, window.location.origin).toString();
+    const message = `Halo! Yuk, lihat undangan ${invitation.title}: ${invitationUrl}`;
+    window.location.assign(`https://wa.me/?text=${encodeURIComponent(message)}`);
+  }
+
   async function logout() {
     const response = await fetch("/api/auth/logout", { method: "POST" });
     if (!response.ok) {
@@ -227,7 +233,7 @@ export default function AccountDashboard({
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#9b4e3f]">Undangan saya</p>
               <h2 className="mt-1 font-[family-name:var(--font-cormorant)] text-3xl font-semibold">Acara &amp; pengaturan</h2>
             </div>
-            <span className="text-sm text-[#827866]">{invitations.length} acara</span>
+            <span className="text-sm text-[#827866]">Menampilkan hingga 20 acara terbaru</span>
           </div>
           {activeSubscription && themes.length > 0 && (
             <form onSubmit={createInvitation} className="mt-4 grid gap-3 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -239,19 +245,48 @@ export default function AccountDashboard({
           {invitations.length === 0 ? (
             <p className="mt-4 rounded-2xl border border-[#dfd5c4] bg-white p-5 text-sm text-[#756e63]">{activeSubscription ? "Buat undangan pertama dari formulir di atas." : "Pilih plan dan selesaikan pembayaran untuk mulai membuat undangan."}</p>
           ) : (
-            <div className="mt-4 grid gap-4 md:grid-cols-2">
-              {invitations.map((invitation) => (
-                <article key={invitation.id} className="rounded-3xl border border-[#dfd5c4] bg-white p-5">
-                  <p className="text-xs uppercase tracking-[0.15em] text-[#827866]">{invitation.status === "PUBLISHED" ? "Tayang" : "Draft"}</p>
-                  <h3 className="mt-1 font-[family-name:var(--font-cormorant)] text-2xl font-semibold">{invitation.title}</h3>
-                  <p className="mt-1 text-xs text-[#827866]">/undangan/{invitation.slug}</p>
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    <Link href={`/akun/undangan/${invitation.id}`} className="rounded-full bg-[#9b4e3f] px-4 py-2 text-sm font-semibold text-white">Atur detail</Link>
-                    <Link href={`/akun/undangan/${invitation.id}/tamu`} className="rounded-full border border-[#d7cbb7] px-4 py-2 text-sm font-semibold">Kelola tamu</Link>
-                    {invitation.status === "PUBLISHED" && <Link href={`/undangan/${invitation.slug}`} target="_blank" className="rounded-full border border-[#d7cbb7] px-4 py-2 text-sm font-semibold">Lihat tautan</Link>}
-                  </div>
-                </article>
-              ))}
+            <div className="mt-4 overflow-x-auto rounded-2xl border border-[#dfd5c4] bg-white">
+              <table className="w-full min-w-[720px] border-collapse text-left text-sm">
+                <thead className="bg-[#f5efe5] text-xs uppercase tracking-wide text-[#756e63]">
+                  <tr>
+                    <th scope="col" className="px-4 py-3 font-semibold">Acara</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">Status</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">Tautan</th>
+                    <th scope="col" className="px-4 py-3 font-semibold">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#eee8de]">
+                  {invitations.map((invitation) => (
+                    <tr key={invitation.id} className="align-top">
+                      <th scope="row" className="px-4 py-4 font-semibold text-[#2d261f]">
+                        {invitation.title}
+                        <p className="mt-1 text-xs font-normal text-[#827866]">/undangan/{invitation.slug}</p>
+                      </th>
+                      <td className="px-4 py-4">
+                        <span className={`rounded-full px-3 py-1 text-xs font-semibold ${invitation.status === "PUBLISHED" ? "bg-[#e2ecdf] text-[#46613d]" : "bg-[#eee8de] text-[#756e63]"}`}>
+                          {invitation.status === "PUBLISHED" ? "Tayang" : invitation.status === "ARCHIVED" ? "Diarsipkan" : "Draft"}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4">
+                        {invitation.status === "PUBLISHED"
+                          ? <Link href={`/undangan/${invitation.slug}`} target="_blank" className="text-xs font-semibold text-[#9b4e3f] underline">Buka undangan</Link>
+                          : <span className="text-xs text-[#827866]">Terbitkan untuk mengaktifkan</span>}
+                      </td>
+                      <td className="px-4 py-4">
+                        <div className="flex flex-wrap gap-2">
+                          <Link href={`/akun/undangan/${invitation.id}`} className="rounded-full bg-[#9b4e3f] px-3 py-1.5 text-xs font-semibold text-white">Atur detail</Link>
+                          <Link href={`/akun/undangan/${invitation.id}/tamu`} className="rounded-full border border-[#d7cbb7] px-3 py-1.5 text-xs font-semibold">Kelola tamu</Link>
+                          {invitation.status === "PUBLISHED" && (
+                            <button type="button" onClick={() => shareInvitation(invitation)} className="rounded-full bg-[#25d366] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1fb95a]">
+                              Bagikan via WhatsApp
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </section>

@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, sum } from "drizzle-orm";
 import { isUniqueViolation, db } from "@/lib/db";
-import { auditLogs, guestCheckIns, guests, invitationGuestbookEntries, invitations } from "@/lib/db/schema";
+import { auditLogs, guestCheckIns, guests, invitationGuestbookEntries, invitations, rsvps } from "@/lib/db/schema";
 import { getAdminSession, isSameOrigin } from "@/lib/admin-auth";
 
 const guestSchema = z.object({
@@ -21,17 +21,48 @@ const guestReferenceSchema = z.object({
   guestId: z.string().min(1).max(64),
 });
 
+const pageSize = 20;
+
+function requestedPage(value: string | null) {
+  const parsed = Number.parseInt(value ?? "", 10);
+  return Number.isFinite(parsed) ? Math.max(1, parsed) : 1;
+}
+
 export async function GET(request: Request) {
   if (!(await getAdminSession())) {
     return Response.json({ error: "Silakan login sebagai admin." }, { status: 401 });
   }
 
-  const invitationId = new URL(request.url).searchParams.get("invitationId");
+  const params = new URL(request.url).searchParams;
+  const invitationId = params.get("invitationId");
   if (!invitationId) {
     return Response.json({ error: "Undangan harus dipilih." }, { status: 400 });
   }
 
-  const [guestRows, guestbookEntries] = await Promise.all([
+  const [guestTotalRows, guestbookTotalRows, rsvpTotalRows, checkInSummary] = await Promise.all([
+    db.select({ value: count() }).from(guests).where(and(
+      eq(guests.invitationId, invitationId), isNull(guests.deletedAt),
+    )).then(([row]) => row.value),
+    db.select({ value: count() }).from(invitationGuestbookEntries)
+      .where(eq(invitationGuestbookEntries.invitationId, invitationId))
+      .then(([row]) => row.value),
+    db.select({ value: count() }).from(rsvps).where(eq(rsvps.invitationId, invitationId))
+      .then(([row]) => row.value),
+    db.select({
+      checkedInCount: count(guestCheckIns.guestId),
+      attendeeCount: sum(guestCheckIns.attendeeCount),
+    }).from(guestCheckIns)
+      .innerJoin(guests, eq(guestCheckIns.guestId, guests.id))
+      .where(and(eq(guests.invitationId, invitationId), isNull(guests.deletedAt)))
+      .then(([row]) => row),
+  ]);
+  const guestPageCount = Math.max(1, Math.ceil(guestTotalRows / pageSize));
+  const guestbookPageCount = Math.max(1, Math.ceil(guestbookTotalRows / pageSize));
+  const rsvpPageCount = Math.max(1, Math.ceil(rsvpTotalRows / pageSize));
+  const guestPage = Math.min(requestedPage(params.get("guestPage")), guestPageCount);
+  const guestbookPage = Math.min(requestedPage(params.get("guestbookPage")), guestbookPageCount);
+  const rsvpPage = Math.min(requestedPage(params.get("rsvpPage")), rsvpPageCount);
+  const [guestRows, guestbookEntries, rsvpRows] = await Promise.all([
     db.select({
       id: guests.id,
       name: guests.name,
@@ -43,7 +74,9 @@ export async function GET(request: Request) {
     }).from(guests)
       .leftJoin(guestCheckIns, eq(guestCheckIns.guestId, guests.id))
       .where(and(eq(guests.invitationId, invitationId), isNull(guests.deletedAt)))
-      .orderBy(desc(guestCheckIns.checkedInAt), asc(guests.name)),
+      .orderBy(desc(guestCheckIns.checkedInAt), asc(guests.name))
+      .limit(pageSize)
+      .offset((guestPage - 1) * pageSize),
     db.select({
       id: invitationGuestbookEntries.id,
       name: invitationGuestbookEntries.name,
@@ -52,9 +85,33 @@ export async function GET(request: Request) {
     }).from(invitationGuestbookEntries)
       .where(eq(invitationGuestbookEntries.invitationId, invitationId))
       .orderBy(desc(invitationGuestbookEntries.createdAt))
-      .limit(200),
+      .limit(pageSize)
+      .offset((guestbookPage - 1) * pageSize),
+    db.select({
+      id: rsvps.id,
+      guestName: rsvps.guestName,
+      status: rsvps.status,
+      message: rsvps.message,
+      confirmedAt: rsvps.confirmedAt,
+      createdAt: rsvps.createdAt,
+    }).from(rsvps)
+      .where(eq(rsvps.invitationId, invitationId))
+      .orderBy(desc(rsvps.createdAt))
+      .limit(pageSize)
+      .offset((rsvpPage - 1) * pageSize),
   ]);
   return Response.json({
+    guestCount: guestTotalRows,
+    guestPage,
+    guestPageCount,
+    guestbookEntryCount: guestbookTotalRows,
+    guestbookPage,
+    guestbookPageCount,
+    rsvpCount: rsvpTotalRows,
+    rsvpPage,
+    rsvpPageCount,
+    checkedInCount: checkInSummary.checkedInCount,
+    attendeeCount: Number(checkInSummary.attendeeCount ?? 0),
     guests: guestRows.map((guest) => ({
       id: guest.id,
       name: guest.name,
@@ -71,6 +128,11 @@ export async function GET(request: Request) {
     guestbookEntries: guestbookEntries.map((entry) => ({
       ...entry,
       createdAt: entry.createdAt.toISOString(),
+    })),
+    rsvps: rsvpRows.map((rsvp) => ({
+      ...rsvp,
+      confirmedAt: rsvp.confirmedAt?.toISOString() ?? null,
+      createdAt: rsvp.createdAt.toISOString(),
     })),
   });
 }
