@@ -6,7 +6,7 @@ import { isSameOrigin } from "@/lib/admin-auth";
 import { addPlanPeriod, midtransAuthorization, midtransBaseUrl } from "@/lib/midtrans";
 import { getMidtransConfig, isMidtransEnabled } from "@/lib/integration-settings";
 import { db } from "@/lib/db";
-import { payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
+import { auditLogs, payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
 import { getPlanPrice } from "@/lib/plan-pricing";
 
 const checkoutSchema = z.object({ planId: z.string().min(1).max(64) });
@@ -187,7 +187,26 @@ export async function POST(request: Request) {
     return Response.json({ error: "Midtrans gagal membuat halaman pembayaran." }, { status: 502 });
   }
 
-  await db.update(payments).set({ checkoutUrl: result.redirect_url })
-    .where(eq(payments.id, checkout.paymentId));
-  return Response.json({ redirectUrl: result.redirect_url });
+  const redirectUrl = result.redirect_url;
+  await db.transaction(async (tx) => {
+    await tx.update(payments).set({ checkoutUrl: redirectUrl })
+      .where(eq(payments.id, checkout.paymentId));
+    await tx.insert(auditLogs).values([
+      {
+        actorId: user.id,
+        action: "CHECKOUT_CREATED",
+        entity: "SUBSCRIPTION",
+        entityId: checkout.subscriptionId,
+        metadata: { planId: plan.id },
+      },
+      {
+        actorId: user.id,
+        action: "PAYMENT_CREATED",
+        entity: "PAYMENT",
+        entityId: checkout.paymentId,
+        metadata: { provider: "MIDTRANS", amount: price, currency: plan.currency, status: "PENDING" },
+      },
+    ]);
+  });
+  return Response.json({ redirectUrl });
 }

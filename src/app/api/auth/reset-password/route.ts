@@ -3,7 +3,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { hashPassword, isSameOrigin } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
-import { passwordResetTokens, sessions, users } from "@/lib/db/schema";
+import { auditLogs, passwordResetTokens, sessions, users } from "@/lib/db/schema";
 
 const resetSchema = z.object({
   email: z.string().trim().email().max(254),
@@ -58,6 +58,13 @@ export async function POST(request: Request) {
     await tx.update(users).set({ passwordHash: hashPassword(parsed.data.password) }).where(eq(users.id, user.id));
     await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.email, email));
     await tx.delete(sessions).where(eq(sessions.userId, user.id));
+    await tx.insert(auditLogs).values({
+      actorId: user.id,
+      action: "PASSWORD_RESET",
+      entity: "USER",
+      entityId: user.id,
+      metadata: { channel: "EMAIL", sessionsRevoked: true },
+    });
     return "success";
   });
 

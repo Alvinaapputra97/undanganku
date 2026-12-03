@@ -19,7 +19,7 @@ async function ExpiredSubscriptionContent() {
         <p className="mt-3 text-sm leading-6 text-[#756e63]">
           Akses pengaturan undangan dan fitur pelanggan dikunci karena masa langganan berakhir. Undangan yang telah diterbitkan tetap dapat diakses tamu.
         </p>
-        <Link href="/tentang-kami#paket" className="mt-6 inline-flex rounded-full bg-[#9b4e3f] px-6 py-3 text-sm font-semibold text-white">
+        <Link href="/#paket" className="mt-6 inline-flex rounded-full bg-[#9b4e3f] px-6 py-3 text-sm font-semibold text-white">
           Lihat paket perpanjangan
         </Link>
       </section>

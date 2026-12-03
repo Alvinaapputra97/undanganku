@@ -23,9 +23,6 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  async redirects() {
-    return [{ source: "/", destination: "/tentang-kami", permanent: false }];
-  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

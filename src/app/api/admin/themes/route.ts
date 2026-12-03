@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { db, isUniqueViolation } from "@/lib/db";
-import { invitationThemes, themeCategories } from "@/lib/db/schema";
+import { auditLogs, invitationThemes, themeCategories } from "@/lib/db/schema";
 import { getAdminSession, isSameOrigin } from "@/lib/admin-auth";
 import { isValidThemeImageUrl } from "@/lib/media-storage";
 
@@ -27,7 +27,8 @@ export async function POST(request: Request) {
   if (!isSameOrigin(request)) {
     return Response.json({ error: "Permintaan tidak valid." }, { status: 403 });
   }
-  if (!(await getAdminSession())) {
+  const admin = await getAdminSession();
+  if (!admin) {
     return Response.json({ error: "Silakan login sebagai admin." }, { status: 401 });
   }
 
@@ -79,6 +80,13 @@ export async function POST(request: Request) {
         config: { style: "custom", ornaments: [], palette: [data.primaryColor, data.secondaryColor] },
       }).returning({ id: invitationThemes.id, name: invitationThemes.name, slug: invitationThemes.slug });
       if (!created) throw new Error("Invitation theme was not created.");
+      await tx.insert(auditLogs).values({
+        actorId: admin.id,
+        action: "CREATE",
+        entity: "THEME",
+        entityId: created.id,
+        metadata: { name: created.name, slug: created.slug },
+      });
       return created;
     });
 

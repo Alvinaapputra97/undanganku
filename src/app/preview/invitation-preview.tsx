@@ -110,7 +110,7 @@ export default function InvitationPreview({ themes }: { themes: WeddingTheme[] }
       {!embedded && (
         <header className="mx-auto flex max-w-6xl items-center justify-between py-4">
           <Link
-            href={searchParams.get("dari") === "admin" ? "/admin/themes" : "/tentang-kami"}
+            href={searchParams.get("dari") === "admin" ? "/admin/themes" : "/"}
             className="inline-flex items-center gap-2 text-sm font-medium text-[#514940] hover:text-[#9b4e3f]"
           >
             <ArrowLeft className="size-4" />

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { getAdminSession, isSameOrigin } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
-import { subscriptionPlans } from "@/lib/db/schema";
+import { auditLogs, subscriptionPlans } from "@/lib/db/schema";
 
 const planSchema = z.object({
   price: z.number().int().min(0).max(1_000_000_000),
@@ -34,7 +34,8 @@ export async function PATCH(
   if (!isSameOrigin(request)) {
     return Response.json({ error: "Permintaan tidak valid." }, { status: 403 });
   }
-  if (!(await getAdminSession())) {
+  const admin = await getAdminSession();
+  if (!admin) {
     return Response.json({ error: "Silakan login sebagai admin." }, { status: 401 });
   }
 
@@ -59,16 +60,33 @@ export async function PATCH(
     if (!existingPlan) {
       return Response.json({ error: "Plan tidak ditemukan." }, { status: 404 });
     }
-    const [plan] = await db.update(subscriptionPlans).set({
-      ...parsed.data,
-      discountStartsAt: parsed.data.discountStartsAt ? new Date(parsed.data.discountStartsAt) : null,
-      discountEndsAt: parsed.data.discountEndsAt ? new Date(parsed.data.discountEndsAt) : null,
-    }).where(eq(subscriptionPlans.id, id)).returning({
-      id: subscriptionPlans.id,
-      price: subscriptionPlans.price,
-      isActive: subscriptionPlans.isActive,
-      discountType: subscriptionPlans.discountType,
-      discountValue: subscriptionPlans.discountValue,
+    const plan = await db.transaction(async (tx) => {
+      const [updated] = await tx.update(subscriptionPlans).set({
+        ...parsed.data,
+        discountStartsAt: parsed.data.discountStartsAt ? new Date(parsed.data.discountStartsAt) : null,
+        discountEndsAt: parsed.data.discountEndsAt ? new Date(parsed.data.discountEndsAt) : null,
+      }).where(eq(subscriptionPlans.id, id)).returning({
+        id: subscriptionPlans.id,
+        price: subscriptionPlans.price,
+        isActive: subscriptionPlans.isActive,
+        discountType: subscriptionPlans.discountType,
+        discountValue: subscriptionPlans.discountValue,
+      });
+      if (updated) {
+        await tx.insert(auditLogs).values({
+          actorId: admin.id,
+          action: "UPDATE",
+          entity: "PLAN",
+          entityId: updated.id,
+          metadata: {
+            price: updated.price,
+            isActive: updated.isActive,
+            discountType: updated.discountType,
+            discountValue: updated.discountValue,
+          },
+        });
+      }
+      return updated;
     });
     if (!plan) return Response.json({ error: "Plan tidak ditemukan." }, { status: 404 });
     return Response.json({ plan });

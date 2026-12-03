@@ -5,7 +5,7 @@ import { isSameOrigin } from "@/lib/admin-auth";
 import { isMidtransEnabled } from "@/lib/integration-settings";
 import { addPlanPeriod } from "@/lib/midtrans";
 import { db } from "@/lib/db";
-import { payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
+import { auditLogs, payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
 
 const selectionSchema = z.object({ planId: z.string().min(1).max(64) });
 
@@ -65,6 +65,13 @@ export async function POST(request: Request) {
         isActive: true,
       }).returning({ id: subscriptions.id });
       if (!created) throw new Error("SUBSCRIPTION_CREATION_FAILED");
+      await tx.insert(auditLogs).values({
+        actorId: user.id,
+        action: "SELECT_PLAN",
+        entity: "SUBSCRIPTION",
+        entityId: created.id,
+        metadata: { planId: plan.id, isActive: true },
+      });
       return created;
     });
     return Response.json({ subscription }, { status: 201 });

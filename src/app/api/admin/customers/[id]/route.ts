@@ -44,7 +44,11 @@ export async function PATCH(
   }
 
   const { id } = await params;
-  const [existing] = await db.select({ email: users.email }).from(users).where(and(
+  const [existing] = await db.select({
+    email: users.email,
+    name: users.name,
+    phone: users.whatsapp,
+  }).from(users).where(and(
     eq(users.id, id), eq(users.role, "CUSTOMER"), isNull(users.deletedAt),
   )).limit(1);
   if (!existing) {
@@ -72,7 +76,14 @@ export async function PATCH(
         action: "UPDATE",
         entity: "CUSTOMER",
         entityId: id,
-        metadata: { email: parsed.data.email },
+        metadata: {
+          email: parsed.data.email,
+          changedFields: [
+            ...(existing.email !== parsed.data.email ? ["email"] : []),
+            ...(existing.name !== parsed.data.name ? ["name"] : []),
+            ...(phone !== undefined && existing.phone !== phone ? ["phone"] : []),
+          ],
+        },
       });
     });
     return Response.json({ ok: true });

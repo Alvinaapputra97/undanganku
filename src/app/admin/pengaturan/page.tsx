@@ -19,7 +19,7 @@ async function IntegrationSettingsContent() {
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#9b4e3f]">Master pengaturan</p>
           <h1 className="mt-1 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Pengaturan integrasi</h1>
           <p className="mt-2 text-sm text-[#756e63]">
-            Atur email OTP, pembayaran Midtrans, dan penyimpanan media.
+            Atur email OTP, pembayaran Midtrans, asisten AI, dan penyimpanan media.
           </p>
         </header>
         <IntegrationSettingsForm initialSettings={settings} />

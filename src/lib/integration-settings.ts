@@ -105,6 +105,19 @@ function resolveMidtransConfig(stored: StoredSettings) {
   };
 }
 
+function resolveGeminiConfig(stored: StoredSettings) {
+  const useDatabase = stored?.geminiManaged ?? false;
+  return {
+    apiKey: useDatabase
+      ? decryptSecret(stored?.geminiApiKeyEncrypted ?? null) ?? ""
+      : process.env.GEMINI_API_KEY?.trim() ?? "",
+    model: useDatabase
+      ? stored?.geminiModel?.trim() || "gemini-3.1-flash-lite"
+      : process.env.GEMINI_MODEL?.trim() || "gemini-3.1-flash-lite",
+    managed: useDatabase,
+  };
+}
+
 function resolveMediaStorageProvider(stored: StoredSettings): MediaStorageProvider {
   if (stored?.mediaStorageProvider === "vercel_blob") return "vercel_blob";
   if (stored?.mediaStorageProvider === "s3_compatible") return "s3_compatible";
@@ -167,6 +180,10 @@ export async function getMidtransConfig() {
   return resolveMidtransConfig(await loadStoredSettings());
 }
 
+export async function getGeminiConfig() {
+  return resolveGeminiConfig(await loadStoredSettings());
+}
+
 export async function isMidtransEnabled() {
   const stored = await loadStoredSettings();
   return stored?.midtransEnabled ?? true;
@@ -193,6 +210,7 @@ export async function getIntegrationSettingsSummary() {
   const stored = await loadStoredSettings();
   const email = resolveEmailTransportConfig(stored);
   const midtrans = resolveMidtransConfig(stored);
+  const gemini = resolveGeminiConfig(stored);
   const mediaStorageProvider = resolveMediaStorageProvider(stored);
   const vercelBlobToken = resolveVercelBlobToken(stored);
   const vercelBlobOidcConfigured = hasVercelBlobOidcCredentials();
@@ -236,6 +254,12 @@ export async function getIntegrationSettingsSummary() {
       hasClientKey: Boolean(midtrans.clientKey),
       configured: Boolean(midtrans.serverKey),
       managed: midtrans.managed,
+    },
+    gemini: {
+      model: gemini.model,
+      hasApiKey: Boolean(gemini.apiKey),
+      configured: Boolean(gemini.apiKey && gemini.model),
+      managed: gemini.managed,
     },
     mediaStorage: {
       provider: mediaStorageProvider,
@@ -288,6 +312,12 @@ export type IntegrationSettingsUpdate =
       serverKey?: string;
       clientKey?: string;
       isProduction: boolean;
+    }
+  | {
+      service: "gemini";
+      apiKey?: string;
+      clearApiKey?: boolean;
+      model: string;
     }
   | {
       service: "mediaStorage";
@@ -406,6 +436,37 @@ export async function saveIntegrationSettings(input: IntegrationSettingsUpdate) 
         midtransIsProduction: input.isProduction,
         },
       });
+    return;
+  }
+
+  if (input.service === "gemini") {
+    const stored = await loadStoredSettings();
+    const apiKey = input.clearApiKey
+      ? null
+      : input.apiKey?.trim()
+        ? encryptSecret(input.apiKey.trim())
+        : stored?.geminiManaged
+          ? undefined
+          : process.env.GEMINI_API_KEY?.trim()
+            ? encryptSecret(process.env.GEMINI_API_KEY.trim())
+            : undefined;
+    await db.insert(integrationSettings).values({
+      id: SETTINGS_ID,
+      geminiManaged: true,
+      geminiApiKeyEncrypted: apiKey ?? null,
+      geminiModel: input.model.trim(),
+    }).onConflictDoUpdate({
+      target: integrationSettings.id,
+      set: {
+        geminiManaged: true,
+        geminiModel: input.model.trim(),
+        ...(input.clearApiKey
+          ? { geminiApiKeyEncrypted: null }
+          : apiKey
+            ? { geminiApiKeyEncrypted: apiKey }
+            : {}),
+      },
+    });
     return;
   }
 

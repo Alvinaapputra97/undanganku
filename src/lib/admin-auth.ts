@@ -132,5 +132,20 @@ export async function destroyAdminSession() {
 
 export function isSameOrigin(request: Request) {
   const origin = request.headers.get("origin");
-  return origin !== null && origin === new URL(request.url).origin;
+  if (!origin) return false;
+
+  let originUrl: URL;
+  try {
+    originUrl = new URL(origin);
+  } catch {
+    return false;
+  }
+
+  const requestUrl = new URL(request.url);
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const forwardedProtocol = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const requestHost = (forwardedHost || request.headers.get("host") || requestUrl.host).toLowerCase();
+  const requestProtocol = forwardedProtocol || requestUrl.protocol.slice(0, -1);
+
+  return originUrl.host.toLowerCase() === requestHost && originUrl.protocol === `${requestProtocol}:`;
 }

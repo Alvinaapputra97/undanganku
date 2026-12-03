@@ -2,11 +2,12 @@
 
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 export default function AdminNav() {
   const router = useRouter();
+  const pathname = usePathname();
   const [error, setError] = useState("");
 
   async function logout() {
@@ -21,26 +22,49 @@ export default function AdminNav() {
     }
   }
 
+  const links = [
+    { href: "/admin", label: "Ringkasan", exact: true },
+    { href: "/admin/pelanggan", label: "Pelanggan" },
+    { href: "/admin/pengguna", label: "Pengguna" },
+    { href: "/admin/langganan", label: "Langganan" },
+    { href: "/admin/pembayaran", label: "Pembayaran" },
+    { href: "/admin/audit-trail", label: "Audit trail" },
+    { href: "/admin/keamanan", label: "Keamanan akun" },
+    { href: "/admin/undangan", label: "Undangan" },
+    { href: "/admin/themes", label: "Master tema" },
+    { href: "/admin/plans", label: "Plan & harga" },
+    { href: "/admin/guestbook", label: "Buku tamu" },
+    { href: "/admin/pengaturan", label: "Pengaturan" },
+  ];
+
   return (
-    <nav className="sticky top-0 z-50 flex flex-wrap items-center justify-between gap-4 border-b border-[#dfd5c4] bg-white/95 px-5 py-4 backdrop-blur">
-      <Link href="/admin" className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">
-        Admin · Nusantara Wedding
+    <aside className="sticky top-0 z-50 border-b border-[#dfd5c4] bg-white/95 px-4 py-3 backdrop-blur md:fixed md:inset-y-0 md:left-0 md:flex md:w-64 md:flex-col md:border-b-0 md:border-r md:px-4 md:py-6">
+      <Link href="/admin" className="block font-[family-name:var(--font-cormorant)] text-2xl font-semibold">
+        Admin · Nusantara
       </Link>
-      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 text-sm">
-        <Link href="/admin" className="hover:text-[#9b4e3f]">Ringkasan</Link>
-        <Link href="/admin/pelanggan" className="hover:text-[#9b4e3f]">Pelanggan</Link>
-        <Link href="/admin/langganan" className="hover:text-[#9b4e3f]">Langganan</Link>
-        <Link href="/admin/pembayaran" className="hover:text-[#9b4e3f]">Pembayaran</Link>
-        <Link href="/admin/undangan" className="hover:text-[#9b4e3f]">Undangan</Link>
-        <Link href="/admin/themes" className="hover:text-[#9b4e3f]">Master tema</Link>
-        <Link href="/admin/plans" className="hover:text-[#9b4e3f]">Plan &amp; harga</Link>
-        <Link href="/admin/guestbook" className="hover:text-[#9b4e3f]">Buku tamu</Link>
-        <Link href="/admin/pengaturan" className="hover:text-[#9b4e3f]">Pengaturan</Link>
+      <nav aria-label="Menu admin" className="mt-3 flex gap-1 overflow-x-auto pb-1 text-sm md:mt-8 md:flex-1 md:flex-col md:overflow-y-auto md:pb-0">
+        {links.map((link) => {
+          const active = link.exact
+            ? pathname === link.href
+            : pathname === link.href || pathname.startsWith(`${link.href}/`);
+          return (
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-current={active ? "page" : undefined}
+              className={`shrink-0 rounded-lg px-3 py-2 transition ${active ? "bg-[#f5efe5] font-semibold text-[#9b4e3f]" : "text-[#514940] hover:bg-[#faf7f1] hover:text-[#9b4e3f]"}`}
+            >
+              {link.label}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="mt-3 flex items-center justify-between gap-2 md:mt-6 md:block">
         <Button type="button" onClick={logout} className="rounded-full border border-[#d7cbb7] px-4 py-2 hover:border-[#9b4e3f]">
           Keluar
         </Button>
+        {error && <p role="alert" className="text-right text-xs text-red-700 md:mt-2">{error}</p>}
       </div>
-      {error && <p role="alert" className="w-full text-right text-xs text-red-700">{error}</p>}
-    </nav>
+    </aside>
   );
 }

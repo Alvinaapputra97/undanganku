@@ -64,6 +64,13 @@
       "when": 1796201285934,
       "tag": "0008_separate_cover_image_position",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796286534895,
+      "tag": "0009_gemini-admin-settings",
+      "breakpoints": true
     }
   ]
 }

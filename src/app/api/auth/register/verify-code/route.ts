@@ -4,7 +4,7 @@ import { z } from "zod";
 import { createAccountSession } from "@/lib/account-auth";
 import { isSameOrigin, sessionSecret } from "@/lib/admin-auth";
 import { db, isUniqueViolation } from "@/lib/db";
-import { emailLoginCodes, emailRegistrationCodes, passwordResetTokens, users } from "@/lib/db/schema";
+import { auditLogs, emailLoginCodes, emailRegistrationCodes, passwordResetTokens, users } from "@/lib/db/schema";
 
 const verifySchema = z.object({
   email: z.string().trim().email().max(254),
@@ -70,6 +70,13 @@ export async function POST(request: Request) {
           emailVerified: new Date(),
           role: "CUSTOMER",
         }).returning({ id: users.id });
+      if (!user) throw new Error("Registered user was not created.");
+      await tx.insert(auditLogs).values({
+        actorId: user.id,
+        action: "REGISTER",
+        entity: "USER",
+        entityId: user.id,
+      });
       await tx.delete(emailLoginCodes).where(eq(emailLoginCodes.email, email));
       await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.email, email));
       return user;

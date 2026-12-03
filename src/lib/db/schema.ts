@@ -553,6 +553,9 @@ export const integrationSettings = pgTable("integration_settings", {
   cloudinaryCloudName: text("cloudinaryCloudName"),
   cloudinaryApiKeyEncrypted: text("cloudinaryApiKeyEncrypted"),
   cloudinaryApiSecretEncrypted: text("cloudinaryApiSecretEncrypted"),
+  geminiManaged: boolean("geminiManaged").notNull().default(false),
+  geminiApiKeyEncrypted: text("geminiApiKeyEncrypted"),
+  geminiModel: text("geminiModel"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

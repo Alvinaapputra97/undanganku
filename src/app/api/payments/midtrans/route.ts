@@ -4,7 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { addPlanPeriod, midtransApiBaseUrl, midtransAuthorization } from "@/lib/midtrans";
 import { getMidtransConfig } from "@/lib/integration-settings";
 import { db } from "@/lib/db";
-import { payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
+import { auditLogs, payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
 
 const notificationSchema = z.object({
   order_id: z.string().min(1).max(50),
@@ -114,7 +114,20 @@ export async function POST(request: Request) {
   const isFailed = ["deny", "cancel", "expire", "failure"].includes(String(transactionStatus));
 
   if (!isPaid && !isRefunded && !isFailed) {
-    await db.update(payments).set({ status: "PENDING" }).where(eq(payments.id, payment.id));
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT id FROM payments WHERE id = ${payment.id} FOR UPDATE`);
+      const [currentPayment] = await tx.select({ status: payments.status })
+        .from(payments).where(eq(payments.id, payment.id)).limit(1);
+      if (currentPayment && currentPayment.status !== "PENDING") {
+        await tx.update(payments).set({ status: "PENDING" }).where(eq(payments.id, payment.id));
+        await tx.insert(auditLogs).values({
+          action: "PAYMENT_STATUS_CHANGED",
+          entity: "PAYMENT",
+          entityId: payment.id,
+          metadata: { from: currentPayment.status, to: "PENDING", provider: "MIDTRANS" },
+        });
+      }
+    });
     return Response.json({ ok: true, status: "pending" });
   }
 
@@ -133,12 +146,27 @@ export async function POST(request: Request) {
         startsAt,
         endsAt: addPlanPeriod(startsAt, payment.planInterval),
       }).where(eq(subscriptions.id, payment.subscriptionId));
+      await tx.insert(auditLogs).values({
+        action: "PAYMENT_STATUS_CHANGED",
+        entity: "PAYMENT",
+        entityId: payment.id,
+        metadata: { from: currentPayment.status, to: "PAID", provider: "MIDTRANS" },
+      });
       return;
     }
 
     if (isRefunded || isFailed) {
-      await tx.update(payments).set({ status: isRefunded ? "REFUNDED" : "FAILED" })
+      const nextStatus = isRefunded ? "REFUNDED" : "FAILED";
+      await tx.update(payments).set({ status: nextStatus })
         .where(eq(payments.id, payment.id));
+      if (currentPayment.status !== nextStatus) {
+        await tx.insert(auditLogs).values({
+          action: "PAYMENT_STATUS_CHANGED",
+          entity: "PAYMENT",
+          entityId: payment.id,
+          metadata: { from: currentPayment.status, to: nextStatus, provider: "MIDTRANS" },
+        });
+      }
       if (currentPayment.status === "PAID" || isRefunded) {
         await tx.update(subscriptions).set({ isActive: false })
           .where(eq(subscriptions.id, payment.subscriptionId));

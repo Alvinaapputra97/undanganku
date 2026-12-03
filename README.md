@@ -36,6 +36,17 @@ Platform undangan pernikahan digital bertema budaya Nusantara.
    development. Pustaka musik bawaan kosong; admin dapat menambahkan track
    berlisensi atau pemilik undangan mengunggah musik sendiri.
 
+   Asisten publik menggunakan Google Gemini dan hanya menerima pesan serta
+   katalog tema/paket publik. Untuk mengaktifkannya, buat API key di Google AI
+   Studio lalu simpan melalui **Admin → Pengaturan integrasi → Gemini AI**.
+   Key disimpan terenkripsi. Alternatifnya, `GEMINI_API_KEY` dan `GEMINI_MODEL`
+   dapat diatur sebagai environment variable server-side; model default
+   `gemini-3.1-flash-lite`. Jangan gunakan key di variabel `NEXT_PUBLIC_*`,
+   commit, atau bagikan melalui chat. Percakapan tidak disimpan oleh aplikasi
+   dan request Gemini memakai `store: false`; tinjau kebijakan penggunaan data
+   Google sesuai tier akun, terutama untuk tier gratis. Atur batas penggunaan
+   pada project Google AI Studio.
+
    Untuk PostgreSQL lokal dengan Docker, `.env.example` sudah memakai URL
    development yang sesuai dengan konfigurasi Compose. Kredensial default
    tersebut hanya untuk development lokal; jangan gunakan di production.

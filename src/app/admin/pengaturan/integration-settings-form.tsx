@@ -30,6 +30,12 @@ type SettingsSummary = {
     configured: boolean;
     managed: boolean;
   };
+  gemini: {
+    model: string;
+    hasApiKey: boolean;
+    configured: boolean;
+    managed: boolean;
+  };
   mediaStorage: {
     provider: MediaStorageProvider;
     localAvailable: boolean;
@@ -47,7 +53,7 @@ type SettingsSummary = {
   };
 };
 
-type Service = "email" | "midtrans" | "mediaStorage";
+type Service = "email" | "midtrans" | "gemini" | "mediaStorage";
 
 async function readResponse(response: Response) {
   const text = await response.text();
@@ -73,6 +79,8 @@ export default function IntegrationSettingsForm({
   const [clearBrevoApiKey, setClearBrevoApiKey] = useState(false);
   const [midtransServerKey, setMidtransServerKey] = useState("");
   const [midtransClientKey, setMidtransClientKey] = useState("");
+  const [geminiApiKey, setGeminiApiKey] = useState("");
+  const [clearGeminiApiKey, setClearGeminiApiKey] = useState(false);
   const [vercelBlobToken, setVercelBlobToken] = useState("");
   const [clearVercelBlobToken, setClearVercelBlobToken] = useState(false);
   const [s3AccessKeyId, setS3AccessKeyId] = useState("");
@@ -100,6 +108,8 @@ export default function IntegrationSettingsForm({
       setClearBrevoApiKey(false);
       setMidtransServerKey("");
       setMidtransClientKey("");
+      setGeminiApiKey("");
+      setClearGeminiApiKey(false);
       setVercelBlobToken("");
       setClearVercelBlobToken(false);
       setS3AccessKeyId("");
@@ -241,6 +251,66 @@ export default function IntegrationSettingsForm({
             })}>{busy === "email" ? "Menyimpan..." : "Simpan pengaturan SMTP"}</Button>
           </>
         )}
+      </section>
+
+      <section className={cardClass}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Gemini AI</h2>
+            <p className="mt-1 text-sm text-[#827866]">Dipakai oleh chatbot publik untuk FAQ dan rekomendasi tema/paket.</p>
+          </div>
+          {statusBadge(settings.gemini.configured, settings.gemini.managed)}
+        </div>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <label className={labelClass}>
+            Gemini API key
+            <Input
+              type="password"
+              autoComplete="new-password"
+              value={geminiApiKey}
+              onChange={(event) => setGeminiApiKey(event.target.value)}
+              placeholder={settings.gemini.hasApiKey ? "Tersimpan; kosongkan untuk mempertahankan" : "Masukkan API key Gemini"}
+              disabled={clearGeminiApiKey}
+              className={inputClass}
+            />
+          </label>
+          <label className={labelClass}>
+            Model Gemini
+            <Input
+              value={settings.gemini.model}
+              onChange={(event) => setSettings({
+                ...settings,
+                gemini: { ...settings.gemini, model: event.target.value },
+              })}
+              maxLength={100}
+              placeholder="gemini-3.1-flash-lite"
+              className={inputClass}
+            />
+          </label>
+        </div>
+        <label className="mt-3 flex items-start gap-2 text-xs text-[#756e63]">
+          <input
+            type="checkbox"
+            className={checkboxClass}
+            checked={clearGeminiApiKey}
+            onChange={(event) => setClearGeminiApiKey(event.target.checked)}
+          />
+          Hapus API key Gemini yang tersimpan di database
+        </label>
+        <p className="mt-3 text-xs leading-5 text-[#827866]">
+          API key dienkripsi dan tidak ditampilkan kembali. Kolom kosong mempertahankan key; bila belum dikelola di database, key dari environment akan disalin saat pertama disimpan.
+        </p>
+        <Button
+          className={`${buttonClass} mt-4`}
+          disabled={busy !== null}
+          onClick={() => void save("gemini", {
+            apiKey: geminiApiKey,
+            clearApiKey: clearGeminiApiKey,
+            model: settings.gemini.model,
+          })}
+        >
+          {busy === "gemini" ? "Menyimpan..." : "Simpan pengaturan Gemini"}
+        </Button>
       </section>
 
       <section className={cardClass}>

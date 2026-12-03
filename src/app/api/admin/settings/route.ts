@@ -5,6 +5,8 @@ import {
   saveIntegrationSettings,
 } from "@/lib/integration-settings";
 import { mediaStorageProviders } from "@/lib/media-storage-types";
+import { db } from "@/lib/db";
+import { auditLogs } from "@/lib/db/schema";
 
 const senderSchema = z.string().trim().min(3).max(320).refine((value) => {
   const address = value.match(/<([^<>]+)>/)?.[1] ?? value;
@@ -57,6 +59,14 @@ const settingsSchema = z.union([
     isProduction: z.boolean(),
   }),
   z.object({
+    service: z.literal("gemini"),
+    apiKey: z.string().trim().max(4096).optional(),
+    clearApiKey: z.boolean().optional(),
+    model: z.string().trim().min(1).max(100).regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/),
+  }).refine((value) => !value.clearApiKey || !value.apiKey?.trim(), {
+    message: "Masukkan API key baru atau hapus API key tersimpan, bukan keduanya.",
+  }),
+  z.object({
     service: z.literal("mediaStorage"),
     provider: z.enum(mediaStorageProviders),
     vercelBlobToken: z.string().max(4096).optional(),
@@ -79,7 +89,8 @@ const settingsSchema = z.union([
 ]);
 
 export async function GET() {
-  if (!(await getAdminSession())) {
+  const admin = await getAdminSession();
+  if (!admin) {
     return Response.json({ error: "Silakan login sebagai admin." }, { status: 401 });
   }
   return Response.json({ settings: await getIntegrationSettingsSummary() });
@@ -89,7 +100,8 @@ export async function PATCH(request: Request) {
   if (!isSameOrigin(request)) {
     return Response.json({ error: "Permintaan tidak valid." }, { status: 403 });
   }
-  if (!(await getAdminSession())) {
+  const admin = await getAdminSession();
+  if (!admin) {
     return Response.json({ error: "Silakan login sebagai admin." }, { status: 401 });
   }
 
@@ -118,6 +130,18 @@ export async function PATCH(request: Request) {
 
   try {
     await saveIntegrationSettings(parsed.data);
+    await db.insert(auditLogs).values({
+      actorId: admin.id,
+      action: "UPDATE",
+      entity: "SETTINGS",
+      entityId: parsed.data.service,
+      metadata: {
+        service: parsed.data.service,
+        ...(parsed.data.service === "email" ? { provider: parsed.data.provider } : {}),
+        ...(parsed.data.service === "mediaStorage" ? { provider: parsed.data.provider } : {}),
+        ...(parsed.data.service === "gemini" ? { model: parsed.data.model } : {}),
+      },
+    });
     return Response.json({ settings: await getIntegrationSettingsSummary() });
   } catch (error) {
     console.error("Could not save integration settings:", error);

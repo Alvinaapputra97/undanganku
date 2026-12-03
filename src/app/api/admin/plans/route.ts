@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isUniqueViolation } from "@/lib/db";
 import { db } from "@/lib/db";
-import { subscriptionPlans } from "@/lib/db/schema";
+import { auditLogs, subscriptionPlans } from "@/lib/db/schema";
 import { getAdminSession, isSameOrigin } from "@/lib/admin-auth";
 
 const createPlanSchema = z.object({
@@ -28,7 +28,8 @@ export async function POST(request: Request) {
   if (!isSameOrigin(request)) {
     return Response.json({ error: "Permintaan tidak valid." }, { status: 403 });
   }
-  if (!(await getAdminSession())) {
+  const admin = await getAdminSession();
+  if (!admin) {
     return Response.json({ error: "Silakan login sebagai admin." }, { status: 401 });
   }
 
@@ -53,14 +54,24 @@ export async function POST(request: Request) {
   }
 
   try {
-    const [plan] = await db.insert(subscriptionPlans).values({
-      ...parsed.data,
-      invitationLimit: parsed.data.invitationLimit ?? null,
-      description: parsed.data.description || null,
-      currency: "IDR",
-      slug: `${baseSlug}-${parsed.data.guestLimit}-${parsed.data.interval.toLowerCase()}`,
-    }).returning({ id: subscriptionPlans.id, name: subscriptionPlans.name, slug: subscriptionPlans.slug });
-    if (!plan) throw new Error("Subscription plan was not created.");
+    const plan = await db.transaction(async (tx) => {
+      const [created] = await tx.insert(subscriptionPlans).values({
+        ...parsed.data,
+        invitationLimit: parsed.data.invitationLimit ?? null,
+        description: parsed.data.description || null,
+        currency: "IDR",
+        slug: `${baseSlug}-${parsed.data.guestLimit}-${parsed.data.interval.toLowerCase()}`,
+      }).returning({ id: subscriptionPlans.id, name: subscriptionPlans.name, slug: subscriptionPlans.slug });
+      if (!created) throw new Error("Subscription plan was not created.");
+      await tx.insert(auditLogs).values({
+        actorId: admin.id,
+        action: "CREATE",
+        entity: "PLAN",
+        entityId: created.id,
+        metadata: { name: created.name, slug: created.slug },
+      });
+      return created;
+    });
     return Response.json({ plan }, { status: 201 });
   } catch (error) {
     if (isUniqueViolation(error)) {

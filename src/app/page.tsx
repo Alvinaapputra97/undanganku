@@ -13,27 +13,37 @@ import Link from "next/link";
 import ThemeGallery from "./theme-gallery";
 import { connection } from "next/server";
 import { getWeddingThemes } from "@/lib/themes";
-import { redirect } from "next/navigation";
-import { getAccountSession } from "@/lib/account-auth";
-import { getAdminSession } from "@/lib/admin-auth";
+import DemoThemeCarousel from "./tentang-kami/demo-theme-carousel";
+import PublicChatAssistant from "./tentang-kami/public-chat-assistant";
+import PublicPricingSection from "./public-pricing-section";
 
 async function ThemeSection() {
   await connection();
   const themes = await getWeddingThemes();
-  return <ThemeGallery themes={themes} />;
+  return (
+    <>
+      <ThemeGallery themes={themes} />
+      <section id="demo" className="mx-auto max-w-7xl px-6 py-16 md:px-10 md:py-20">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#9b4e3f]">Demo undangan</p>
+            <h2 className="mt-2 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Lihat contoh sebelum mulai.</h2>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-[#756e63]">
+              Preview berisi data contoh agar kamu bisa menjelajahi desain tanpa membuat akun atau mengisi detail acara.
+            </p>
+          </div>
+        </div>
+        <DemoThemeCarousel themes={themes} />
+      </section>
+    </>
+  );
 }
 
 async function HomeContent() {
   await connection();
 
-  const admin = await getAdminSession();
-  if (admin) redirect("/admin");
-
-  const customer = await getAccountSession();
-  if (customer) redirect("/akun");
-
   return (
-    <main className="min-h-screen overflow-hidden">
+    <main className="min-h-screen overflow-hidden bg-[#f8f4ec] text-[#2d261f]">
       <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-6 md:px-10">
         <Link href="/" className="flex items-center gap-3">
           <span className="grid size-9 place-items-center rounded-full border border-[#b49a66]/60 bg-white">
@@ -45,6 +55,7 @@ async function HomeContent() {
         </Link>
         <div className="hidden items-center gap-8 text-sm text-[#675d51] md:flex">
           <a href="#tema" className="transition hover:text-[#9b4e3f]">Tema</a>
+          <a href="#paket" className="transition hover:text-[#9b4e3f]">Paket</a>
           <a href="#fitur" className="transition hover:text-[#9b4e3f]">Fitur</a>
           <Link href="/tentang-kami" className="transition hover:text-[#9b4e3f]">Tentang kami</Link>
         </div>
@@ -153,6 +164,14 @@ async function HomeContent() {
           ))}
         </div>
       </section>
+      <Suspense fallback={<section id="paket" className="px-6 py-16 text-center text-sm text-[#756e63]">Memuat daftar paket...</section>}>
+        <PublicPricingSection />
+      </Suspense>
+      <footer className="border-t border-[#dfd5c4] bg-white/60 px-6 py-8 text-center text-sm text-[#756e63]">
+        Nusantara Wedding · Undangan digital untuk cerita yang istimewa.
+        <Link href="/tentang-kami" className="ml-2 font-semibold text-[#9b4e3f]">Tentang kami</Link>
+      </footer>
+      <PublicChatAssistant />
     </main>
   );
 }

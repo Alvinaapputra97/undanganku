@@ -137,7 +137,7 @@ export default function PricingPlanCards({
                 {pendingPlanId === plan.id ? "Memproses..." : midtransEnabled ? "Pilih & bayar dengan Midtrans" : "Pilih paket"}
               </Button>
             ) : (
-              <Link href="/login?redirectTo=%2Ftentang-kami" className="mt-5 block rounded-full bg-[#9b4e3f] px-4 py-3 text-center text-sm font-semibold text-white">
+              <Link href="/login?redirectTo=%2F" className="mt-5 block rounded-full bg-[#9b4e3f] px-4 py-3 text-center text-sm font-semibold text-white">
                 Masuk &amp; pilih paket
               </Link>
             )}
