@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Cormorant_Garamond, DM_Sans } from "next/font/google";
 import SessionExpiryRedirect from "@/components/session-expiry-redirect";
 import "./globals.css";
@@ -20,7 +21,9 @@ export const metadata: Metadata = {
   description: "Platform undangan pernikahan digital bergaya Nusantara.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  await connection();
+
   return (
     <html
       lang="id"

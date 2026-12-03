@@ -4,24 +4,6 @@ const isDevelopment = process.env.NODE_ENV === "development";
 
 const securityHeaders = [
   { key: "Access-Control-Allow-Origin", value: "https://undanganku.vercel.app" },
-  {
-    key: "Content-Security-Policy",
-    value: [
-      "default-src 'self'",
-      `script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net${isDevelopment ? " 'unsafe-eval'" : ""}`,
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https:",
-      "font-src 'self' data:",
-      "connect-src 'self' https: blob:",
-      "media-src 'self' data: blob: https:",
-      "worker-src 'self' blob: https://cdn.jsdelivr.net",
-      "object-src 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-      "frame-ancestors 'none'",
-      ...(!isDevelopment ? ["upgrade-insecure-requests"] : []),
-    ].join("; "),
-  },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -56,8 +38,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
     ],
   },
-  cacheComponents: true,
-  partialPrefetching: true,
+  cacheComponents: false,
   reactCompiler: true,
 };
 
