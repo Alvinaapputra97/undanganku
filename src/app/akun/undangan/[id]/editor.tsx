@@ -1,5 +1,7 @@
 "use client";
 
+import "@sjmc11/tourguidejs/dist/css/tour.min.css";
+import type { TourGuideClient } from "@sjmc11/tourguidejs";
 import { sessionFetch } from "@/lib/session-fetch";
 import { uploadMediaFile } from "@/lib/client-media-upload";
 import { removeImageBackground } from "@/lib/remove-image-background";
@@ -9,7 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { groupThemesByCategory } from "@/lib/theme-groups";
 import InvitationTemplate, { type InvitationTemplateData } from "@/components/templates/invitation-template";
 import { resolveStarterTemplate, starterTemplates } from "@/lib/starter-templates";
@@ -185,9 +187,93 @@ export default function InvitationEditor({
   );
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [tourError, setTourError] = useState("");
   const [pending, setPending] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const tourRef = useRef<TourGuideClient | null>(null);
   const themesByCategory = groupThemesByCategory(themes);
+
+  useEffect(() => () => {
+    if (tourRef.current?.isVisible) void tourRef.current.exit();
+  }, []);
+
+  async function startInputTour() {
+    setTourError("");
+    try {
+      if (!tourRef.current) {
+        const { TourGuideClient } = await import("@sjmc11/tourguidejs");
+        tourRef.current = new TourGuideClient({
+          autoScroll: true,
+          autoScrollSmooth: true,
+          completeOnFinish: false,
+          debug: false,
+          finishLabel: "Selesai",
+          nextLabel: "Lanjut",
+          prevLabel: "Kembali",
+          steps: [
+            {
+              title: "Tema & pasangan",
+              content: "Pilih tema, isi judul dan nama mempelai. Foto cover, pesan pembuka, serta musik dapat ditambahkan di bagian ini.",
+              target: "#tema-pasangan",
+              order: 1,
+            },
+            {
+              title: "Acara & lokasi",
+              content: "Isi nama acara dan waktu mulai. Lengkapi lokasi, alamat, serta tautan Google Maps. Minimal satu acara perlu diisi sebelum undangan diterbitkan.",
+              target: "#acara-lokasi",
+              order: 2,
+            },
+            {
+              title: "Kata pengantar",
+              content: "Bagian ini opsional. Tambahkan teks pengantar yang akan tampil sebelum kisah pada undangan.",
+              target: "#kata-pengantar",
+              order: 3,
+            },
+            {
+              title: "Rangkaian adat",
+              content: "Bagian ini juga opsional. Aktifkan jika ingin menampilkan tahapan adat, lalu pilih contoh atau isi sendiri.",
+              target: "#rangkaian-adat",
+              order: 4,
+            },
+            {
+              title: "Kisah Kami",
+              content: "Tambahkan ringkasan kisah dan momen penting pasangan bila ingin ditampilkan.",
+              target: "#kisah-kami",
+              order: 5,
+            },
+            {
+              title: "Cerita & foto",
+              content: "Unggah foto sesuai kategori. Tunggu proses unggah selesai sebelum berpindah atau menutup halaman.",
+              target: "#cerita-foto",
+              order: 6,
+            },
+            {
+              title: "Hadiah & rekening",
+              content: "Tambahkan detail rekening apabila ingin memberi pilihan hadiah kepada tamu. Bagian ini opsional.",
+              target: "#hadiah-rekening",
+              order: 7,
+            },
+            {
+              title: "RSVP dan ucapan",
+              content: "Atur apakah tamu dapat mengonfirmasi kehadiran dan mengirim ucapan atau doa.",
+              target: "#pengaturan-rsvp",
+              order: 8,
+            },
+            {
+              title: "Pratinjau & terbitkan",
+              content: "Periksa perubahan di pratinjau. Simpan pengaturan untuk menyimpan draft. Terbitkan setelah nama kedua mempelai dan minimal satu acara sudah diisi.",
+              target: "#preview-actions",
+              order: 9,
+            },
+          ],
+        });
+      }
+      await tourRef.current.start();
+    } catch (startError) {
+      console.error("Gagal memulai panduan pengisian undangan.", startError);
+      setTourError("Panduan interaktif gagal dibuka. Silakan coba kembali.");
+    }
+  }
 
   function updateEvent(id: string, field: keyof EventDraft, value: string) {
     setEvents((current) => current.map((event) => event.id === id ? { ...event, [field]: value } : event));
@@ -587,6 +673,13 @@ export default function InvitationEditor({
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#9b4e3f]">Pengaturan undangan</p>
         <h1 className="mt-1 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Atur detail acara</h1>
         <p className="mt-2 text-sm text-[#756e63]">Simpan sebagai draft kapan saja. Setelah diterbitkan, tamu hanya bisa melihat halaman undangan.</p>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#dfd5c4] bg-white p-4">
+          <p className="text-sm text-[#756e63]">Butuh bantuan mengisi undangan? Ikuti panduan interaktif langkah demi langkah.</p>
+          <Button type="button" onClick={startInputTour} className="rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white">
+            Mulai panduan interaktif
+          </Button>
+        </div>
+        {tourError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{tourError}</p>}
         {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {notice && (
           <p role="status" className="mt-4 break-all rounded-xl bg-green-50 p-3 text-sm text-green-800">
@@ -995,7 +1088,7 @@ export default function InvitationEditor({
             </section>
           </div>
 
-          <aside className="h-fit space-y-4 lg:sticky lg:top-6">
+          <aside id="preview-actions" className="h-fit space-y-4 lg:sticky lg:top-6">
             <section className="overflow-hidden rounded-3xl border border-[#dfd5c4] bg-white">
               <div className="flex items-center justify-between gap-3 border-b border-[#eee8de] p-4">
                 <div>
