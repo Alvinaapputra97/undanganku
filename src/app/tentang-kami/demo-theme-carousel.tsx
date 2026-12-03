@@ -8,6 +8,12 @@ import type { WeddingTheme } from "@/lib/themes";
 
 const themesPerPage = 3;
 
+function getDemoImage(theme: WeddingTheme) {
+  return theme.name.toLowerCase().includes("tropical")
+    ? "/images/tropical-garden.svg"
+    : theme.image;
+}
+
 export default function DemoThemeCarousel({ themes }: { themes: WeddingTheme[] }) {
   const [page, setPage] = useState(0);
   const pageCount = Math.ceil(themes.length / themesPerPage);
@@ -59,18 +65,29 @@ export default function DemoThemeCarousel({ themes }: { themes: WeddingTheme[] }
             key={theme.slug}
             className="group overflow-hidden rounded-[2rem] border border-[#e4dacb] bg-white shadow-[0_12px_40px_-28px_rgba(54,39,26,0.5)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_24px_60px_-32px_rgba(54,39,26,0.6)]"
           >
-            <div className="relative flex min-h-[430px] items-center justify-center overflow-hidden bg-gradient-to-br from-[#faf7f1] via-[#f1e7d6] to-[#f3e8e4] px-5 py-7">
-              <div className="absolute left-5 top-5 flex items-center gap-1.5 rounded-full border border-white/80 bg-white/80 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#756e63] shadow-sm backdrop-blur">
+            <div className="relative flex min-h-[470px] items-center justify-center overflow-hidden bg-gradient-to-br from-[#faf7f1] via-[#f1e7d6] to-[#f3e8e4] px-5 py-7">
+              <img
+                src={getDemoImage(theme)}
+                alt=""
+                aria-hidden="true"
+                width={900}
+                height={1100}
+                loading="lazy"
+                decoding="async"
+                className="absolute inset-0 size-full scale-110 object-cover opacity-35 blur-xl"
+              />
+              <div className="absolute inset-0 bg-gradient-to-br from-[#faf7f1]/85 via-[#f1e7d6]/75 to-[#f3e8e4]/85" />
+              <div className="absolute left-5 top-5 z-20 flex items-center gap-1.5 rounded-full border border-white/80 bg-white/80 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#756e63] shadow-sm backdrop-blur">
                 <Sparkles aria-hidden="true" className="size-3 text-[#a88648]" />
                 Demo interaktif
               </div>
               <div
-                className="relative h-[365px] w-[184px] rounded-[2.35rem] border-[7px] border-[#211e1b] bg-[#211e1b] p-[3px] shadow-[0_24px_42px_-18px_rgba(27,22,18,0.7)] transition duration-500 group-hover:-rotate-1 group-hover:scale-[1.025]"
+                className="relative z-10 h-[390px] w-[198px] rounded-[2.35rem] border-[7px] border-[#211e1b] bg-[#211e1b] p-[3px] shadow-[0_24px_42px_-18px_rgba(27,22,18,0.7)] transition duration-500 group-hover:-rotate-1 group-hover:scale-[1.025]"
                 data-adat={theme.adatKey ?? undefined}
               >
                 <div className="relative h-full w-full overflow-hidden rounded-[1.8rem] bg-[#eee8de]">
                   <img
-                    src={theme.image}
+                    src={getDemoImage(theme)}
                     alt={`Tampilan sampul undangan ${theme.name}`}
                     width={560}
                     height={1120}
@@ -103,7 +120,7 @@ export default function DemoThemeCarousel({ themes }: { themes: WeddingTheme[] }
                   </div>
                 </div>
               </div>
-              <span className="absolute bottom-5 right-5 grid size-9 place-items-center rounded-full border border-white/80 bg-white/80 text-xs font-semibold text-[#756e63] shadow-sm backdrop-blur">
+              <span className="absolute bottom-5 right-5 z-20 grid size-9 place-items-center rounded-full border border-white/80 bg-white/80 text-xs font-semibold text-[#756e63] shadow-sm backdrop-blur">
                 {String(firstThemeIndex + index + 1).padStart(2, "0")}
               </span>
             </div>

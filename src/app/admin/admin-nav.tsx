@@ -22,19 +22,42 @@ export default function AdminNav() {
     }
   }
 
-  const links = [
-    { href: "/admin", label: "Ringkasan", exact: true },
-    { href: "/admin/pelanggan", label: "Pelanggan" },
-    { href: "/admin/pengguna", label: "Pengguna" },
-    { href: "/admin/langganan", label: "Langganan" },
-    { href: "/admin/pembayaran", label: "Pembayaran" },
-    { href: "/admin/audit-trail", label: "Audit trail" },
-    { href: "/admin/keamanan", label: "Keamanan akun" },
-    { href: "/admin/undangan", label: "Undangan" },
-    { href: "/admin/themes", label: "Master tema" },
-    { href: "/admin/plans", label: "Plan & harga" },
-    { href: "/admin/guestbook", label: "Buku tamu" },
-    { href: "/admin/pengaturan", label: "Pengaturan" },
+  const groups = [
+    {
+      label: "Utama",
+      links: [{ href: "/admin", label: "Ringkasan", exact: true }],
+    },
+    {
+      label: "Pelanggan",
+      links: [
+        { href: "/admin/pelanggan", label: "Pelanggan" },
+        { href: "/admin/pengguna", label: "Pengguna" },
+        { href: "/admin/langganan", label: "Langganan" },
+      ],
+    },
+    {
+      label: "Transaksi",
+      links: [
+        { href: "/admin/pembayaran", label: "Pembayaran" },
+        { href: "/admin/plans", label: "Plan & harga" },
+      ],
+    },
+    {
+      label: "Konten",
+      links: [
+        { href: "/admin/undangan", label: "Undangan" },
+        { href: "/admin/themes", label: "Master tema" },
+        { href: "/admin/guestbook", label: "Buku tamu" },
+      ],
+    },
+    {
+      label: "Sistem",
+      links: [
+        { href: "/admin/audit-trail", label: "Audit trail" },
+        { href: "/admin/keamanan", label: "Keamanan akun" },
+        { href: "/admin/pengaturan", label: "Pengaturan" },
+      ],
+    },
   ];
 
   return (
@@ -42,22 +65,31 @@ export default function AdminNav() {
       <Link href="/admin" className="block font-[family-name:var(--font-cormorant)] text-2xl font-semibold">
         Admin · Nusantara
       </Link>
-      <nav aria-label="Menu admin" className="mt-3 flex gap-1 overflow-x-auto pb-1 text-sm md:mt-8 md:flex-1 md:flex-col md:overflow-y-auto md:pb-0">
-        {links.map((link) => {
-          const active = link.exact
-            ? pathname === link.href
-            : pathname === link.href || pathname.startsWith(`${link.href}/`);
-          return (
-            <Link
-              key={link.href}
-              href={link.href}
-              aria-current={active ? "page" : undefined}
-              className={`shrink-0 rounded-lg px-3 py-2 transition ${active ? "bg-[#f5efe5] font-semibold text-[#9b4e3f]" : "text-[#514940] hover:bg-[#faf7f1] hover:text-[#9b4e3f]"}`}
-            >
-              {link.label}
-            </Link>
-          );
-        })}
+      <nav aria-label="Menu admin" className="mt-3 flex gap-3 overflow-x-auto pb-1 text-sm md:mt-8 md:flex-1 md:flex-col md:gap-4 md:overflow-y-auto md:pb-0">
+        {groups.map((group) => (
+          <div key={group.label} className="flex shrink-0 items-center gap-1 md:block">
+            <p className="mb-1 hidden px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#a09585] md:block">
+              {group.label}
+            </p>
+            <div className="flex gap-1 md:flex-col">
+              {group.links.map((link) => {
+                const active = "exact" in link && link.exact
+                  ? pathname === link.href
+                  : pathname === link.href || pathname.startsWith(`${link.href}/`);
+                return (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    aria-current={active ? "page" : undefined}
+                    className={`shrink-0 rounded-lg px-3 py-2 transition ${active ? "bg-[#f5efe5] font-semibold text-[#9b4e3f]" : "text-[#514940] hover:bg-[#faf7f1] hover:text-[#9b4e3f]"}`}
+                  >
+                    {link.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
       <div className="mt-3 flex items-center justify-between gap-2 md:mt-6 md:block">
         <Button type="button" onClick={logout} className="rounded-full border border-[#d7cbb7] px-4 py-2 hover:border-[#9b4e3f]">
