@@ -145,16 +145,42 @@ export async function POST(request: Request) {
     );
 
     if (!response.ok) {
-      console.error("Gemini assistant request failed with status:", response.status);
-      const error = response.status === 401 || response.status === 403
-        ? "API key Gemini ditolak. Periksa key dan akses Gemini API pada project Google Anda."
-        : response.status === 404
-          ? "Model Gemini tidak ditemukan. Periksa nama model di Pengaturan integrasi."
-          : response.status === 429
-            ? "Kuota atau batas penggunaan Gemini tercapai. Periksa kuota Google AI Studio dan coba lagi nanti."
-            : response.status === 400
-              ? "Permintaan Gemini ditolak. Periksa nama model dan Pengaturan integrasi."
-              : "Asisten sedang tidak tersedia. Silakan coba lagi nanti.";
+      const providerError = await response.json() as {
+        error?: {
+          status?: string;
+          message?: string;
+          details?: Array<{
+            reason?: string;
+            fieldViolations?: Array<{ field?: string }>;
+          }>;
+        };
+      };
+      const providerStatus = providerError.error?.status?.toUpperCase() ?? "";
+      const providerMessage = providerError.error?.message?.toLowerCase() ?? "";
+      const providerReasons = providerError.error?.details?.flatMap((detail) => [
+        detail.reason?.toUpperCase() ?? "",
+        ...(detail.fieldViolations?.map((violation) => violation.field?.toLowerCase() ?? "") ?? []),
+      ]) ?? [];
+      const isInvalidApiKey = providerReasons.includes("API_KEY_INVALID") ||
+        providerMessage.includes("api key not valid");
+      const isModelError = providerMessage.includes("model") &&
+        (providerMessage.includes("not found") || providerMessage.includes("not supported"));
+      console.error("Gemini assistant request failed:", {
+        status: response.status,
+        providerStatus,
+        providerReasons: providerReasons.filter(Boolean),
+      });
+      const error = isInvalidApiKey
+        ? "API key Gemini tidak valid atau tidak diizinkan. Buat/ganti key di Google AI Studio lalu simpan pada Pengaturan integrasi di Vercel."
+        : isModelError || response.status === 404
+          ? "Model Gemini tidak ditemukan atau tidak didukung. Periksa nama model di Pengaturan integrasi."
+          : response.status === 401 || response.status === 403
+            ? "API key Gemini ditolak. Periksa key dan akses Gemini API pada project Google Anda."
+            : response.status === 429
+              ? "Kuota atau batas penggunaan Gemini tercapai. Periksa kuota Google AI Studio dan coba lagi nanti."
+              : response.status === 400
+                ? `Google Gemini menolak permintaan (${providerStatus || "INVALID_ARGUMENT"}). Periksa Pengaturan integrasi dan log function Vercel.`
+                : "Asisten sedang tidak tersedia. Silakan coba lagi nanti.";
       return Response.json({ error }, { status: 503 });
     }
 

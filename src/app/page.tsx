@@ -10,7 +10,6 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import ThemeGallery from "./theme-gallery";
 import { connection } from "next/server";
 import { getWeddingThemes } from "@/lib/themes";
 import DemoThemeCarousel from "./tentang-kami/demo-theme-carousel";
@@ -21,21 +20,18 @@ async function ThemeSection() {
   await connection();
   const themes = await getWeddingThemes();
   return (
-    <>
-      <ThemeGallery themes={themes} />
-      <section id="demo" className="mx-auto max-w-7xl px-6 py-16 md:px-10 md:py-20">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#9b4e3f]">Demo undangan</p>
-            <h2 className="mt-2 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Lihat contoh sebelum mulai.</h2>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-[#756e63]">
-              Preview berisi data contoh agar kamu bisa menjelajahi desain tanpa membuat akun atau mengisi detail acara.
-            </p>
-          </div>
+    <section id="tema" className="mx-auto max-w-7xl px-6 py-16 md:px-10 md:py-20">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#9b4e3f]">Demo undangan</p>
+          <h2 className="mt-2 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Lihat contoh sebelum mulai.</h2>
+          <p className="mt-2 max-w-xl text-sm leading-6 text-[#756e63]">
+            Preview berisi data contoh agar kamu bisa menjelajahi desain tanpa membuat akun atau mengisi detail acara.
+          </p>
         </div>
-        <DemoThemeCarousel themes={themes} />
-      </section>
-    </>
+      </div>
+      <DemoThemeCarousel themes={themes} />
+    </section>
   );
 }
 
