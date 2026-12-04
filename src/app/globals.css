@@ -70,3 +70,23 @@ button,
 a {
   font: inherit;
 }
+
+@keyframes invitation-progress-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+.invitation-progress-indeterminate {
+  animation: invitation-progress-slide 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .invitation-progress-indeterminate {
+    width: 100% !important;
+    animation: none;
+  }
+}

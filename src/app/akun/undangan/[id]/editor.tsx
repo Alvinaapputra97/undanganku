@@ -200,6 +200,15 @@ export default function InvitationEditor({
     if (tourRef.current?.isVisible) void tourRef.current.exit();
   }, []);
 
+  useEffect(() => {
+    if (!notice && !error) return;
+    const timeout = window.setTimeout(() => {
+      setNotice("");
+      setError("");
+    }, 6000);
+    return () => window.clearTimeout(timeout);
+  }, [notice, error]);
+
   async function startInputTour() {
     setTourError("");
     try {
@@ -666,6 +675,24 @@ export default function InvitationEditor({
 
   return (
     <main className="min-h-screen bg-[#f8f4ec] px-4 pb-14 sm:px-6">
+      {pending && (
+        <div
+          role="progressbar"
+          aria-label={uploadProgress === null ? "Memproses perubahan" : "Mengunggah foto"}
+          aria-valuemin={uploadProgress === null ? undefined : 0}
+          aria-valuemax={uploadProgress === null ? undefined : 100}
+          aria-valuenow={uploadProgress ?? undefined}
+          aria-valuetext={uploadProgress === null ? "Sedang diproses" : `${uploadProgress}%`}
+          className="fixed inset-x-0 top-0 z-[120] h-1 overflow-hidden bg-[#dfd5c4]"
+        >
+          <div
+            className={`h-full bg-[#9b4e3f] ${
+              uploadProgress === null ? "invitation-progress-indeterminate" : "transition-[width] duration-200"
+            }`}
+            style={{ width: `${uploadProgress ?? 35}%` }}
+          />
+        </div>
+      )}
       <header className="sticky top-0 z-40 mx-[-1rem] flex items-center justify-between gap-3 border-b border-[#dfd5c4] bg-[#f8f4ec]/95 px-4 py-4 backdrop-blur sm:mx-[-1.5rem] sm:px-6">
         <Link href="/akun" className="text-sm font-medium text-[#514940] hover:text-[#9b4e3f]">← Kembali ke akun</Link>
         <div className="flex flex-wrap gap-2">
@@ -683,18 +710,38 @@ export default function InvitationEditor({
           </Button>
         </div>
         {tourError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{tourError}</p>}
-        {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-        {notice && (
-          <p role="status" className="mt-4 break-all rounded-xl bg-green-50 p-3 text-sm text-green-800">
-            {notice.startsWith("Undangan tayang: ") && publishedUrl ? (
-              <>
-                Undangan tayang:{" "}
-                <Link href={publishedUrl} target="_blank" rel="noopener noreferrer" className="underline">
-                  {notice.slice("Undangan tayang: ".length)}
-                </Link>
-              </>
-            ) : notice}
-          </p>
+        {(error || notice) && (
+          <div
+            role={error ? "alert" : "status"}
+            aria-live={error ? "assertive" : "polite"}
+            className={`fixed left-1/2 top-4 z-[100] flex w-[min(640px,calc(100vw-2rem))] -translate-x-1/2 items-start justify-between gap-3 rounded-xl border p-4 text-sm shadow-lg ${
+              error
+                ? "border-red-200 bg-red-50 text-red-800"
+                : "border-green-200 bg-green-50 text-green-800"
+            }`}
+          >
+            <span className="min-w-0 break-words">
+              {error || (notice.startsWith("Undangan tayang: ") && publishedUrl ? (
+                <>
+                  Undangan tayang:{" "}
+                  <Link href={publishedUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                    {notice.slice("Undangan tayang: ".length)}
+                  </Link>
+                </>
+              ) : notice)}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                setNotice("");
+              }}
+              aria-label="Tutup notifikasi"
+              className="shrink-0 rounded px-1 text-lg leading-none opacity-70 hover:opacity-100"
+            >
+              ×
+            </button>
+          </div>
         )}
         {isRemovingBackground && (
           <p role="status" className="mt-4 rounded-xl bg-[#fdfbf7] p-3 text-sm text-[#756e63]">
