@@ -16,6 +16,7 @@ import {
 import InvitationTemplate, { type InvitationTemplateData } from "@/components/templates/invitation-template";
 import { resolveStarterTemplate, starterTemplates } from "@/lib/starter-templates";
 import { isLocalMediaUrl } from "@/lib/media-storage-types";
+import { isYouTubeUrl } from "@/lib/youtube";
 
 export const metadata = {
   title: "Undangan Pernikahan",
@@ -32,7 +33,8 @@ function safeHttpUrl(value: string | null) {
   }
 }
 
-function safeAudioUrl(value: string | null) {
+function safeMusicUrl(value: string | null) {
+  if (value && isYouTubeUrl(value)) return null;
   if (value && isLocalMediaUrl(value, "audio")) return value;
   return safeHttpUrl(value);
 }
@@ -132,8 +134,6 @@ async function PublishedInvitation({
     coverImagePositionX: invitation.coverPhotoPositionX,
     coverImagePositionY: invitation.coverPhotoPositionY,
     coupleImage: invitation.couplePhotoUrl
-      ?? invitation.photos.find((photo) => photo.kind === "PREWEDDING")?.url
-      ?? invitation.photos.find((photo) => photo.kind === "GALLERY")?.url
       ?? invitation.coverPhotoUrl
       ?? null,
     coupleImagePositionX: invitation.couplePhotoPositionX,
@@ -141,7 +141,7 @@ async function PublishedInvitation({
     brideImage: invitation.photos.find((photo) => photo.kind === "BRIDE")?.url ?? null,
     groomImage: invitation.photos.find((photo) => photo.kind === "GROOM")?.url ?? null,
     greetingName: personalGuest?.name ?? null,
-    musicUrl: safeAudioUrl(invitation.musicUrl),
+    musicUrl: safeMusicUrl(invitation.musicUrl),
     adatKey: invitation.adatKey,
     adatRitesEnabled: invitation.adatRitesEnabled,
     adatRites: invitation.adatRites.map((rite, index) => ({

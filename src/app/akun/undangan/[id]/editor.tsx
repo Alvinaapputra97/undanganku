@@ -17,6 +17,7 @@ import InvitationTemplate, { type InvitationTemplateData } from "@/components/te
 import { resolveStarterTemplate, starterTemplates } from "@/lib/starter-templates";
 import type { InvitationPhotoKind } from "@/lib/invitation-media";
 import type { MediaStorageProvider } from "@/lib/media-storage-types";
+import { isYouTubeUrl } from "@/lib/youtube";
 import { ADAT_CONTENT, adatKeys, adatLabels, type AdatKey } from "@/lib/adat-content";
 
 type ThemeOption = {
@@ -150,7 +151,9 @@ export default function InvitationEditor({
   const [removeCoverBackground, setRemoveCoverBackground] = useState(true);
   const [removePreweddingBackground, setRemovePreweddingBackground] = useState(true);
   const [isRemovingBackground, setIsRemovingBackground] = useState(false);
-  const [musicUrl, setMusicUrl] = useState(invitation.musicUrl ?? "");
+  const [musicUrl, setMusicUrl] = useState(
+    invitation.musicUrl && !isYouTubeUrl(invitation.musicUrl) ? invitation.musicUrl : "",
+  );
   const [gifts, setGifts] = useState<GiftDraft[]>(invitation.gifts.map((gift) => ({
     ...gift,
     bankName: gift.bankName ?? "",
@@ -621,7 +624,7 @@ export default function InvitationEditor({
     coverImage: coverPhotoUrl || selectedTheme?.previewUrl || null,
     coverImagePositionX,
     coverImagePositionY,
-    coupleImage: invitation.couplePhotoUrl || photos.find((photo) => photo.kind === "PREWEDDING")?.url || photos.find((photo) => photo.kind === "GALLERY")?.url || coverPhotoUrl || selectedTheme?.previewUrl || null,
+    coupleImage: invitation.couplePhotoUrl || coverPhotoUrl || selectedTheme?.previewUrl || null,
     coupleImagePositionX,
     coupleImagePositionY,
     brideImage: photos.find((photo) => photo.kind === "BRIDE")?.url ?? null,
@@ -812,7 +815,7 @@ export default function InvitationEditor({
                   ))}
                 </NativeSelect>
               </label>
-              <label className="mt-3 block text-sm">Atau unggah musik (MP3, M4A, OGG, WAV, AAC, WebM · maks. 20 MB)
+              <label className="mt-3 block text-sm">Atau unggah musik yang Anda miliki atau berlisensi (MP3, M4A, OGG, WAV, AAC, WebM · maks. 20 MB)
                 <Input
                   type="file"
                   accept="audio/aac,audio/mp4,audio/mpeg,audio/ogg,audio/wav,audio/webm,audio/x-m4a,audio/x-wav"
@@ -822,7 +825,7 @@ export default function InvitationEditor({
                 />
               </label>
               {musicUrl && <audio controls preload="none" src={musicUrl} className="mt-3 w-full" />}
-              <p className="mt-1 text-xs text-[#827866]">Musik akan diputar setelah tamu menekan tombol buka undangan, sesuai aturan autoplay browser.</p>
+              <p className="mt-1 text-xs text-[#827866]">Musik akan diputar setelah tamu membuka undangan. YouTube tidak didukung untuk musik latar; gunakan file audio yang Anda miliki atau berlisensi.</p>
             </section>
 
             <section id="acara-lokasi" className="scroll-mt-24 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
