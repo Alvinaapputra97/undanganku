@@ -33,8 +33,10 @@ export type InvitationTemplateData = {
   groomNickname: string | null;
   brideFather: string | null;
   brideMother: string | null;
+  brideInstagramId: string | null;
   groomFather: string | null;
   groomMother: string | null;
+  groomInstagramId: string | null;
   date: string;
   createdAt: string;
   openingMessage: string | null;
@@ -482,6 +484,17 @@ export default function InvitationTemplate({
                 {familyLine("Putri", invitation.brideFather, invitation.brideMother) && (
                   <p>{familyLine("Putri", invitation.brideFather, invitation.brideMother)}</p>
                 )}
+                {invitation.brideInstagramId && (
+                  <a
+                    href={`https://www.instagram.com/${encodeURIComponent(invitation.brideInstagramId.replace(/^@/, ""))}/`}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Instagram ${bride}`}
+                    className={styles.coupleSocial}
+                  >
+                    @{invitation.brideInstagramId.replace(/^@/, "")}
+                  </a>
+                )}
               </article>
               <article>
                 {invitation.groomImage && (
@@ -493,6 +506,17 @@ export default function InvitationTemplate({
                 <h3>{invitation.groomName}</h3>
                 {familyLine("Putra", invitation.groomFather, invitation.groomMother) && (
                   <p>{familyLine("Putra", invitation.groomFather, invitation.groomMother)}</p>
+                )}
+                {invitation.groomInstagramId && (
+                  <a
+                    href={`https://www.instagram.com/${encodeURIComponent(invitation.groomInstagramId.replace(/^@/, ""))}/`}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Instagram ${groom}`}
+                    className={styles.coupleSocial}
+                  >
+                    @{invitation.groomInstagramId.replace(/^@/, "")}
+                  </a>
                 )}
               </article>
             </div>

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { and, desc, eq, isNotNull, isNull, asc } from "drizzle-orm";
@@ -18,10 +19,47 @@ import { resolveStarterTemplate, starterTemplates } from "@/lib/starter-template
 import { isLocalMediaUrl } from "@/lib/media-storage-types";
 import { isYouTubeUrl } from "@/lib/youtube";
 
-export const metadata = {
-  title: "Undangan Pernikahan",
-  robots: { index: false, follow: false },
-};
+const invitationShareTitle = "Undangan Pernikahan";
+const invitationShareDescription = "Spesial mengundang untuk menghadiri acara pernikahan kami.";
+
+function getOpenGraphImageUrl(imageUrl: string | null) {
+  if (!imageUrl) return undefined;
+  if (imageUrl.startsWith("http://") || imageUrl.startsWith("https://")) return imageUrl;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+  return appUrl ? new URL(imageUrl, appUrl).toString() : undefined;
+}
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/undangan/[slug]">): Promise<Metadata> {
+  await connection();
+  const { slug } = await params;
+  const invitation = await db.query.invitations.findFirst({
+    where: and(eq(invitations.slug, slug), eq(invitations.status, "PUBLISHED"), isNull(invitations.deletedAt)),
+    columns: { coverPhotoUrl: true },
+    with: { theme: { columns: { previewUrl: true } } },
+  });
+  const image = getOpenGraphImageUrl(invitation?.coverPhotoUrl ?? invitation?.theme?.previewUrl ?? null);
+  const openGraph = {
+    title: invitationShareTitle,
+    description: invitationShareDescription,
+    type: "website" as const,
+    ...(image ? { images: [{ url: image, alt: "Cover undangan pernikahan" }] } : {}),
+  };
+
+  return {
+    title: invitationShareTitle,
+    description: invitationShareDescription,
+    robots: { index: false, follow: false },
+    openGraph,
+    twitter: {
+      card: "summary_large_image",
+      title: invitationShareTitle,
+      description: invitationShareDescription,
+      ...(image ? { images: [image] } : {}),
+    },
+  };
+}
 
 function safeHttpUrl(value: string | null) {
   if (!value) return null;
@@ -123,8 +161,10 @@ async function PublishedInvitation({
     groomNickname: invitation.groomNickname,
     brideFather: invitation.brideFather,
     brideMother: invitation.brideMother,
+    brideInstagramId: invitation.brideInstagramId,
     groomFather: invitation.groomFather,
     groomMother: invitation.groomMother,
+    groomInstagramId: invitation.groomInstagramId,
     date: firstEventDate ?? invitation.publishedAt?.toISOString() ?? invitation.createdAt.toISOString(),
     createdAt: invitation.createdAt.toISOString(),
     openingMessage: invitation.openingMessage,

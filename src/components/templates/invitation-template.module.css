@@ -357,6 +357,25 @@
   font-weight: 400;
 }
 
+.coupleSocial {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: var(--accent);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.coupleSocial:hover {
+  text-decoration: underline;
+}
+
+.coupleSocial svg {
+  width: 16px;
+  height: 16px;
+}
+
 .coupleGrid p,
 .story p,
 .eventCard p,

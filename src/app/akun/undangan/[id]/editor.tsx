@@ -57,10 +57,12 @@ type InvitationData = {
   brideNickname: string | null;
   brideFather: string | null;
   brideMother: string | null;
+  brideInstagramId: string | null;
   groomName: string | null;
   groomNickname: string | null;
   groomFather: string | null;
   groomMother: string | null;
+  groomInstagramId: string | null;
   description: string | null;
   openingMessage: string | null;
   loveStory: string | null;
@@ -137,9 +139,11 @@ export default function InvitationEditor({
   const [brideName, setBrideName] = useState(invitation.brideName ?? "");
   const [brideFather, setBrideFather] = useState(invitation.brideFather ?? "");
   const [brideMother, setBrideMother] = useState(invitation.brideMother ?? "");
+  const [brideInstagramId, setBrideInstagramId] = useState(invitation.brideInstagramId ?? "");
   const [groomName, setGroomName] = useState(invitation.groomName ?? "");
   const [groomFather, setGroomFather] = useState(invitation.groomFather ?? "");
   const [groomMother, setGroomMother] = useState(invitation.groomMother ?? "");
+  const [groomInstagramId, setGroomInstagramId] = useState(invitation.groomInstagramId ?? "");
   const [description, setDescription] = useState(invitation.description ?? "");
   const [openingMessage, setOpeningMessage] = useState(invitation.openingMessage ?? "");
   const [loveStory, setLoveStory] = useState(invitation.loveStory ?? "");
@@ -538,9 +542,11 @@ export default function InvitationEditor({
           brideName,
           brideFather,
           brideMother,
+          brideInstagramId,
           groomName,
           groomFather,
           groomMother,
+          groomInstagramId,
           coverPhotoPositionX: coverImagePositionX,
           coverPhotoPositionY: coverImagePositionY,
           description,
@@ -619,10 +625,12 @@ export default function InvitationEditor({
     brideNickname: invitation.brideNickname,
     brideFather: brideFather || null,
     brideMother: brideMother || null,
+    brideInstagramId: brideInstagramId.trim().replace(/^@/, "") || null,
     groomName: groomName || "Mempelai pria",
     groomNickname: invitation.groomNickname,
     groomFather: groomFather || null,
     groomMother: groomMother || null,
+    groomInstagramId: groomInstagramId.trim().replace(/^@/, "") || null,
     date: firstEvent
       ? toIso(firstEvent.startsAt) ?? invitation.createdAt
       : invitation.createdAt,
@@ -820,12 +828,20 @@ export default function InvitationEditor({
                   <label className="block text-sm">Nama<Input value={brideName} onChange={(event) => setBrideName(event.target.value)} maxLength={120} className={fieldClass} /></label>
                   <label className="block text-sm">Nama ayah<Input value={brideFather} onChange={(event) => setBrideFather(event.target.value)} maxLength={120} className={fieldClass} /></label>
                   <label className="block text-sm">Nama ibu<Input value={brideMother} onChange={(event) => setBrideMother(event.target.value)} maxLength={120} className={fieldClass} /></label>
+                  <label className="block text-sm">ID Instagram (opsional)
+                    <Input value={brideInstagramId} onChange={(event) => setBrideInstagramId(event.target.value)} maxLength={31} autoCapitalize="none" autoCorrect="off" placeholder="contoh: ayu.lestari" className={fieldClass} />
+                    <span className="mt-1 block text-xs text-[#827866]">Masukkan username Instagram, boleh dengan atau tanpa @.</span>
+                  </label>
                 </fieldset>
                 <fieldset className="space-y-3 rounded-2xl bg-[#fdfbf7] p-4">
                   <legend className="font-semibold">Mempelai pria</legend>
                   <label className="block text-sm">Nama<Input value={groomName} onChange={(event) => setGroomName(event.target.value)} maxLength={120} className={fieldClass} /></label>
                   <label className="block text-sm">Nama ayah<Input value={groomFather} onChange={(event) => setGroomFather(event.target.value)} maxLength={120} className={fieldClass} /></label>
                   <label className="block text-sm">Nama ibu<Input value={groomMother} onChange={(event) => setGroomMother(event.target.value)} maxLength={120} className={fieldClass} /></label>
+                  <label className="block text-sm">ID Instagram (opsional)
+                    <Input value={groomInstagramId} onChange={(event) => setGroomInstagramId(event.target.value)} maxLength={31} autoCapitalize="none" autoCorrect="off" placeholder="contoh: raka.pratama" className={fieldClass} />
+                    <span className="mt-1 block text-xs text-[#827866]">Masukkan username Instagram, boleh dengan atau tanpa @.</span>
+                  </label>
                 </fieldset>
               </div>
               <label className="mt-4 block text-sm">Foto cover (JPG, PNG, WebP · maks. 5 MB)

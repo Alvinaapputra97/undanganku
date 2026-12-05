@@ -9,7 +9,7 @@ import QRCode from "qrcode";
 import { useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } from "react";
 import { formatDateTime } from "@/lib/date-format";
 import { useRouter } from "next/navigation";
-import { buildWhatsAppShareUrl } from "@/lib/whatsapp-share";
+import { buildWeddingInvitationMessage, buildWhatsAppShareUrl } from "@/lib/whatsapp-share";
 
 type Guest = {
   id: string;
@@ -200,7 +200,7 @@ export default function GuestManager({
       `/undangan/${encodeURIComponent(slug)}?token=${encodeURIComponent(guest.token)}`,
       window.location.origin,
     ).toString();
-    const message = `Halo ${guest.name}, kami mengundang Anda ke ${invitationTitle}. Lihat undangan: ${invitationUrl}`;
+    const message = buildWeddingInvitationMessage(invitationUrl, guest.name);
     window.location.assign(buildWhatsAppShareUrl(guest.phone, message));
   }
 

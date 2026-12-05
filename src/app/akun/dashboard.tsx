@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { groupThemesByCategory } from "@/lib/theme-groups";
 import { formatDate } from "@/lib/date-format";
+import { buildWeddingInvitationMessage, buildWhatsAppShareUrl } from "@/lib/whatsapp-share";
 
 type Plan = {
   id: string;
@@ -63,8 +64,8 @@ export default function AccountDashboard({
 
   function shareInvitation(invitation: Invitation) {
     const invitationUrl = new URL(`/undangan/${encodeURIComponent(invitation.slug)}`, window.location.origin).toString();
-    const message = `Halo! Yuk, lihat undangan ${invitation.title}: ${invitationUrl}`;
-    window.location.assign(`https://wa.me/?text=${encodeURIComponent(message)}`);
+    const message = buildWeddingInvitationMessage(invitationUrl);
+    window.location.assign(buildWhatsAppShareUrl(null, message));
   }
 
   async function logout() {

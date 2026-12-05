@@ -41,6 +41,13 @@ const giftSchema = z.object({
   accountNumber: z.string().trim().max(80),
 });
 
+const instagramIdSchema = z.string().trim()
+  .transform((value) => value.replace(/^@/, ""))
+  .refine((value) => value.length <= 30 && /^[A-Za-z0-9._]*$/.test(value), {
+    message: "ID Instagram maksimal 30 karakter dan hanya boleh berisi huruf, angka, titik, atau garis bawah.",
+  })
+  .default("");
+
 const adatRiteSchema = z.object({
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().max(1500),
@@ -52,9 +59,11 @@ const invitationSchema = z.object({
   brideName: z.string().trim().max(120),
   brideFather: z.string().trim().max(120),
   brideMother: z.string().trim().max(120),
+  brideInstagramId: instagramIdSchema,
   groomName: z.string().trim().max(120),
   groomFather: z.string().trim().max(120),
   groomMother: z.string().trim().max(120),
+  groomInstagramId: instagramIdSchema,
   coverPhotoPositionX: z.number().int().min(0).max(100).default(50),
   coverPhotoPositionY: z.number().int().min(0).max(100).default(50),
   description: z.string().trim().max(2000),
@@ -193,9 +202,11 @@ export async function PATCH(
           brideName: data.brideName || null,
           brideFather: data.brideFather || null,
           brideMother: data.brideMother || null,
+          brideInstagramId: data.brideInstagramId || null,
           groomName: data.groomName || null,
           groomFather: data.groomFather || null,
           groomMother: data.groomMother || null,
+          groomInstagramId: data.groomInstagramId || null,
           coverPhotoPositionX: data.coverPhotoPositionX,
           coverPhotoPositionY: data.coverPhotoPositionY,
           description: data.description || null,
