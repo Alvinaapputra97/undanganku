@@ -339,6 +339,8 @@ export default function InvitationEditor({
       });
       uploadedUrl = await uploadFile(uploadFileValue);
       await persistMedia({ coverPhotoUrl: uploadedUrl });
+      setCoverImagePositionY(0);
+      if (!invitation.couplePhotoUrl) setCoupleImagePositionY(0);
       setCoverPhotoUrl((current) => current === previewUrl ? uploadedUrl : current);
       setNotice("Foto cover berhasil diunggah dan disimpan.");
     } catch (uploadError) {

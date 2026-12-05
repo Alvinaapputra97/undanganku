@@ -46,7 +46,10 @@ export async function PATCH(
   }
 
   const { id } = await params;
-  const [invitation] = await db.select({ id: invitations.id }).from(invitations).where(and(
+  const [invitation] = await db.select({
+    id: invitations.id,
+    couplePhotoUrl: invitations.couplePhotoUrl,
+  }).from(invitations).where(and(
     eq(invitations.id, id), eq(invitations.ownerId, user.id), isNull(invitations.deletedAt),
   )).limit(1);
   if (!invitation) return Response.json({ error: "Undangan tidak ditemukan." }, { status: 404 });
@@ -67,9 +70,18 @@ export async function PATCH(
 
   try {
     await db.transaction(async (tx) => {
-      const invitationData: { coverPhotoUrl?: string | null; musicUrl?: string | null } = {};
+      const invitationData: {
+        coverPhotoUrl?: string | null;
+        coverPhotoPositionY?: number;
+        couplePhotoPositionY?: number;
+        musicUrl?: string | null;
+      } = {};
       if (parsed.data.coverPhotoUrl !== undefined) {
         invitationData.coverPhotoUrl = parsed.data.coverPhotoUrl;
+        if (parsed.data.coverPhotoUrl) {
+          invitationData.coverPhotoPositionY = 0;
+          if (!invitation.couplePhotoUrl) invitationData.couplePhotoPositionY = 0;
+        }
       }
       if (parsed.data.musicUrl !== undefined) {
         invitationData.musicUrl = parsed.data.musicUrl;
