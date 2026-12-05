@@ -1,4 +1,4 @@
-# Nusantara Wedding
+# Satu Moment
 
 Platform undangan pernikahan digital bertema budaya Nusantara.
 
@@ -97,7 +97,7 @@ Platform undangan pernikahan digital bertema budaya Nusantara.
    AUTH_EMAIL_PROVIDER="brevo"
    BREVO_API_KEY="YOUR_BREVO_API_KEY"
    BREVO_SENDER_EMAIL="noreply@your-verified-domain"
-   BREVO_SENDER_NAME="Nusantara Wedding"
+   BREVO_SENDER_NAME="Satu Moment"
    ```
 
    Atau pilih **Brevo API** di `/admin/pengaturan`, lalu isi API key, email sender

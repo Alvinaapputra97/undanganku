@@ -27,7 +27,7 @@ export default function AboutPage() {
           <span className="grid size-9 place-items-center rounded-full border border-[#b49a66]/60 bg-white">
             <Heart className="size-4 fill-[#9b4e3f] text-[#9b4e3f]" />
           </span>
-          <span className="font-[family-name:var(--font-cormorant)] text-xl font-semibold">Nusantara Wedding</span>
+          <span className="font-[family-name:var(--font-cormorant)] text-xl font-semibold">Satu Moment</span>
         </Link>
         <Link href="/" className="text-sm text-[#675d51] transition hover:text-[#9b4e3f]">Kembali ke beranda</Link>
       </nav>
@@ -36,13 +36,13 @@ export default function AboutPage() {
         <div className="max-w-3xl">
           <p className="inline-flex items-center gap-2 rounded-full border border-[#b49a66]/40 bg-white/70 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-[#766b5a]">
             <Sparkles aria-hidden="true" className="size-3.5 text-[#b49a66]" />
-            Profil Nusantara Wedding
+            Profil Satu Moment
           </p>
           <h1 className="mt-6 font-[family-name:var(--font-cormorant)] text-5xl leading-tight font-semibold md:text-7xl">
             Teknologi untuk momen yang bermakna.
           </h1>
           <p className="mt-6 max-w-2xl text-base leading-8 text-[#70685d] md:text-lg">
-            Nusantara Wedding adalah platform undangan pernikahan digital yang membantu pasangan merancang undangan,
+            Satu Moment adalah platform undangan pernikahan digital yang membantu pasangan merancang undangan,
             membagikannya kepada keluarga dan teman, serta mengelola informasi acara dalam satu pengalaman yang mudah digunakan.
           </p>
           <p className="mt-4 max-w-2xl text-base leading-8 text-[#70685d] md:text-lg">
@@ -83,7 +83,7 @@ export default function AboutPage() {
       </section>
 
       <footer className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-8 text-sm text-[#756e63] md:px-10">
-        <p>Nusantara Wedding · Undangan digital untuk cerita yang istimewa.</p>
+        <p>Satu Moment · Undangan digital untuk cerita yang istimewa.</p>
         <Link href="/#paket" className="font-semibold text-[#9b4e3f] transition hover:text-[#7c3d34]">Lihat paket</Link>
       </footer>
     </main>

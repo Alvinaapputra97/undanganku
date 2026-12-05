@@ -10,7 +10,7 @@ type ChatMessage = {
 
 const initialMessage: ChatMessage = {
   role: "assistant",
-  content: "Halo! Saya bisa membantu menjawab pertanyaan tentang undangan, tema, dan paket Nusantara Wedding.",
+  content: "Halo! Saya bisa membantu menjawab pertanyaan tentang undangan, tema, dan paket Satu Moment.",
 };
 
 export default function PublicChatAssistant() {

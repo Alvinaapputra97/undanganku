@@ -116,7 +116,7 @@ async function AdminDashboardContent() {
       <main className="mx-auto max-w-7xl px-5 py-8">
         <header className="mb-6">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#9b4e3f]">Ringkasan admin</p>
-          <h1 className="mt-1 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Dashboard Nusantara Wedding</h1>
+          <h1 className="mt-1 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Dashboard Satu Moment</h1>
           <p className="mt-2 text-sm text-[#756e63]">Pantau pelanggan, paket, transaksi, dan undangan dari satu tempat.</p>
         </header>
 

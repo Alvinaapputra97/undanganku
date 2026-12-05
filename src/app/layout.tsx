@@ -17,7 +17,7 @@ const cormorant = Cormorant_Garamond({
 });
 
 export const metadata: Metadata = {
-  title: "Nusantara Wedding",
+  title: "Satu Moment",
   description: "Platform undangan pernikahan digital bergaya Nusantara.",
 };
 

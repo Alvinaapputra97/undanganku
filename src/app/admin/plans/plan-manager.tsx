@@ -282,14 +282,21 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-[#827866]">Diskon berlaku otomatis saat checkout pada periode yang ditentukan.</p>
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    disabled={!plan.isActive || savingId === plan.id || deactivatingId === plan.id}
-                    onClick={() => void deactivatePlan(plan)}
-                    className="rounded-full border border-[#b45a4d] px-5 py-2.5 text-sm font-semibold text-[#9b4e3f] disabled:opacity-60"
-                  >
-                    {deactivatingId === plan.id ? "Menonaktifkan..." : "Nonaktifkan paket"}
-                  </Button>
+                  {plan.isActive ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={savingId === plan.id || deactivatingId === plan.id}
+                      onClick={() => void deactivatePlan(plan)}
+                      className="rounded-full border-[#9b4e3f] bg-white px-5 py-2.5 text-sm font-semibold text-[#7c3d34] hover:bg-[#fbf8f2] disabled:border-[#d8d1c5] disabled:bg-[#f5f2ec] disabled:text-[#514940] disabled:opacity-100"
+                    >
+                      {deactivatingId === plan.id ? "Menonaktifkan..." : "Nonaktifkan paket"}
+                    </Button>
+                  ) : (
+                    <span role="status" className="inline-flex items-center rounded-full border border-[#d8d1c5] bg-[#f5f2ec] px-5 py-2.5 text-sm font-semibold text-[#514940]">
+                      Paket nonaktif
+                    </span>
+                  )}
                   <Button
                     type="button"
                     disabled={savingId === plan.id || deactivatingId === plan.id}

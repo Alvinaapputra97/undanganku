@@ -46,7 +46,7 @@ async function HomeContent() {
             <Heart className="size-4 fill-[#9b4e3f] text-[#9b4e3f]" />
           </span>
           <span className="font-[family-name:var(--font-cormorant)] text-xl font-semibold tracking-wide">
-            Nusantara Wedding
+            Satu Moment
           </span>
         </Link>
         <div className="hidden items-center gap-8 text-sm text-[#675d51] md:flex">
@@ -164,7 +164,7 @@ async function HomeContent() {
         <PublicPricingSection />
       </Suspense>
       <footer className="border-t border-[#dfd5c4] bg-white/60 px-6 py-8 text-center text-sm text-[#756e63]">
-        Nusantara Wedding · Undangan digital untuk cerita yang istimewa.
+        Satu Moment · Undangan digital untuk cerita yang istimewa.
         <Link href="/tentang-kami" className="ml-2 font-semibold text-[#9b4e3f]">Tentang kami</Link>
       </footer>
       <PublicChatAssistant />

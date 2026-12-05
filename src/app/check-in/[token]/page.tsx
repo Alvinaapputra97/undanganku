@@ -7,7 +7,7 @@ import { guestCheckIns, guests, invitations } from "@/lib/db/schema";
 import CheckInForm from "./check-in-form";
 
 export const metadata = {
-  title: "Check-in Tamu · Nusantara Wedding",
+  title: "Check-in Tamu · Satu Moment",
   robots: { index: false, follow: false },
 };
 

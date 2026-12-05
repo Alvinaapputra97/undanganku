@@ -75,9 +75,9 @@ export async function POST(request: Request) {
   try {
     await sendAuthEmail({
       to: email,
-      subject: "Reset password Nusantara Wedding",
+      subject: "Reset password Satu Moment",
       html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#2d261f"><p>Gunakan tautan berikut untuk membuat kata sandi baru:</p><p><a href="${resetUrl.toString()}">Reset password</a></p><p>Tautan berlaku 30 menit. Jika Anda tidak meminta reset, abaikan email ini.</p></div>`,
-      text: `Reset password Nusantara Wedding: ${resetUrl.toString()}. Tautan berlaku 30 menit.`,
+      text: `Reset password Satu Moment: ${resetUrl.toString()}. Tautan berlaku 30 menit.`,
     });
   } catch (error) {
     await db.delete(passwordResetTokens)

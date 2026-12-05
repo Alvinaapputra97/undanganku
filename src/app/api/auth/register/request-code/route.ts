@@ -89,9 +89,9 @@ export async function POST(request: Request) {
   try {
     await sendAuthEmail({
       to: email,
-      subject: "Verifikasi pendaftaran Nusantara Wedding",
+      subject: "Verifikasi pendaftaran Satu Moment",
       html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#2d261f"><p>Gunakan kode berikut untuk menyelesaikan pendaftaran:</p><p style="font-size:32px;letter-spacing:8px;font-weight:bold">${code}</p><p>Kode berlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.</p></div>`,
-      text: `Kode verifikasi pendaftaran Nusantara Wedding: ${code}. Kode berlaku 10 menit. Jangan bagikan kode ini kepada siapa pun.`,
+      text: `Kode verifikasi pendaftaran Satu Moment: ${code}. Kode berlaku 10 menit. Jangan bagikan kode ini kepada siapa pun.`,
     });
   } catch (error) {
     await db.delete(emailRegistrationCodes)

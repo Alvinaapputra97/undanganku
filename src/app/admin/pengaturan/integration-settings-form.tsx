@@ -198,7 +198,7 @@ export default function IntegrationSettingsForm({
                 <Input
                   value={settings.email.senderName}
                   onChange={(event) => setSettings({ ...settings, email: { ...settings.email, senderName: event.target.value } })}
-                  placeholder="Nusantara Wedding"
+                  placeholder="Satu Moment"
                   className={inputClass}
                 />
               </label>
@@ -228,7 +228,7 @@ export default function IntegrationSettingsForm({
               <label className={labelClass}>Port<Input className={inputClass} type="number" min="1" max="65535" value={settings.email.port} onChange={(event) => setSettings({ ...settings, email: { ...settings.email, port: Number(event.target.value) } })} /></label>
               <label className={labelClass}>Username<Input className={inputClass} value={settings.email.user} onChange={(event) => setSettings({ ...settings, email: { ...settings.email, user: event.target.value } })} autoComplete="username" /></label>
               <label className={labelClass}>Password SMTP<Input className={inputClass} type="password" value={emailPassword} onChange={(event) => setEmailPassword(event.target.value)} placeholder={settings.email.hasPassword ? "Tersimpan; kosongkan untuk mempertahankan" : "Masukkan password SMTP"} autoComplete="new-password" disabled={clearEmailPassword} /></label>
-              <label className={labelClass}>Alamat pengirim<Input className={inputClass} value={settings.email.from} onChange={(event) => setSettings({ ...settings, email: { ...settings.email, from: event.target.value } })} placeholder="Nusantara Wedding <noreply@example.com>" /></label>
+              <label className={labelClass}>Alamat pengirim<Input className={inputClass} value={settings.email.from} onChange={(event) => setSettings({ ...settings, email: { ...settings.email, from: event.target.value } })} placeholder="Satu Moment <noreply@example.com>" /></label>
               <label className="flex items-center gap-2 self-end pb-3 text-sm text-[#4c4438]">
                 <input type="checkbox" className={checkboxClass} checked={settings.email.secure} onChange={(event) => setSettings({ ...settings, email: { ...settings.email, secure: event.target.checked } })} />
                 Gunakan koneksi TLS langsung (umumnya port 465)

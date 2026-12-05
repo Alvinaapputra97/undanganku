@@ -56,7 +56,7 @@ function parseSender(configured: string) {
   const match = configured.match(/^\s*(.*?)\s*<([^<>]+)>\s*$/);
   return {
     email: match?.[2]?.trim() ?? configured.trim(),
-    name: match?.[1]?.trim() || "Nusantara Wedding",
+    name: match?.[1]?.trim() || "Satu Moment",
   };
 }
 

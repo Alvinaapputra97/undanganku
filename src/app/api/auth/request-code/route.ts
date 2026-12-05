@@ -61,9 +61,9 @@ export async function POST(request: Request) {
   try {
     await sendAuthEmail({
       to: email,
-      subject: "Kode masuk Nusantara Wedding",
-      html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#2d261f"><p>Gunakan kode berikut untuk masuk ke Nusantara Wedding:</p><p style="font-size:32px;letter-spacing:8px;font-weight:bold">${code}</p><p>Kode berlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.</p></div>`,
-      text: `Kode masuk Nusantara Wedding: ${code}. Kode berlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.`,
+      subject: "Kode masuk Satu Moment",
+      html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;color:#2d261f"><p>Gunakan kode berikut untuk masuk ke Satu Moment:</p><p style="font-size:32px;letter-spacing:8px;font-weight:bold">${code}</p><p>Kode berlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.</p></div>`,
+      text: `Kode masuk Satu Moment: ${code}. Kode berlaku selama 10 menit. Jangan bagikan kode ini kepada siapa pun.`,
     });
   } catch (error) {
     await db.delete(emailLoginCodes)
