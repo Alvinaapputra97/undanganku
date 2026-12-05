@@ -2,6 +2,7 @@
 
 import { sessionFetch } from "@/lib/session-fetch";
 import { Button } from "@/components/ui/button";
+import FeedbackDialog from "@/components/feedback-dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useRouter } from "next/navigation";
@@ -55,19 +56,16 @@ function toDraft(plan: Plan): PlanDraft {
 export default function PlanManager({ plans }: { plans: Plan[] }) {
   const router = useRouter();
   const [createPending, setCreatePending] = useState(false);
-  const [createError, setCreateError] = useState("");
-  const [createNotice, setCreateNotice] = useState("");
   const [drafts, setDrafts] = useState(
     Object.fromEntries(plans.map((plan) => [plan.id, toDraft(plan)])),
   );
-  const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
+  const [dialog, setDialog] = useState<{ title: string; message: string } | null>(null);
   const [savingId, setSavingId] = useState("");
+  const [deactivatingId, setDeactivatingId] = useState("");
 
   async function createPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setCreateError("");
-    setCreateNotice("");
+    setDialog(null);
     setCreatePending(true);
     const form = event.currentTarget;
     const formData = new FormData(form);
@@ -97,22 +95,35 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
         }
       }
       if (!response.ok) throw new Error(result.error ?? `Paket gagal dibuat (HTTP ${response.status}).`);
-      setCreateNotice("Paket baru berhasil dibuat.");
+      setDialog({ title: "Paket berhasil dibuat", message: "Paket baru berhasil dibuat." });
       form.reset();
       router.refresh();
     } catch (createPlanError) {
-      setCreateError(createPlanError instanceof Error ? createPlanError.message : "Paket gagal dibuat.");
+      setDialog({
+        title: "Paket gagal dibuat",
+        message: createPlanError instanceof Error ? createPlanError.message : "Paket gagal dibuat.",
+      });
     } finally {
       setCreatePending(false);
     }
   }
 
   async function savePlan(plan: Plan) {
-    setNotice("");
-    setError("");
+    setDialog(null);
+    const draft = drafts[plan.id];
+    if (draft.discountType === "PERCENT" && Number(draft.discountValue) > 99) {
+      setDialog({
+        title: "Periksa nilai diskon",
+        message: "Diskon persentase maksimal 99%. Untuk potongan Rp10.000, pilih Potongan nominal (IDR).",
+      });
+      return;
+    }
+    if (draft.discountType === "FIXED" && Number(draft.discountValue) >= Number(draft.price)) {
+      setDialog({ title: "Periksa nilai diskon", message: "Diskon nominal harus lebih kecil daripada harga paket." });
+      return;
+    }
     setSavingId(plan.id);
     try {
-      const draft = drafts[plan.id];
       const response = await sessionFetch(`/api/admin/plans/${plan.id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
@@ -129,12 +140,42 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
       const body = await response.text();
       const result = body ? JSON.parse(body) as { error?: string } : {};
       if (!response.ok) throw new Error(result.error ?? "Plan gagal diperbarui.");
-      setNotice(`${plan.name} berhasil diperbarui.`);
+      setDialog({ title: "Perubahan tersimpan", message: `${plan.name} berhasil diperbarui.` });
       router.refresh();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Plan gagal diperbarui.");
+      setDialog({
+        title: "Perubahan gagal disimpan",
+        message: saveError instanceof Error ? saveError.message : "Plan gagal diperbarui.",
+      });
     } finally {
       setSavingId("");
+    }
+  }
+
+  async function deactivatePlan(plan: Plan) {
+    if (!plan.isActive) return;
+    if (!window.confirm(`Nonaktifkan paket ${plan.name}? Paket tidak akan tersedia untuk pilihan baru.`)) return;
+    setDialog(null);
+    setDeactivatingId(plan.id);
+    try {
+      const response = await sessionFetch(`/api/admin/plans/${plan.id}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ isActive: false }),
+      });
+      const body = await response.text();
+      const result = body ? JSON.parse(body) as { error?: string } : {};
+      if (!response.ok) throw new Error(result.error ?? "Paket gagal dinonaktifkan.");
+      setDrafts((current) => ({ ...current, [plan.id]: { ...current[plan.id], isActive: false } }));
+      setDialog({ title: "Paket dinonaktifkan", message: `${plan.name} berhasil dinonaktifkan.` });
+      router.refresh();
+    } catch (deactivateError) {
+      setDialog({
+        title: "Paket gagal dinonaktifkan",
+        message: deactivateError instanceof Error ? deactivateError.message : "Paket gagal dinonaktifkan.",
+      });
+    } finally {
+      setDeactivatingId("");
     }
   }
 
@@ -143,8 +184,6 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
       <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#9b4e3f]">Master plan</p>
       <h1 className="mt-1 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Paket dan harga</h1>
       <p className="mt-2 text-sm text-[#756e63]">Atur harga, diskon persentase/nominal, dan periode promo untuk paket 100, 200, atau 500 tamu.</p>
-      {notice && <p role="status" className="mt-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
-      {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       <form onSubmit={createPlan} className="mt-6 rounded-3xl border border-[#dfd5c4] bg-white p-5">
         <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Buat paket baru</h2>
         <p className="mt-1 text-xs text-[#827866]">Paket akan tampil ke pelanggan jika diaktifkan dan harganya lebih dari Rp0.</p>
@@ -176,8 +215,6 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
             Langsung aktifkan
           </label>
         </div>
-        {createError && <p role="alert" className="mt-3 text-sm text-red-700">{createError}</p>}
-        {createNotice && <p role="status" className="mt-3 text-sm text-green-800">{createNotice}</p>}
         <Button disabled={createPending} className="mt-4 rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
           {createPending ? "Membuat paket..." : "Buat paket"}
         </Button>
@@ -231,6 +268,9 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
                 </label>
                 <label className="block text-sm">Nilai diskon
                   <Input type="number" min={1} max={draft.discountType === "PERCENT" ? 99 : 1_000_000_000} step={draft.discountType === "PERCENT" ? 1 : 1000} disabled={!draft.discountType} value={draft.discountValue} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, discountValue: event.target.value } }))} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5 disabled:bg-[#f1eee8]" />
+                  {draft.discountType === "PERCENT" && (
+                    <span className="mt-1 block text-xs text-[#827866]">Maksimal 99%. Untuk potongan rupiah, pilih Potongan nominal (IDR).</span>
+                  )}
                 </label>
                 <label className="block text-sm">Promo mulai (opsional)
                   <Input type="datetime-local" value={draft.discountStartsAt} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, discountStartsAt: event.target.value } }))} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3 py-2.5" />
@@ -241,14 +281,36 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs text-[#827866]">Diskon berlaku otomatis saat checkout pada periode yang ditentukan.</p>
-                <Button disabled={savingId === plan.id} onClick={() => savePlan(plan)} className="rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
-                  {savingId === plan.id ? "Menyimpan..." : "Simpan perubahan"}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    disabled={!plan.isActive || savingId === plan.id || deactivatingId === plan.id}
+                    onClick={() => void deactivatePlan(plan)}
+                    className="rounded-full border border-[#b45a4d] px-5 py-2.5 text-sm font-semibold text-[#9b4e3f] disabled:opacity-60"
+                  >
+                    {deactivatingId === plan.id ? "Menonaktifkan..." : "Nonaktifkan paket"}
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={savingId === plan.id || deactivatingId === plan.id}
+                    onClick={() => void savePlan(plan)}
+                    className="rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                  >
+                    {savingId === plan.id ? "Menyimpan..." : "Simpan perubahan"}
+                  </Button>
+                </div>
               </div>
             </section>
           );
         })}
       </div>
+      {dialog && (
+        <FeedbackDialog
+          title={dialog.title}
+          message={dialog.message}
+          onClose={() => setDialog(null)}
+        />
+      )}
     </main>
   );
 }

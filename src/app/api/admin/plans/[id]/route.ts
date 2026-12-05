@@ -27,6 +27,8 @@ const planSchema = z.object({
   }
 });
 
+const activeStatusSchema = z.object({ isActive: z.boolean() }).strict();
+
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -45,6 +47,34 @@ export async function PATCH(
   } catch {
     return Response.json({ error: "Data plan tidak valid." }, { status: 400 });
   }
+
+  const activeStatus = activeStatusSchema.safeParse(payload);
+  if (activeStatus.success) {
+    const { id } = await params;
+    try {
+      const plan = await db.transaction(async (tx) => {
+        const [updated] = await tx.update(subscriptionPlans)
+          .set({ isActive: activeStatus.data.isActive })
+          .where(eq(subscriptionPlans.id, id))
+          .returning({ id: subscriptionPlans.id });
+        if (updated) {
+          await tx.insert(auditLogs).values({
+            actorId: admin.id,
+            action: activeStatus.data.isActive ? "ACTIVATE" : "DEACTIVATE",
+            entity: "PLAN",
+            entityId: updated.id,
+          });
+        }
+        return updated;
+      });
+      if (!plan) return Response.json({ error: "Plan tidak ditemukan." }, { status: 404 });
+      return Response.json({ ok: true });
+    } catch (error) {
+      console.error("Could not update subscription plan status:", error);
+      return Response.json({ error: "Status plan gagal diperbarui." }, { status: 500 });
+    }
+  }
+
   const parsed = planSchema.safeParse(payload);
   if (!parsed.success) {
     return Response.json({ error: parsed.error.issues[0]?.message ?? "Data plan tidak valid." }, { status: 400 });
