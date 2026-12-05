@@ -60,6 +60,7 @@ export type InvitationTemplateData = {
     id: string;
     name: string;
     startsAt: string;
+    endsAt: string | null;
     venueName: string | null;
     address: string | null;
     mapsUrl: string | null;
@@ -109,6 +110,31 @@ function formatDateTime(value: string) {
     timeStyle: "short",
     timeZone: "Asia/Jakarta",
   }).format(new Date(value));
+}
+
+function formatEventDateTime(startsAt: string, endsAt: string | null) {
+  const dateFormatter = new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "full",
+    timeZone: "Asia/Jakarta",
+  });
+  const timeFormatter = new Intl.DateTimeFormat("id-ID", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "Asia/Jakarta",
+  });
+  const startDate = dateFormatter.format(new Date(startsAt));
+  const startTime = timeFormatter.format(new Date(startsAt));
+
+  if (!endsAt) return `${formatDateTime(startsAt)} WIB`;
+
+  const endDate = dateFormatter.format(new Date(endsAt));
+  const endTime = timeFormatter.format(new Date(endsAt));
+  const endTimeLabel = endDate === startDate
+    ? endTime
+    : `${endDate} pukul ${endTime}`;
+
+  return `${startDate} pukul ${startTime} - ${endTimeLabel} WIB`;
 }
 
 function familyLine(role: "Putra" | "Putri", father: string | null, mother: string | null) {
@@ -542,7 +568,7 @@ export default function InvitationTemplate({
                   >
                     <CalendarDays aria-hidden="true" />
                     <h3>{event.name}</h3>
-                    <p><Clock3 size={14} />{formatDateTime(event.startsAt)} WIB</p>
+                    <p><Clock3 size={14} />{formatEventDateTime(event.startsAt, event.endsAt)}</p>
                     {event.venueName && <p><MapPin size={14} />{event.venueName}</p>}
                     {event.address && <p className={styles.eventAddress}>{event.address}</p>}
                     {event.mapsUrl && (

@@ -669,6 +669,7 @@ export default function InvitationEditor({
       id: event.id,
       name: event.name,
       startsAt: toIso(event.startsAt) ?? invitation.createdAt,
+      endsAt: toIso(event.endsAt),
       venueName: event.venueName || null,
       address: event.address || null,
       mapsUrl: event.mapsUrl || null,
@@ -859,7 +860,7 @@ export default function InvitationEditor({
                 />
                 <span>Hapus background cover otomatis saat upload. Diproses di browser; upload ulang foto lama untuk menerapkannya.</span>
               </label>
-              {coverPhotoUrl && <div className="relative mt-3 aspect-[2/1] overflow-hidden rounded-2xl"><Image src={coverPhotoUrl} alt="Foto cover undangan" fill unoptimized className="object-cover" /></div>}
+              {coverPhotoUrl && <div className="relative mt-3 aspect-[2/1] overflow-hidden rounded-2xl bg-[#f7f0e5]"><Image src={coverPhotoUrl} alt="Foto cover undangan" fill unoptimized className="object-contain" /></div>}
               {coverPhotoUrl && <Button type="button" variant="destructive" disabled={pending} onClick={() => void removeCover()} className="mt-2 rounded-full px-3 py-1.5 text-xs font-semibold">Hapus foto cover</Button>}
               <label className="mt-4 block text-sm">Pesan pembuka di sampul<Textarea value={openingMessage} onChange={(event) => setOpeningMessage(event.target.value)} maxLength={2000} rows={3} placeholder="Contoh: Dengan penuh rasa syukur, kami mengundang Anda untuk hadir di hari bahagia kami." className={fieldClass} /></label>
               <label className="mt-4 block text-sm">Pilih musik

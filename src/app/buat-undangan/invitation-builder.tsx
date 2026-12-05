@@ -277,6 +277,9 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
         id: event.id,
         name: event.type,
         startsAt: new Date(`${event.date}T${event.startsAt || "00:00"}:00+07:00`).toISOString(),
+        endsAt: event.endsAt
+          ? new Date(`${event.date}T${event.endsAt}:00+07:00`).toISOString()
+          : null,
         venueName: event.venue || null,
         address: event.address || null,
         mapsUrl: safeMapUrl(event.mapsUrl) ?? null,

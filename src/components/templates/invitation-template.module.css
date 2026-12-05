@@ -41,7 +41,8 @@
 
 .coverImage {
   z-index: 0;
-  object-fit: cover;
+  background: var(--background);
+  object-fit: contain;
 }
 
 .coverShade {

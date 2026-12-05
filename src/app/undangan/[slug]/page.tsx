@@ -199,6 +199,7 @@ async function PublishedInvitation({
       id: event.id,
       name: event.name,
       startsAt: event.startsAt.toISOString(),
+      endsAt: event.endsAt?.toISOString() ?? null,
       venueName: event.venueName,
       address: event.address,
       mapsUrl: safeHttpUrl(event.mapsUrl),
