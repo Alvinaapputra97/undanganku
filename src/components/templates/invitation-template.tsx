@@ -417,16 +417,15 @@ export default function InvitationTemplate({
   async function openInvitation() {
     if (isOpening) return;
     const shouldAnimateOpening = isPremium
+      && !embedded
       && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setOpened(true);
     if (shouldAnimateOpening) {
       setIsOpening(true);
       openingTimer.current = window.setTimeout(() => {
-        setOpened(true);
         setIsOpening(false);
         openingTimer.current = null;
-      }, 680);
-    } else {
-      setOpened(true);
+      }, 2_500);
     }
     const audio = audioRef.current;
     if (!audio || !audio.paused || musicPausedByUser) return;
@@ -451,7 +450,6 @@ export default function InvitationTemplate({
       className={`${styles.invite} ${theme.layout === "modern" ? styles.modern : ""} ${isPremium ? styles.premium : ""} ${adatKey ? "wi-root" : ""}`}
       data-adat={adatKey}
       data-premium-motion-scope={isPremium ? motionScopeId : undefined}
-      data-premium-opening={isOpening ? "true" : undefined}
       style={style}
     >
       {invitation.musicUrl && (
@@ -469,10 +467,17 @@ export default function InvitationTemplate({
         />
       )}
 
+      {isPremium && isOpening && (
+        <div className={styles.premiumGate} aria-hidden="true">
+          <div className={`${styles.premiumGateHalf} ${styles.premiumGateHalfLeft}`} />
+          <div className={`${styles.premiumGateHalf} ${styles.premiumGateHalfRight}`} />
+          <span className={styles.premiumGateTitle}>{bride} &amp; {groom}</span>
+        </div>
+      )}
+
       {!opened ? (
         <section
           className={styles.cover}
-          data-opening={isOpening ? "true" : undefined}
           data-cover-draggable={onCoverImagePositionChange ? "true" : undefined}
         >
           <div
@@ -498,6 +503,17 @@ export default function InvitationTemplate({
               style={{ objectPosition: `${coverImagePositionX}% ${coverImagePositionY}%` }}
             />
           </div>
+          {isPremium && (
+            <div className={styles.premiumCoverScene} aria-hidden="true">
+              <div className={styles.premiumCoverFoliage} />
+              <div className={styles.premiumCoverWater} />
+              <div className={styles.premiumParticles}>
+                {Array.from({ length: 18 }, (_, index) => <span key={index} />)}
+              </div>
+              <span className={`${styles.premiumCoverButterfly} ${styles.premiumCoverButterflyOne}`} />
+              <span className={`${styles.premiumCoverButterfly} ${styles.premiumCoverButterflyTwo}`} />
+            </div>
+          )}
           <div className={styles.coverShade} />
           <div className={styles.coverInner}>
             <Heart className={styles.coverHeart} aria-hidden="true" />
@@ -522,6 +538,17 @@ export default function InvitationTemplate({
           </nav>
 
           <section className={styles.hero} data-premium-reveal={isPremium ? "" : undefined}>
+            {isPremium && (
+              <>
+                <div className={styles.premiumGlow} aria-hidden="true" />
+                <div className={`${styles.premiumBand} ${styles.premiumBandTop}`} aria-hidden="true" />
+                <div className={`${styles.premiumBand} ${styles.premiumBandBottom}`} aria-hidden="true" />
+                <div className={styles.premiumParticles} aria-hidden="true">
+                  {Array.from({ length: 18 }, (_, index) => <span key={index} />)}
+                </div>
+                {adatKey && <div className={styles.premiumOrnament} aria-hidden="true" />}
+              </>
+            )}
             <p className={styles.eyebrow}>You are invited to celebrate</p>
             <h1>{bride}<i> &amp; </i>{groom}</h1>
             <p className={styles.muted}>
