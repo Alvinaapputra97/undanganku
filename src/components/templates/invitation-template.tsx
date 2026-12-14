@@ -830,6 +830,7 @@ export default function InvitationTemplate({
             <h2>{bride} &amp; {groom}</h2>
             <p>Terima kasih atas doa dan kehadiran Anda.</p>
             <small>Made with love · {theme.name}</small>
+            <small className={styles.copyright}>© SatuMoment</small>
           </footer>
         </>
       )}

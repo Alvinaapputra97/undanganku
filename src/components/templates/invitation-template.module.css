@@ -779,6 +779,11 @@
   font-size: 9px;
 }
 
+.footer .copyright {
+  display: block;
+  margin-top: 8px;
+}
+
 .musicButton {
   position: fixed;
   z-index: 20;
