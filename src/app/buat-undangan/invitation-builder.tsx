@@ -17,6 +17,7 @@ import {
 import type { WeddingTheme } from "@/lib/themes";
 import InvitationTemplate, { type InvitationTemplateData } from "@/components/templates/invitation-template";
 import { resolveStarterTemplate } from "@/lib/starter-templates";
+import { findLastEventWithLocation } from "@/lib/event-location";
 
 type EventDraft = {
   id: string;
@@ -197,20 +198,20 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
   }
 
   function addEvent() {
-    if (events.length >= 4) return;
-    setEvents((current) => [
-      ...current,
-      {
+    setEvents((current) => {
+      if (current.length >= 4) return current;
+      const previousLocation = findLastEventWithLocation(current);
+      return [...current, {
         id: `event-${crypto.randomUUID()}`,
         type: "Acara Adat",
         date: "",
         startsAt: "",
         endsAt: "",
-        venue: "",
-        address: "",
-        mapsUrl: "",
-      },
-    ]);
+        venue: previousLocation?.venue ?? "",
+        address: previousLocation?.address ?? "",
+        mapsUrl: previousLocation?.mapsUrl ?? "",
+      }];
+    });
   }
 
   function addStory() {

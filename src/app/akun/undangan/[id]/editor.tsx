@@ -18,6 +18,7 @@ import { resolveStarterTemplate, starterTemplates } from "@/lib/starter-template
 import type { InvitationPhotoKind } from "@/lib/invitation-media";
 import type { MediaStorageProvider } from "@/lib/media-storage-types";
 import { isYouTubeUrl } from "@/lib/youtube";
+import { findLastEventWithLocation } from "@/lib/event-location";
 import { ADAT_CONTENT, adatKeys, adatLabels, type AdatKey } from "@/lib/adat-content";
 import type { InvitationDesignType } from "@/lib/invitation-design";
 
@@ -296,6 +297,22 @@ export default function InvitationEditor({
 
   function updateEvent(id: string, field: keyof EventDraft, value: string) {
     setEvents((current) => current.map((event) => event.id === id ? { ...event, [field]: value } : event));
+  }
+
+  function addEvent() {
+    setEvents((current) => {
+      if (current.length >= 4) return current;
+      const previousLocation = findLastEventWithLocation(current);
+      return [...current, {
+        id: crypto.randomUUID(),
+        name: "Resepsi",
+        startsAt: "",
+        endsAt: "",
+        venueName: previousLocation?.venueName ?? "",
+        address: previousLocation?.address ?? "",
+        mapsUrl: previousLocation?.mapsUrl ?? "",
+      }];
+    });
   }
 
   async function uploadFile(file: File) {
@@ -898,7 +915,7 @@ export default function InvitationEditor({
             </section>
 
             <section id="acara-lokasi" className="scroll-mt-24 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
-              <div className="flex items-center justify-between gap-3"><h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Acara &amp; lokasi</h2><Button type="button" variant="outline" disabled={events.length >= 4} onClick={() => setEvents((current) => [...current, { id: crypto.randomUUID(), name: "Resepsi", startsAt: "", endsAt: "", venueName: "", address: "", mapsUrl: "" }])} className="rounded-full border-[#d7cbb7] bg-white px-3 py-2 text-xs font-semibold text-[#514940] disabled:opacity-50">Tambah acara</Button></div>
+              <div className="flex items-center justify-between gap-3"><h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Acara &amp; lokasi</h2><Button type="button" variant="outline" disabled={events.length >= 4} onClick={addEvent} className="rounded-full border-[#d7cbb7] bg-white px-3 py-2 text-xs font-semibold text-[#514940] disabled:opacity-50">Tambah acara</Button></div>
               <div className="mt-4 space-y-4">
                 {events.map((event, index) => (
                   <fieldset key={event.id} className="rounded-2xl border border-[#ece5d9] bg-[#fdfbf7] p-4">
