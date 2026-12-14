@@ -25,7 +25,7 @@ export default async function PublicPricingSection() {
           eq(subscriptions.isActive, true),
           gt(subscriptions.endsAt, now),
         ),
-        with: { plan: { columns: { name: true } } },
+        with: { plan: { columns: { name: true, designType: true } } },
         orderBy: [desc(subscriptions.endsAt)],
       })
     : null;
@@ -48,6 +48,7 @@ export default async function PublicPricingSection() {
       interval: plan.interval,
       guestLimit: plan.guestLimit,
       invitationLimit: plan.invitationLimit,
+      designType: plan.designType,
       effectivePrice: pricing.price,
       discountActive: pricing.discountActive,
       originalPrice: pricing.originalPrice,
@@ -77,6 +78,9 @@ export default async function PublicPricingSection() {
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#52644b]">Paket sudah aktif</p>
               <p className="mt-1 font-[family-name:var(--font-cormorant)] text-2xl font-semibold text-[#334c2c]">{activeSubscription.plan.name}</p>
               <p className="mt-1 text-sm text-[#52644b]">Lanjutkan langsung ke pengisian undangan tanpa memilih paket lagi.</p>
+              <p className="mt-1 text-sm font-semibold text-[#385a70]">
+                Tampilan undangan: {activeSubscription.plan.designType === "PREMIUM" ? "Premium" : "Original"}
+              </p>
             </div>
             <Link href="/akun" className="rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white">
               Isi undangan

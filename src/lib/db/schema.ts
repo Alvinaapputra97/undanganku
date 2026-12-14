@@ -14,6 +14,7 @@ import {
   unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import type { InvitationDesignType } from "@/lib/invitation-design";
 
 const id = () => text("id").primaryKey().$defaultFn(() => randomUUID());
 const createdAt = () => timestamp("createdAt", { precision: 3 }).notNull().defaultNow();
@@ -450,6 +451,7 @@ export const subscriptionPlans = pgTable("subscription_plans", {
   interval: text("interval").notNull().default("MONTH"),
   guestLimit: integer("guestLimit").notNull().default(100),
   invitationLimit: integer("invitationLimit"),
+  designType: text("designType").$type<InvitationDesignType>().notNull().default("ORIGINAL"),
   discountType: text("discountType"),
   discountValue: integer("discountValue"),
   discountStartsAt: nullableTimestamp("discountStartsAt"),

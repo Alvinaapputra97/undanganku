@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, MapPin, Sparkles } from "lucide-react";
 import type { WeddingTheme } from "@/lib/themes";
+import type { InvitationDesignType } from "@/lib/invitation-design";
 
 const themesPerPage = 3;
 
@@ -16,6 +17,7 @@ function getDemoImage(theme: WeddingTheme) {
 
 export default function DemoThemeCarousel({ themes }: { themes: WeddingTheme[] }) {
   const [page, setPage] = useState(0);
+  const [designType, setDesignType] = useState<InvitationDesignType>("ORIGINAL");
   const pageCount = Math.ceil(themes.length / themesPerPage);
   const firstThemeIndex = page * themesPerPage;
   const visibleThemes = themes.slice(firstThemeIndex, firstThemeIndex + themesPerPage);
@@ -35,6 +37,21 @@ export default function DemoThemeCarousel({ themes }: { themes: WeddingTheme[] }
           Menampilkan {firstThemeIndex + 1}–{Math.min(firstThemeIndex + themesPerPage, themes.length)} dari {themes.length} desain
           <span className="ml-2 text-xs">· Halaman {page + 1} dari {pageCount}</span>
         </p>
+        <div role="group" aria-label="Versi demo undangan" className="inline-flex rounded-full border border-[#d7cbb7] bg-white p-1">
+          {(["ORIGINAL", "PREMIUM"] as const).map((version) => (
+            <button
+              key={version}
+              type="button"
+              onClick={() => setDesignType(version)}
+              aria-pressed={designType === version}
+              className={`rounded-full px-3 py-2 text-xs font-semibold transition ${
+                designType === version ? "bg-[#385a70] text-white" : "text-[#756e63] hover:bg-[#f5f2eb]"
+              }`}
+            >
+              {version === "PREMIUM" ? "Premium" : "Original"}
+            </button>
+          ))}
+        </div>
         {pageCount > 1 && (
           <div className="flex items-center gap-2">
             <button
@@ -79,10 +96,12 @@ export default function DemoThemeCarousel({ themes }: { themes: WeddingTheme[] }
               <div className="absolute inset-0 bg-gradient-to-br from-[#faf7f1]/85 via-[#f1e7d6]/75 to-[#f3e8e4]/85" />
               <div className="absolute left-5 top-5 z-20 flex items-center gap-1.5 rounded-full border border-white/80 bg-white/80 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#756e63] shadow-sm backdrop-blur">
                 <Sparkles aria-hidden="true" className="size-3 text-[#a88648]" />
-                Demo interaktif
+                Demo {designType === "PREMIUM" ? "Premium" : "Original"}
               </div>
               <div
-                className="relative z-10 h-[390px] w-[198px] rounded-[2.35rem] border-[7px] border-[#211e1b] bg-[#211e1b] p-[3px] shadow-[0_24px_42px_-18px_rgba(27,22,18,0.7)] transition duration-500 group-hover:-rotate-1 group-hover:scale-[1.025]"
+                className={`relative z-10 h-[390px] w-[198px] rounded-[2.35rem] border-[7px] ${
+                  designType === "PREMIUM" ? "border-[#385a70] bg-[#385a70]" : "border-[#211e1b] bg-[#211e1b]"
+                } p-[3px] shadow-[0_24px_42px_-18px_rgba(27,22,18,0.7)] transition duration-500 group-hover:-rotate-1 group-hover:scale-[1.025]`}
                 data-adat={theme.adatKey ?? undefined}
               >
                 <div className="relative h-full w-full overflow-hidden rounded-[1.8rem] bg-[#eee8de]">
@@ -99,16 +118,18 @@ export default function DemoThemeCarousel({ themes }: { themes: WeddingTheme[] }
                   <div className="absolute inset-x-0 top-0 flex justify-center pt-2">
                     <span className="h-4 w-16 rounded-full bg-[#211e1b]" />
                   </div>
-                  <div className="absolute inset-x-3 top-[22%] text-center text-white drop-shadow-md">
+                  <div className={`absolute inset-x-3 top-[22%] text-center drop-shadow-md ${designType === "PREMIUM" ? "text-[#fff9e9]" : "text-white"}`}>
                     <p className="text-[8px] uppercase tracking-[0.3em] text-white/85">The Wedding Of</p>
-                    <h3 className="mt-2 font-[family-name:var(--font-cormorant)] text-[25px] leading-[0.9] font-semibold">
+                    <h3 className={`mt-2 font-[family-name:var(--font-cormorant)] text-[25px] leading-[0.9] font-semibold ${designType === "PREMIUM" ? "text-[#f2ddb0]" : ""}`}>
                       Anissa <span className="block text-[20px]">&amp;</span> Hamzah
                     </h3>
                     <div className="mx-auto mt-3 h-px w-9 bg-white/75" />
                     <p className="mt-2 text-[8px] uppercase tracking-[0.2em]">Save The Date</p>
                     <p className="mt-1 text-[9px] font-medium">Sabtu, 12 Desember 2026</p>
                   </div>
-                  <div className="absolute inset-x-3 bottom-5 rounded-xl border border-white/35 bg-white/15 px-3 py-2 text-center text-white shadow-lg backdrop-blur-sm">
+                  <div className={`absolute inset-x-3 bottom-5 rounded-xl border px-3 py-2 text-center text-white shadow-lg backdrop-blur-sm ${
+                    designType === "PREMIUM" ? "border-[#e6d5aa]/70 bg-[#385a70]/65" : "border-white/35 bg-white/15"
+                  }`}>
                     <p className="text-[7px] uppercase tracking-[0.2em] text-white/80">Akad &amp; Resepsi</p>
                     <p className="mt-1 flex items-center justify-center gap-1 text-[8px] font-medium">
                       <MapPin aria-hidden="true" className="size-2.5" />
@@ -141,8 +162,10 @@ export default function DemoThemeCarousel({ themes }: { themes: WeddingTheme[] }
                 {theme.description || "Lihat contoh undangan digital dengan detail acara, galeri, dan konfirmasi kehadiran."}
               </p>
               <Link
-                href={`/preview?tema=${encodeURIComponent(theme.slug)}`}
-                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#9b4e3f] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#7c3d34] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#9b4e3f]"
+                href={`/preview?tema=${encodeURIComponent(theme.slug)}&versi=${designType}`}
+                className={`mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-semibold text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 ${
+                  designType === "PREMIUM" ? "bg-[#385a70] hover:bg-[#304d60] focus-visible:outline-[#385a70]" : "bg-[#9b4e3f] hover:bg-[#7c3d34] focus-visible:outline-[#9b4e3f]"
+                }`}
               >
                 Jelajahi demo
                 <ArrowUpRight aria-hidden="true" className="size-4" />

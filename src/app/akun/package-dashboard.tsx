@@ -20,6 +20,7 @@ type Plan = {
   interval: string;
   guestLimit: number;
   invitationLimit: number | null;
+  designType: "ORIGINAL" | "PREMIUM";
   effectivePrice?: number;
   originalPrice?: number;
   discountAmount?: number;
@@ -194,6 +195,9 @@ export default function PackageDashboard({
                   ? "Pembuatan undangan unlimited."
                   : `Maksimal ${activeSubscription.plan.invitationLimit} undangan.`}
               </p>
+              <p className="mt-1 text-sm font-semibold text-[#385a70]">
+                Tampilan undangan: {activeSubscription.plan.designType === "PREMIUM" ? "Premium" : "Original"}
+              </p>
               <p className="mt-2 text-xs text-[#52644b]">Paket sudah aktif dan tidak dapat diubah dari dashboard.</p>
             </section>
 
@@ -280,6 +284,9 @@ export default function PackageDashboard({
                       {plan.invitationLimit === null
                         ? "Undangan unlimited"
                         : `Maksimal ${plan.invitationLimit} undangan`}
+                    </p>
+                    <p className="mt-2 text-xs font-semibold text-[#385a70]">
+                      Desain {plan.designType === "PREMIUM" ? "Premium" : "Original"}
                     </p>
                     <p className="mt-2 text-2xl font-semibold">{formatPrice(plan.effectivePrice ?? plan.price, plan.currency)}</p>
                     {plan.discountActive && (

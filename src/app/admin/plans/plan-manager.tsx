@@ -14,6 +14,7 @@ type Plan = {
   guestLimit: number;
   invitationLimit: number | null;
   interval: string;
+  designType: "ORIGINAL" | "PREMIUM";
   price: number;
   currency: string;
   isActive: boolean;
@@ -27,6 +28,7 @@ type Plan = {
 type PlanDraft = {
   price: string;
   invitationLimit: string;
+  designType: "ORIGINAL" | "PREMIUM";
   isActive: boolean;
   discountType: "" | "PERCENT" | "FIXED";
   discountValue: string;
@@ -45,6 +47,7 @@ function toDraft(plan: Plan): PlanDraft {
   return {
     price: String(plan.price),
     invitationLimit: plan.invitationLimit === null ? "" : String(plan.invitationLimit),
+    designType: plan.designType,
     isActive: plan.isActive,
     discountType: plan.discountType === "PERCENT" || plan.discountType === "FIXED" ? plan.discountType : "",
     discountValue: plan.discountValue === null ? "" : String(plan.discountValue),
@@ -81,6 +84,7 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
           invitationLimit: String(formData.get("invitationLimit") ?? "").trim()
             ? Number(formData.get("invitationLimit"))
             : null,
+          designType: formData.get("designType"),
           price: Number(formData.get("price")),
           isActive: formData.get("isActive") === "on",
         }),
@@ -130,6 +134,7 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
         body: JSON.stringify({
           price: Number(draft.price),
           invitationLimit: draft.invitationLimit.trim() ? Number(draft.invitationLimit) : null,
+          designType: draft.designType,
           isActive: draft.isActive,
           discountType: draft.discountType || null,
           discountValue: draft.discountType ? Number(draft.discountValue) : null,
@@ -200,6 +205,12 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
               <option value="YEAR">Tahunan</option>
             </NativeSelect>
           </label>
+          <label className="block text-sm">Versi desain
+            <NativeSelect name="designType" defaultValue="ORIGINAL" className="mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3 py-2.5">
+              <option value="ORIGINAL">Original</option>
+              <option value="PREMIUM">Premium</option>
+            </NativeSelect>
+          </label>
           <label className="block text-sm">Batas undangan
             <Input name="invitationLimit" type="number" min={1} max={10000} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" placeholder="Kosong = unlimited" />
             <span className="mt-1 block text-xs text-[#827866]">Berlaku untuk paket bulanan maupun tahunan.</span>
@@ -232,6 +243,7 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
                 <p className="mt-1 text-xs text-[#827866]">
                   {plan.invitationLimit === null ? "Undangan unlimited" : `Maksimal ${plan.invitationLimit} undangan`}
                 </p>
+                <p className="mt-1 text-xs font-semibold text-[#756e63]">Desain {plan.designType === "PREMIUM" ? "Premium" : "Original"}</p>
                 {plan.description && <p className="mt-1 text-xs text-[#827866]">{plan.description}</p>}
                 </div>
                 <label className="block text-sm">Harga normal (IDR)
@@ -243,6 +255,16 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
                 </label>
               </div>
               <div className="mt-4 grid gap-3 rounded-2xl bg-[#fbf8f2] p-4 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="block text-sm">Versi desain
+                  <NativeSelect value={draft.designType} onChange={(event) => {
+                    const designType = event.target.value === "PREMIUM" ? "PREMIUM" : "ORIGINAL";
+                    setDrafts((current) => ({ ...current, [plan.id]: { ...draft, designType } }));
+                  }} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3 py-2.5">
+                    <option value="ORIGINAL">Original</option>
+                    <option value="PREMIUM">Premium</option>
+                  </NativeSelect>
+                  <span className="mt-1 block text-xs text-[#827866]">Menentukan tampilan semua undangan pelanggan pada paket ini.</span>
+                </label>
                 <label className="block text-sm">Batas undangan
                   <Input
                     type="number"

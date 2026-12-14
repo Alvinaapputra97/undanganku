@@ -18,6 +18,7 @@ import InvitationTemplate, { type InvitationTemplateData } from "@/components/te
 import { resolveStarterTemplate, starterTemplates } from "@/lib/starter-templates";
 import { isLocalMediaUrl } from "@/lib/media-storage-types";
 import { isYouTubeUrl } from "@/lib/youtube";
+import { getAccountInvitationDesignType } from "@/lib/account-auth";
 
 const invitationShareTitle = "Undangan Pernikahan";
 const invitationShareDescription = "Spesial mengundang untuk menghadiri acara pernikahan kami.";
@@ -126,6 +127,7 @@ async function PublishedInvitation({
   });
   if (!invitation) notFound();
 
+  const designType = await getAccountInvitationDesignType(invitation.ownerId);
   const template = invitation.theme
     ? resolveStarterTemplate(invitation.theme)
     : starterTemplates[0];
@@ -219,7 +221,7 @@ async function PublishedInvitation({
   };
 
   return (
-    <InvitationTemplate invitation={templateData} theme={template} />
+    <InvitationTemplate invitation={templateData} theme={template} designType={designType} />
   );
 }
 

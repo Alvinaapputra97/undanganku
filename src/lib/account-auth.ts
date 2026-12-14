@@ -5,7 +5,8 @@ import { cookies } from "next/headers";
 import { and, desc, eq, gt, lte } from "drizzle-orm";
 import { hashSessionToken } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
-import { sessions, subscriptions } from "@/lib/db/schema";
+import { sessions, subscriptionPlans, subscriptions } from "@/lib/db/schema";
+import { normalizeInvitationDesignType } from "@/lib/invitation-design";
 import { SESSION_IDLE_TIMEOUT_MS } from "@/lib/session-config";
 
 export const ACCOUNT_SESSION_COOKIE = "nusantara_customer_session";
@@ -98,6 +99,21 @@ export async function hasActiveAccountSubscription(userId: string) {
     ))
     .limit(1);
   return Boolean(subscription);
+}
+
+export async function getAccountInvitationDesignType(userId: string) {
+  // Keep the published invitation's design tied to its latest activated package after expiry.
+  const [subscription] = await db
+    .select({ designType: subscriptionPlans.designType })
+    .from(subscriptions)
+    .innerJoin(subscriptionPlans, eq(subscriptions.planId, subscriptionPlans.id))
+    .where(and(
+      eq(subscriptions.userId, userId),
+      eq(subscriptions.isActive, true),
+    ))
+    .orderBy(desc(subscriptions.endsAt))
+    .limit(1);
+  return normalizeInvitationDesignType(subscription?.designType);
 }
 
 export async function hasExpiredAccountSubscription(userId: string) {

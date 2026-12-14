@@ -7,6 +7,7 @@ import { auditLogs, subscriptionPlans } from "@/lib/db/schema";
 const planSchema = z.object({
   price: z.number().int().min(0).max(1_000_000_000),
   invitationLimit: z.number().int().min(1).max(10_000).nullable(),
+  designType: z.enum(["ORIGINAL", "PREMIUM"]),
   isActive: z.boolean(),
   discountType: z.enum(["PERCENT", "FIXED"]).nullable(),
   discountValue: z.number().int().min(1).max(1_000_000_000).nullable(),
@@ -101,6 +102,7 @@ export async function PATCH(
         isActive: subscriptionPlans.isActive,
         discountType: subscriptionPlans.discountType,
         discountValue: subscriptionPlans.discountValue,
+        designType: subscriptionPlans.designType,
       });
       if (updated) {
         await tx.insert(auditLogs).values({
@@ -113,6 +115,7 @@ export async function PATCH(
             isActive: updated.isActive,
             discountType: updated.discountType,
             discountValue: updated.discountValue,
+            designType: updated.designType,
           },
         });
       }

@@ -19,6 +19,7 @@ import type { InvitationPhotoKind } from "@/lib/invitation-media";
 import type { MediaStorageProvider } from "@/lib/media-storage-types";
 import { isYouTubeUrl } from "@/lib/youtube";
 import { ADAT_CONTENT, adatKeys, adatLabels, type AdatKey } from "@/lib/adat-content";
+import type { InvitationDesignType } from "@/lib/invitation-design";
 
 type ThemeOption = {
   id: string;
@@ -128,11 +129,13 @@ export default function InvitationEditor({
   themes,
   musicLibrary,
   mediaStorageProvider,
+  designType,
 }: {
   invitation: InvitationData;
   themes: ThemeOption[];
   musicLibrary: MusicOption[];
   mediaStorageProvider: MediaStorageProvider;
+  designType: InvitationDesignType;
 }) {
   const [title, setTitle] = useState(invitation.title);
   const [themeId, setThemeId] = useState(invitation.themeId ?? themes[0]?.id ?? "");
@@ -1162,7 +1165,9 @@ export default function InvitationEditor({
               <div className="flex items-center justify-between gap-3 border-b border-[#eee8de] p-4">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[0.15em] text-[#9b4e3f]">Preview langsung</p>
-                  <p className="mt-1 text-xs text-[#827866]">{selectedTheme?.name ?? "Tema belum dipilih"}</p>
+                  <p className="mt-1 text-xs text-[#827866]">
+                    {selectedTheme?.name ?? "Tema belum dipilih"} · Paket {designType === "PREMIUM" ? "Premium" : "Original"}
+                  </p>
                 </div>
                 {publishedUrl && (
                   <Link href={publishedUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 text-xs font-semibold text-[#9b4e3f] underline">
@@ -1174,6 +1179,7 @@ export default function InvitationEditor({
                 <InvitationTemplate
                   invitation={previewInvitation}
                   theme={previewTheme}
+                  designType={designType}
                   preview
                   embedded
                   onCoverImagePositionChange={(x, y) => {

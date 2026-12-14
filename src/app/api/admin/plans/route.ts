@@ -10,6 +10,7 @@ const createPlanSchema = z.object({
   guestLimit: z.number().int().min(1).max(100_000),
   interval: z.enum(["MONTH", "YEAR"]),
   invitationLimit: z.number().int().min(1).max(10_000).nullable().optional(),
+  designType: z.enum(["ORIGINAL", "PREMIUM"]).default("ORIGINAL"),
   price: z.number().int().min(0).max(1_000_000_000),
   isActive: z.boolean(),
 });

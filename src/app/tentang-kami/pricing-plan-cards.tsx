@@ -15,6 +15,7 @@ type Plan = {
   interval: string;
   guestLimit: number;
   invitationLimit: number | null;
+  designType: "ORIGINAL" | "PREMIUM";
   effectivePrice: number;
   originalPrice: number;
   discountAmount: number;
@@ -96,6 +97,9 @@ export default function PricingPlanCards({
           <article key={plan.id} className="rounded-3xl border border-[#dfd5c4] bg-white p-5">
             <p className="text-xs font-bold uppercase tracking-[0.15em] text-[#9b4e3f]">{plan.interval === "YEAR" ? "Tahunan" : "Bulanan"}</p>
             <h3 className="mt-2 font-[family-name:var(--font-cormorant)] text-3xl font-semibold">{plan.guestLimit} tamu</h3>
+            <p className="mt-1 inline-flex rounded-full bg-[#f5f2eb] px-3 py-1 text-[11px] font-semibold text-[#385a70]">
+              Desain {plan.designType === "PREMIUM" ? "Premium" : "Original"}
+            </p>
             <p className="mt-1 text-xs text-[#827866]">
               {plan.invitationLimit === null
                 ? "Undangan unlimited"

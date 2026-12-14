@@ -9,6 +9,7 @@ import { useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import InvitationTemplate, { type InvitationTemplateData } from "@/components/templates/invitation-template";
 import { resolveStarterTemplate } from "@/lib/starter-templates";
+import { normalizeInvitationDesignType } from "@/lib/invitation-design";
 import type { WeddingTheme } from "@/lib/themes";
 
 const sampleInvitation: Omit<InvitationTemplateData, "coverImage"> = {
@@ -89,6 +90,7 @@ export default function InvitationPreview({ themes }: { themes: WeddingTheme[] }
   const themeSlug = searchParams.get("tema");
   const embedded = searchParams.get("embed") === "1";
   const fromAdmin = searchParams.get("dari") === "admin";
+  const designType = normalizeInvitationDesignType(searchParams.get("versi"));
   const [showSettings, setShowSettings] = useState(false);
   const [demoInvitation, setDemoInvitation] = useState(sampleInvitation);
   const selectedTheme = themeSlug
@@ -121,7 +123,27 @@ export default function InvitationPreview({ themes }: { themes: WeddingTheme[] }
             {searchParams.get("dari") === "admin" ? "Kembali ke tema" : "Kembali"}
           </Link>
           <div className="flex items-center gap-3">
-            <span className="text-xs font-medium text-[#756e63]">Demo undangan · {selectedTheme.name}</span>
+            <nav aria-label="Versi demo undangan" className="flex items-center rounded-full border border-[#d7cbb7] bg-white p-1">
+              {(["ORIGINAL", "PREMIUM"] as const).map((version) => {
+                const params = new URLSearchParams();
+                params.set("tema", selectedTheme.slug);
+                params.set("versi", version);
+                if (fromAdmin) params.set("dari", "admin");
+                return (
+                  <Link
+                    key={version}
+                    href={`/preview?${params.toString()}`}
+                    aria-current={designType === version ? "page" : undefined}
+                    className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
+                      designType === version ? "bg-[#385a70] text-white" : "text-[#756e63] hover:bg-[#f5f2eb]"
+                    }`}
+                  >
+                    {version === "PREMIUM" ? "Premium" : "Original"}
+                  </Link>
+                );
+              })}
+            </nav>
+            <span className="hidden text-xs font-medium text-[#756e63] sm:inline">Demo · {selectedTheme.name}</span>
             {fromAdmin && (
               <Button
                 type="button"
@@ -182,7 +204,7 @@ export default function InvitationPreview({ themes }: { themes: WeddingTheme[] }
       )}
 
       <div className="mx-auto w-full max-w-[980px]">
-        <InvitationTemplate invitation={invitation} theme={template} preview />
+        <InvitationTemplate invitation={invitation} theme={template} designType={designType} preview />
       </div>
     </main>
   );

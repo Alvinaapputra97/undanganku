@@ -822,6 +822,344 @@
   border-radius: 5px;
 }
 
+.premium {
+  --premium-line: #d7c294;
+  --premium-panel: #fffdf8;
+  --premium-ink: #2e414e;
+  --premium-radius: 22px;
+}
+
+.premium:global(.wi-root) {
+  --premium-line: var(--wi-line);
+  --premium-panel: var(--wi-surface);
+  --premium-ink: var(--wi-ink);
+  --premium-radius: var(--wi-radius);
+}
+
+.premium .coverShade {
+  background: linear-gradient(150deg, #16110b88, #16110b3d 45%, #16110b99);
+  animation: premiumShadeIn 1.4s ease both;
+}
+
+.premium .coverImage {
+  animation: premiumCoverDrift 18s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.premium .cover::after {
+  position: absolute;
+  z-index: 1;
+  inset: 16px;
+  border: 1px solid var(--premium-line);
+  border-radius: var(--premium-radius);
+  content: "";
+  pointer-events: none;
+  animation: premiumFrameIn 1s 0.1s ease both;
+}
+
+.premium .cover::before {
+  position: absolute;
+  z-index: 1;
+  top: clamp(26px, 7vh, 56px);
+  right: 0;
+  left: 0;
+  color: var(--secondary);
+  content: "✦  ❀  ✦";
+  font-size: 20px;
+  letter-spacing: 0.35em;
+  pointer-events: none;
+  animation: premiumOrnamentIn 1s 0.16s ease both;
+}
+
+.premium:global(.wi-root) .cover::before {
+  top: clamp(22px, 6vh, 48px);
+  left: 50%;
+  width: min(170px, 42vw);
+  height: 72px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, var(--secondary), var(--primary));
+  content: "";
+  -webkit-mask: var(--wi-crest) center bottom / contain no-repeat;
+  mask: var(--wi-crest) center bottom / contain no-repeat;
+}
+
+.premium .coverInner {
+  width: min(100%, 560px);
+  border: 1px solid var(--premium-line);
+  outline: 1px solid color-mix(in srgb, var(--premium-line) 55%, transparent);
+  outline-offset: 6px;
+  border-radius: var(--premium-radius);
+  background: color-mix(in srgb, var(--premium-panel) 94%, transparent);
+  padding: clamp(34px, 6vw, 58px) clamp(24px, 5vw, 48px);
+  color: var(--premium-ink);
+  box-shadow: 0 24px 80px #17120d44;
+  backdrop-filter: blur(8px);
+}
+
+.premium .coverHeart {
+  animation: premiumFadeIn 900ms 0.05s both, premiumHeartFloat 4.8s 0.95s ease-in-out infinite;
+}
+
+.premium .coverInner > .eyebrow {
+  animation: premiumRiseIn 750ms 0.14s both;
+}
+
+.premium .coverInner > h1 {
+  animation: premiumRiseIn 850ms 0.22s both;
+}
+
+.premium .coverInner > .coverDate {
+  animation: premiumRiseIn 750ms 0.3s both;
+}
+
+.premium .coverInner > .coverSubtitle {
+  animation: premiumRiseIn 750ms 0.38s both;
+}
+
+.premium .coverInner > .greeting {
+  animation: premiumRiseIn 750ms 0.46s both;
+}
+
+.premium .coverInner > .openingMessage {
+  animation: premiumRiseIn 750ms 0.54s both;
+}
+
+.premium .coverInner > .primaryButton {
+  animation: premiumRiseIn 750ms 0.62s both, premiumButtonGlow 3.2s 1.5s ease-in-out infinite;
+}
+
+.premium .coverInner > .themeCaption {
+  animation: premiumRiseIn 750ms 0.7s both;
+}
+
+.premium[data-premium-opening="true"] .coverImageWrap {
+  animation: premiumCoverFade 680ms ease both;
+}
+
+.premium[data-premium-opening="true"] .coverShade {
+  animation: premiumShadeOut 680ms ease both;
+}
+
+.premium[data-premium-opening="true"] .coverInner {
+  animation: premiumCoverExit 620ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+.premium .coverInner .eyebrow {
+  color: var(--accent);
+}
+
+.premium .coverDate,
+.premium .coverSubtitle,
+.premium .openingMessage {
+  color: var(--premium-ink);
+}
+
+.premium .greeting {
+  border-color: var(--premium-line);
+  background: color-mix(in srgb, var(--premium-panel) 70%, transparent);
+  color: var(--premium-ink);
+}
+
+.premium .coverHeart {
+  color: var(--secondary);
+  fill: color-mix(in srgb, var(--secondary) 24%, transparent);
+}
+
+.premium .primaryButton {
+  border: 1px solid var(--secondary);
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--wi-on-accent, white);
+  box-shadow: 0 8px 24px #17120d2b;
+}
+
+.premium .themeCaption {
+  color: var(--accent);
+}
+
+.premium .inviteNav {
+  border-bottom-color: var(--secondary);
+  background: var(--premium-panel);
+}
+
+.premium .heroImageWrap {
+  border: 7px solid var(--premium-panel);
+  border-radius: 50% 50% 18px 18px;
+  box-shadow: 0 18px 48px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+.premium .countdown {
+  border-color: var(--secondary);
+  border-radius: var(--premium-radius);
+  background: var(--premium-panel);
+  box-shadow: 0 12px 35px color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.premium .coupleGrid article,
+.premium .eventCard,
+.premium .bankCard,
+.premium .wishCard {
+  border-radius: var(--premium-radius);
+  background: var(--premium-panel);
+  box-shadow: 0 12px 35px color-mix(in srgb, var(--primary) 10%, transparent);
+}
+
+.premium .couplePortrait,
+.premium .galleryImage {
+  border-radius: 48% 48% 8px 8px;
+}
+
+.premium .eventCard a {
+  border-radius: 999px;
+  background: var(--primary);
+  padding: 10px 15px;
+  color: var(--wi-on-accent, white);
+}
+
+.premium .section h2::after {
+  display: block;
+  width: 76px;
+  height: 1px;
+  margin: 16px auto 0;
+  background: linear-gradient(90deg, transparent, var(--secondary), transparent);
+  content: "";
+}
+
+.premium:global(.wi-root) .section h2::after {
+  width: 132px;
+  height: var(--wi-tile-h);
+  background: var(--wi-motif) center / auto 100% repeat-x;
+}
+
+.premium:global(.wi-root) .heroImageWrap,
+.premium:global(.wi-root) .coupleGrid article,
+.premium:global(.wi-root) .eventCard,
+.premium:global(.wi-root) .bankCard,
+.premium:global(.wi-root) .wishCard,
+.premium:global(.wi-root) .galleryImage {
+  border-color: var(--wi-line);
+  border-radius: var(--wi-radius);
+}
+
+.premium:global(.wi-root) .footer {
+  background: color-mix(in srgb, var(--primary) 68%, #15120f);
+}
+
+.premium [data-premium-reveal] {
+  opacity: 0;
+  transform: translateY(34px);
+  filter: blur(4px);
+  transition:
+    opacity 800ms cubic-bezier(0.2, 0.65, 0.25, 1),
+    transform 800ms cubic-bezier(0.2, 0.65, 0.25, 1),
+    filter 800ms ease;
+}
+
+.premium [data-premium-reveal][data-premium-revealed="true"] {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+}
+
+.premium [data-premium-reveal][data-premium-revealed="true"] > * {
+  animation: premiumRiseIn 650ms cubic-bezier(0.2, 0.65, 0.25, 1) both;
+}
+
+.premium [data-premium-reveal][data-premium-revealed="true"] > :nth-child(2) {
+  animation-delay: 80ms;
+}
+
+.premium [data-premium-reveal][data-premium-revealed="true"] > :nth-child(3) {
+  animation-delay: 150ms;
+}
+
+.premium [data-premium-reveal][data-premium-revealed="true"] > :nth-child(4) {
+  animation-delay: 220ms;
+}
+
+.premium [data-premium-reveal][data-premium-revealed="true"] > :nth-child(n + 5) {
+  animation-delay: 280ms;
+}
+
+@keyframes premiumRiseIn {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes premiumFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes premiumFrameIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes premiumOrnamentIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes premiumShadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes premiumCoverDrift {
+  from { transform: scale(1.04); }
+  to { transform: scale(1.12); }
+}
+
+@keyframes premiumHeartFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+
+@keyframes premiumButtonGlow {
+  0%, 100% { box-shadow: 0 8px 24px #17120d2b; }
+  50% { box-shadow: 0 10px 32px color-mix(in srgb, var(--secondary) 36%, transparent); }
+}
+
+@keyframes premiumCoverFade {
+  to { opacity: 0; }
+}
+
+@keyframes premiumShadeOut {
+  to { opacity: 0; }
+}
+
+@keyframes premiumCoverExit {
+  to {
+    opacity: 0;
+    transform: translateY(-22px) scale(0.97);
+    filter: blur(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .premium *,
+  .premium *::before,
+  .premium *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .premium [data-premium-reveal] {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
 @media (max-width: 650px) {
   .inviteNav {
     padding-right: 18px;

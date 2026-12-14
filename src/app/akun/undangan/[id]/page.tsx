@@ -3,7 +3,12 @@ import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import InvitationEditor from "./editor";
-import { getAccountSession, hasActiveAccountSubscription, hasExpiredAccountSubscription } from "@/lib/account-auth";
+import {
+  getAccountInvitationDesignType,
+  getAccountSession,
+  hasActiveAccountSubscription,
+  hasExpiredAccountSubscription,
+} from "@/lib/account-auth";
 import { getMediaStorageProvider } from "@/lib/integration-settings";
 import { db } from "@/lib/db";
 import {
@@ -43,6 +48,7 @@ async function EditorContent({ params }: { params: Promise<{ id: string }> }) {
     },
   });
   if (!invitation) notFound();
+  const designType = await getAccountInvitationDesignType(user.id);
 
   const [themes, musicTracks, mediaStorageProvider] = await Promise.all([
     db.query.invitationThemes.findMany({
@@ -105,6 +111,7 @@ async function EditorContent({ params }: { params: Promise<{ id: string }> }) {
       themes={themes}
       musicLibrary={musicLibrary}
       mediaStorageProvider={mediaStorageProvider}
+      designType={designType}
     />
   );
 }

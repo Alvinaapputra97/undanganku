@@ -188,6 +188,8 @@ dengan `pnpm db:generate`, lalu terapkan dengan `pnpm db:migrate` (lokal) atau
 
 1. Pilih tema di halaman utama, lalu klik **Lihat preview undangan**.
 2. Dari halaman preview, klik **Isi data undangan**.
+   Demo dapat beralih antara Original dan Premium. Tipe desain pada paket aktif
+   menentukan tampilan editor dan undangan publik; admin mengaturnya di `/admin/plans`.
 3. Isi data pasangan, acara, alamat dan URL Google Maps, kata pengantar sebelum
    undangan dibuka, URL musik audio, story of journey, beberapa rekening hadiah,
    foto cover, mempelai, prewedding, galeri, dan lainnya, serta pengaturan RSVP

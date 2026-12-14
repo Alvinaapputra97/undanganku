@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import Image from "next/image";
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from "react";
 import {
   CalendarDays,
   Clock3,
@@ -18,7 +18,9 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import { adatKeys } from "@/lib/adat-content";
 import styles from "./invitation-template.module.css";
+import type { InvitationDesignType } from "@/lib/invitation-design";
 import type { StarterTemplate } from "@/lib/starter-templates";
 
 export type InvitationTemplateData = {
@@ -146,6 +148,7 @@ function familyLine(role: "Putra" | "Putri", father: string | null, mother: stri
 export default function InvitationTemplate({
   invitation,
   theme,
+  designType = "ORIGINAL",
   preview = false,
   embedded = false,
   onCoverImagePositionChange,
@@ -153,6 +156,7 @@ export default function InvitationTemplate({
 }: {
   invitation: InvitationTemplateData;
   theme: StarterTemplate;
+  designType?: InvitationDesignType;
   preview?: boolean;
   embedded?: boolean;
   onCoverImagePositionChange?: (x: number, y: number) => void;
@@ -160,7 +164,10 @@ export default function InvitationTemplate({
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const imagePositionDrag = useRef<ImagePositionDrag | null>(null);
+  const openingTimer = useRef<number | null>(null);
+  const motionScopeId = useId();
   const [opened, setOpened] = useState(preview);
+  const [isOpening, setIsOpening] = useState(false);
   const [draggingImageTarget, setDraggingImageTarget] = useState<ImagePositionTarget | null>(null);
   const [countdown, setCountdown] = useState<CountdownParts | null>(null);
   const [musicPlaying, setMusicPlaying] = useState(false);
@@ -174,14 +181,22 @@ export default function InvitationTemplate({
   const [rsvpError, setRsvpError] = useState("");
   const [wishes, setWishes] = useState(invitation.wishes);
 
+  const isPremium = designType === "PREMIUM";
+  const invitationAdatKey = adatKeys.find((key) => key === invitation.adatKey);
+  const adatKey = isPremium ? invitationAdatKey ?? theme.adatKey : theme.adatKey;
+  const hasAdatDesign = Boolean(adatKey);
   const style: ThemeVariables = {
-    "--primary": theme.adatKey ? "var(--wi-accent)" : theme.colors.primary,
-    "--secondary": theme.adatKey ? "var(--wi-accent-2)" : theme.colors.secondary,
-    "--background": theme.adatKey ? "var(--wi-bg)" : theme.colors.background,
-    "--surface": theme.adatKey ? "var(--wi-surface)" : theme.colors.surface,
-    "--ink": theme.adatKey ? "var(--wi-ink)" : theme.colors.text,
-    "--accent": theme.adatKey ? "var(--wi-heading)" : theme.colors.accent,
-    ...(theme.adatKey ? { "--font-cormorant": "var(--wi-font-display)" } : {}),
+    "--primary": isPremium
+      ? hasAdatDesign ? "var(--wi-accent)" : "#385a70"
+      : hasAdatDesign ? "var(--wi-accent)" : theme.colors.primary,
+    "--secondary": isPremium
+      ? hasAdatDesign ? "var(--wi-accent-2)" : "#c4a66a"
+      : hasAdatDesign ? "var(--wi-accent-2)" : theme.colors.secondary,
+    "--background": hasAdatDesign ? "var(--wi-bg)" : isPremium ? "#f5f2eb" : theme.colors.background,
+    "--surface": hasAdatDesign ? "var(--wi-surface)" : isPremium ? "#fffdf8" : theme.colors.surface,
+    "--ink": hasAdatDesign ? "var(--wi-ink)" : isPremium ? "#2e414e" : theme.colors.text,
+    "--accent": hasAdatDesign ? "var(--wi-heading)" : isPremium ? "#9b8050" : theme.colors.accent,
+    ...(hasAdatDesign ? { "--font-cormorant": "var(--wi-font-display)" } : {}),
   };
   const bride = invitation.brideNickname || invitation.brideName;
   const groom = invitation.groomNickname || invitation.groomName;
@@ -217,6 +232,36 @@ export default function InvitationTemplate({
     const timer = window.setInterval(updateCountdown, 1_000);
     return () => window.clearInterval(timer);
   }, [displayDate]);
+
+  useEffect(() => () => {
+    if (openingTimer.current !== null) window.clearTimeout(openingTimer.current);
+  }, []);
+
+  useEffect(() => {
+    if (!isPremium || !opened) return;
+
+    const root = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-premium-motion-scope]"),
+    ).find((element) => element.dataset.premiumMotionScope === motionScopeId);
+    if (!root) return;
+
+    const revealElements = root.querySelectorAll<HTMLElement>("[data-premium-reveal]");
+    if (!("IntersectionObserver" in window)) {
+      revealElements.forEach((element) => element.setAttribute("data-premium-revealed", "true"));
+      return;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.setAttribute("data-premium-revealed", "true");
+        observer.unobserve(entry.target);
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+
+    revealElements.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [isPremium, opened, motionScopeId]);
 
   function onImagePositionChange(target: ImagePositionTarget) {
     return target === "cover" ? onCoverImagePositionChange : onCoupleImagePositionChange;
@@ -354,7 +399,19 @@ export default function InvitationTemplate({
   }
 
   async function openInvitation() {
-    setOpened(true);
+    if (isOpening) return;
+    const shouldAnimateOpening = isPremium
+      && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (shouldAnimateOpening) {
+      setIsOpening(true);
+      openingTimer.current = window.setTimeout(() => {
+        setOpened(true);
+        setIsOpening(false);
+        openingTimer.current = null;
+      }, 680);
+    } else {
+      setOpened(true);
+    }
     const audio = audioRef.current;
     if (!audio || !audio.paused || musicPausedByUser) return;
     try {
@@ -375,8 +432,10 @@ export default function InvitationTemplate({
 
   return (
     <Container
-      className={`${styles.invite} ${theme.layout === "modern" ? styles.modern : ""} ${theme.adatKey ? "wi-root" : ""}`}
-      data-adat={theme.adatKey}
+      className={`${styles.invite} ${theme.layout === "modern" ? styles.modern : ""} ${isPremium ? styles.premium : ""} ${adatKey ? "wi-root" : ""}`}
+      data-adat={adatKey}
+      data-premium-motion-scope={isPremium ? motionScopeId : undefined}
+      data-premium-opening={isOpening ? "true" : undefined}
       style={style}
     >
       {invitation.musicUrl && (
@@ -397,6 +456,7 @@ export default function InvitationTemplate({
       {!opened ? (
         <section
           className={styles.cover}
+          data-opening={isOpening ? "true" : undefined}
           data-cover-draggable={onCoverImagePositionChange ? "true" : undefined}
         >
           <div
@@ -431,7 +491,7 @@ export default function InvitationTemplate({
             <p className={styles.coverSubtitle}>{invitation.title}</p>
             {invitation.greetingName && <p className={styles.greeting}>Kepada Yth. {invitation.greetingName}</p>}
             {invitation.openingMessage && <p className={styles.openingMessage}>{invitation.openingMessage}</p>}
-            <Button type="button" className={styles.primaryButton} onClick={() => void openInvitation()}>
+            <Button type="button" className={styles.primaryButton} disabled={isOpening} onClick={() => void openInvitation()}>
               {invitation.musicUrl ? <Music2 size={16} /> : <Heart size={16} />}
               Buka Undangan
             </Button>
@@ -440,12 +500,12 @@ export default function InvitationTemplate({
         </section>
       ) : (
         <>
-          <nav className={styles.inviteNav}>
+          <nav className={styles.inviteNav} data-premium-reveal={isPremium ? "" : undefined}>
             <span>{bride} &amp; {groom}</span>
             <span className={styles.eyebrow}>{theme.name}</span>
           </nav>
 
-          <section className={styles.hero}>
+          <section className={styles.hero} data-premium-reveal={isPremium ? "" : undefined}>
             <p className={styles.eyebrow}>You are invited to celebrate</p>
             <h1>{bride}<i> &amp; </i>{groom}</h1>
             <p className={styles.muted}>
@@ -495,7 +555,7 @@ export default function InvitationTemplate({
             )}
           </section>
 
-          <section className={styles.section}>
+          <section className={styles.section} data-premium-reveal={isPremium ? "" : undefined}>
             <p className={styles.eyebrow}>The Couple</p>
             <h2>Dengan penuh rasa syukur</h2>
             <div className={styles.coupleGrid}>
@@ -549,7 +609,7 @@ export default function InvitationTemplate({
           </section>
 
           {invitation.description && (
-            <section className={styles.quoteSection}>
+            <section className={styles.quoteSection} data-premium-reveal={isPremium ? "" : undefined}>
               <span className={styles.ornament} aria-hidden="true">✦</span>
               <p>{invitation.description}</p>
               <small>Kata Pengantar · Dengan penuh rasa syukur dan kebahagiaan</small>
@@ -557,7 +617,7 @@ export default function InvitationTemplate({
           )}
 
           {invitation.events.length > 0 && (
-            <section className={`${styles.section} ${styles.eventSection}`}>
+            <section className={`${styles.section} ${styles.eventSection}`} data-premium-reveal={isPremium ? "" : undefined}>
               <p className={styles.eyebrow}>Save The Date</p>
               <h2>Rangkaian Acara</h2>
               <div className={styles.eventGrid}>
@@ -583,7 +643,7 @@ export default function InvitationTemplate({
           )}
 
           {invitation.adatRitesEnabled && invitation.adatRites.length > 0 && (
-            <section className={`${styles.section} ${styles.adatSection}`} data-adat={invitation.adatKey ?? "custom"}>
+            <section className={`${styles.section} ${styles.adatSection}`} data-adat={invitation.adatKey ?? "custom"} data-premium-reveal={isPremium ? "" : undefined}>
               <p className={styles.eyebrow}>Tradisi &amp; Budaya</p>
               <h2>Rangkaian Adat</h2>
               <ol className={styles.adatRiteList}>
@@ -601,7 +661,7 @@ export default function InvitationTemplate({
           )}
 
           {(invitation.loveStory || invitation.stories.length > 0) && (
-            <section className={styles.section}>
+            <section className={styles.section} data-premium-reveal={isPremium ? "" : undefined}>
               <p className={styles.eyebrow}>Our Journey</p>
               <h2>Kisah Kami</h2>
               {invitation.loveStory && <p className={styles.loveStory}>{invitation.loveStory}</p>}
@@ -623,7 +683,7 @@ export default function InvitationTemplate({
           )}
 
           {photoSections.map((section) => (
-            <section className={styles.section} key={section.kind}>
+            <section className={styles.section} key={section.kind} data-premium-reveal={isPremium ? "" : undefined}>
               <p className={styles.eyebrow}>Our Moments</p>
               <h2>{section.title}</h2>
               <div className={styles.gallery}>
@@ -637,7 +697,7 @@ export default function InvitationTemplate({
           ))}
 
           {invitation.gifts.length > 0 && (
-            <section className={`${styles.section} ${styles.giftSection}`}>
+            <section className={`${styles.section} ${styles.giftSection}`} data-premium-reveal={isPremium ? "" : undefined}>
               <Gift size={28} aria-hidden="true" />
               <h2>Wedding Gift</h2>
               <p>Doa restu Anda merupakan hadiah terindah bagi kami.</p>
@@ -664,7 +724,7 @@ export default function InvitationTemplate({
           )}
 
           {invitation.rsvpEnabled && (
-            <section className={`${styles.section} ${styles.rsvpSection}`}>
+            <section className={`${styles.section} ${styles.rsvpSection}`} data-premium-reveal={isPremium ? "" : undefined}>
               <p className={styles.eyebrow}>Konfirmasi Kehadiran</p>
               <h2>RSVP</h2>
               {invitation.slug ? (
@@ -704,7 +764,7 @@ export default function InvitationTemplate({
           )}
 
           {(invitation.wishesEnabled || invitation.rsvpEnabled) && (
-            <section className={`${styles.section} ${styles.wishesSection}`}>
+            <section className={`${styles.section} ${styles.wishesSection}`} data-premium-reveal={isPremium ? "" : undefined}>
               <p className={styles.eyebrow}>Ucapan &amp; Doa</p>
               <h2>Doa dan Ucapan</h2>
               {wishes.length > 0 ? (
@@ -722,7 +782,7 @@ export default function InvitationTemplate({
             </section>
           )}
 
-          <footer className={styles.footer}>
+          <footer className={styles.footer} data-premium-reveal={isPremium ? "" : undefined}>
             <Heart aria-hidden="true" />
             <h2>{bride} &amp; {groom}</h2>
             <p>Terima kasih atas doa dan kehadiran Anda.</p>
