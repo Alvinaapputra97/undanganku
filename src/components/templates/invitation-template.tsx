@@ -146,21 +146,6 @@ function familyLine(role: "Putra" | "Putri", father: string | null, mother: stri
   return `${role} dari ${parents}`;
 }
 
-function getScrollableAncestor(element: HTMLElement) {
-  let ancestor = element.parentElement;
-  while (ancestor && ancestor !== document.body) {
-    const overflowY = window.getComputedStyle(ancestor).overflowY;
-    if (
-      (overflowY === "auto" || overflowY === "scroll")
-      && ancestor.scrollHeight > ancestor.clientHeight
-    ) {
-      return ancestor;
-    }
-    ancestor = ancestor.parentElement;
-  }
-  return null;
-}
-
 export default function InvitationTemplate({
   invitation,
   theme,
@@ -262,19 +247,18 @@ export default function InvitationTemplate({
     if (!root) return;
 
     const revealElements = root.querySelectorAll<HTMLElement>("[data-premium-reveal]");
-    if (!("IntersectionObserver" in window)) {
+    if (embedded || !("IntersectionObserver" in window)) {
       revealElements.forEach((element) => element.setAttribute("data-premium-revealed", "true"));
       return;
     }
 
-    const scrollRoot = embedded ? getScrollableAncestor(root) : null;
     const observer = new IntersectionObserver((entries) => {
       entries.forEach((entry) => {
         if (!entry.isIntersecting) return;
         entry.target.setAttribute("data-premium-revealed", "true");
         observer.unobserve(entry.target);
       });
-    }, { root: scrollRoot, threshold: 0.05, rootMargin: "0px 0px -6% 0px" });
+    }, { threshold: 0.05, rootMargin: "0px 0px -6% 0px" });
 
     revealElements.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
