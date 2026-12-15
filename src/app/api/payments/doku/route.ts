@@ -1,10 +1,7 @@
 import { z } from "zod";
-import { and, eq, sql } from "drizzle-orm";
 import { createDokuSignature, hasValidDokuSignature } from "@/lib/doku";
 import { getDokuConfig } from "@/lib/integration-settings";
-import { addPlanPeriod } from "@/lib/midtrans";
-import { db } from "@/lib/db";
-import { auditLogs, payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
+import { applyDokuPaymentStatus } from "@/lib/doku-payment-status";
 
 const notificationSchema = z.object({
   order: z.object({
@@ -19,21 +16,24 @@ const notificationSchema = z.object({
 
 const notificationPath = "/api/payments/doku";
 
-function validAmount(remote: string | number, expected: number) {
-  const parsed = Number(remote);
-  return Number.isSafeInteger(parsed) && parsed === expected;
-}
-
 export async function POST(request: Request) {
-  const doku = await getDokuConfig();
-  if (!doku.clientId || !doku.secretKey) {
-    return Response.json({ error: "Payment notification is not configured." }, { status: 503 });
-  }
-
   const clientId = request.headers.get("client-id");
   const requestId = request.headers.get("request-id");
   const requestTimestamp = request.headers.get("request-timestamp");
   const suppliedSignature = request.headers.get("signature");
+  console.info("DOKU notification received:", {
+    requestId: requestId?.slice(0, 128) ?? null,
+    hasClientId: Boolean(clientId),
+    hasRequestTimestamp: Boolean(requestTimestamp),
+    hasSignature: Boolean(suppliedSignature),
+  });
+
+  const doku = await getDokuConfig();
+  if (!doku.clientId || !doku.secretKey) {
+    console.error("DOKU notification rejected: credentials are not configured.");
+    return Response.json({ error: "Payment notification is not configured." }, { status: 503 });
+  }
+
   if (
     clientId !== doku.clientId ||
     !requestId ||
@@ -41,6 +41,12 @@ export async function POST(request: Request) {
     !requestTimestamp ||
     !suppliedSignature
   ) {
+    console.warn("DOKU notification rejected: invalid request headers.", {
+      requestId: requestId?.slice(0, 128) ?? null,
+      clientIdMatches: clientId === doku.clientId,
+      hasRequestTimestamp: Boolean(requestTimestamp),
+      hasSignature: Boolean(suppliedSignature),
+    });
     return Response.json({ error: "Invalid notification signature." }, { status: 401 });
   }
 
@@ -55,6 +61,7 @@ export async function POST(request: Request) {
     secretKey: doku.secretKey,
   });
   if (!hasValidDokuSignature(expectedSignature, suppliedSignature)) {
+    console.warn("DOKU notification rejected: signature mismatch.", { requestId });
     return Response.json({ error: "Invalid notification signature." }, { status: 401 });
   }
 
@@ -62,89 +69,44 @@ export async function POST(request: Request) {
   try {
     payload = JSON.parse(rawBody);
   } catch {
+    console.warn("DOKU notification rejected: invalid JSON.", { requestId });
     return Response.json({ error: "Invalid notification." }, { status: 400 });
   }
   const parsed = notificationSchema.safeParse(payload);
   if (!parsed.success) {
+    console.warn("DOKU notification rejected: invalid payload shape.", {
+      requestId,
+      issues: parsed.error.issues.map(({ code, path }) => ({ code, path })),
+    });
     return Response.json({ error: "Invalid notification." }, { status: 400 });
   }
 
   const notification = parsed.data;
-  const [payment] = await db.select({
-    id: payments.id,
-    amount: payments.amount,
-    status: payments.status,
-    subscriptionId: payments.subscriptionId,
-    planInterval: subscriptionPlans.interval,
-  }).from(payments)
-    .innerJoin(subscriptions, eq(payments.subscriptionId, subscriptions.id))
-    .innerJoin(subscriptionPlans, eq(subscriptions.planId, subscriptionPlans.id))
-    .where(and(
-      eq(payments.provider, "DOKU"),
-      eq(payments.providerRef, notification.order.invoice_number),
-    ))
-    .limit(1);
-  if (!payment) {
+  const status = await applyDokuPaymentStatus({
+    invoiceNumber: notification.order.invoice_number,
+    amount: notification.order.amount,
+    transactionStatus: notification.transaction.status,
+    orderStatus: notification.order.status,
+  });
+  if (status === "not_found") {
+    console.warn("DOKU notification invoice not found.", {
+      requestId,
+      invoiceNumber: notification.order.invoice_number,
+    });
     return Response.json({ error: "Order not found." }, { status: 404 });
   }
-  if (!validAmount(notification.order.amount, payment.amount)) {
+  if (status === "amount_mismatch") {
+    console.error("DOKU notification amount mismatch.", {
+      requestId,
+      invoiceNumber: notification.order.invoice_number,
+    });
     return Response.json({ error: "Amount mismatch." }, { status: 400 });
   }
 
-  const transactionStatus = notification.transaction.status.toUpperCase();
-  const orderStatus = notification.order.status?.toUpperCase();
-  const isPaid = transactionStatus === "SUCCESS";
-  const isRefunded = transactionStatus === "REFUNDED";
-  const isExpired = orderStatus === "ORDER_EXPIRED" || transactionStatus === "EXPIRED";
-
-  if (transactionStatus === "FAILED" && !isExpired) {
-    return Response.json({ ok: true, status: "ignored" });
-  }
-  if (!isPaid && !isRefunded && !isExpired) {
-    return Response.json({ ok: true, status: "pending" });
-  }
-
-  await db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT id FROM payments WHERE id = ${payment.id} FOR UPDATE`);
-    const [currentPayment] = await tx.select({ status: payments.status })
-      .from(payments).where(eq(payments.id, payment.id)).limit(1);
-    if (!currentPayment) throw new Error("Payment disappeared during notification processing.");
-
-    if (isPaid) {
-      if (currentPayment.status === "PAID" || currentPayment.status === "REFUNDED") return;
-      const startsAt = new Date();
-      await tx.update(payments).set({ status: "PAID", paidAt: startsAt }).where(eq(payments.id, payment.id));
-      await tx.update(subscriptions).set({
-        isActive: true,
-        startsAt,
-        endsAt: addPlanPeriod(startsAt, payment.planInterval),
-      }).where(eq(subscriptions.id, payment.subscriptionId));
-      await tx.insert(auditLogs).values({
-        action: "PAYMENT_STATUS_CHANGED",
-        entity: "PAYMENT",
-        entityId: payment.id,
-        metadata: { from: currentPayment.status, to: "PAID", provider: "DOKU" },
-      });
-      return;
-    }
-
-    if (isRefunded || isExpired) {
-      if (isExpired && currentPayment.status === "PAID") return;
-      const nextStatus = isRefunded ? "REFUNDED" : "FAILED";
-      if (currentPayment.status === nextStatus) return;
-      await tx.update(payments).set({ status: nextStatus }).where(eq(payments.id, payment.id));
-      await tx.insert(auditLogs).values({
-        action: "PAYMENT_STATUS_CHANGED",
-        entity: "PAYMENT",
-        entityId: payment.id,
-        metadata: { from: currentPayment.status, to: nextStatus, provider: "DOKU" },
-      });
-      if (currentPayment.status === "PAID" || isRefunded) {
-        await tx.update(subscriptions).set({ isActive: false })
-          .where(eq(subscriptions.id, payment.subscriptionId));
-      }
-    }
+  console.info("DOKU notification processed:", {
+    requestId,
+    invoiceNumber: notification.order.invoice_number,
+    status,
   });
-
-  return Response.json({ ok: true, status: isPaid ? "paid" : isRefunded ? "refunded" : "expired" });
+  return Response.json({ ok: true, status });
 }

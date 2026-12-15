@@ -37,6 +37,30 @@ export function createDokuSignature({
   return createHmac("sha256", secretKey).update(components, "utf8").digest();
 }
 
+export function createDokuGetSignature({
+  clientId,
+  requestId,
+  timestamp,
+  timestampHeader,
+  requestTarget,
+  secretKey,
+}: {
+  clientId: string;
+  requestId: string;
+  timestamp: string;
+  timestampHeader: "Request-Timestamp" | "Response-Timestamp";
+  requestTarget: string;
+  secretKey: string;
+}) {
+  const components = [
+    `Client-Id:${clientId}`,
+    `Request-Id:${requestId}`,
+    `${timestampHeader}:${timestamp}`,
+    `Request-Target:${requestTarget}`,
+  ].join("\n");
+  return createHmac("sha256", secretKey).update(components, "utf8").digest();
+}
+
 export function hasValidDokuSignature(expected: Buffer, supplied: string | null) {
   if (!supplied?.startsWith("HMACSHA256=")) return false;
   const encoded = supplied.slice("HMACSHA256=".length);

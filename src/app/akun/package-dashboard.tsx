@@ -82,6 +82,8 @@ export default function PackageDashboard({
   const [pending, setPending] = useState(false);
   const [checkoutUrl, setCheckoutUrl] = useState("");
   const [paymentConfirmationTimedOut, setPaymentConfirmationTimedOut] = useState(false);
+  const [paymentResolution, setPaymentResolution] = useState<"expired" | "refunded" | null>(null);
+  const [checkingDokuStatus, setCheckingDokuStatus] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [title, setTitle] = useState("");
@@ -92,7 +94,8 @@ export default function PackageDashboard({
     ? null
     : activeSubscription
       ? "confirmed"
-      : paymentConfirmationTimedOut ? "unconfirmed" : "checking";
+      : paymentResolution ? "closed"
+        : paymentConfirmationTimedOut ? "unconfirmed" : "checking";
 
   useEffect(() => {
     if (paymentReturnStatus !== "checking") return;
@@ -123,6 +126,37 @@ export default function PackageDashboard({
     }
     router.push("/");
     router.refresh();
+  }
+
+  async function checkPendingDokuPayment() {
+    setCheckingDokuStatus(true);
+    setError("");
+    try {
+      const response = await sessionFetch("/api/account/checkout/status", { method: "POST" });
+      const result = await response.json() as { error?: unknown; status?: unknown };
+      if (!response.ok) {
+        throw new Error(typeof result.error === "string" ? result.error : "Status pembayaran belum dapat diperiksa.");
+      }
+
+      if (result.status === "paid") {
+        setPaymentResolution(null);
+        setPaymentConfirmationTimedOut(false);
+        router.refresh();
+      } else if (result.status === "expired" || result.status === "refunded") {
+        setPaymentResolution(result.status);
+        setPaymentConfirmationTimedOut(true);
+        router.refresh();
+      } else if (result.status === "pending" || result.status === "none") {
+        setPaymentConfirmationTimedOut(true);
+        router.refresh();
+      } else {
+        throw new Error("Respons pemeriksaan status pembayaran tidak dikenali.");
+      }
+    } catch (statusError) {
+      setError(statusError instanceof Error ? statusError.message : "Status pembayaran belum dapat diperiksa.");
+    } finally {
+      setCheckingDokuStatus(false);
+    }
   }
 
   async function selectPlan(planId: string) {
@@ -227,18 +261,23 @@ export default function PackageDashboard({
         )}
         {paymentReturnStatus === "unconfirmed" && (
           <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            <p>Konfirmasi pembayaran belum diterima. Jika Anda sudah membayar, periksa status lagi sebentar lagi.</p>
+            <p>Konfirmasi pembayaran belum diterima. Periksa status langsung ke DOKU sebelum membuat pembayaran baru.</p>
             <Button
               type="button"
-              onClick={() => {
-                setPaymentConfirmationTimedOut(false);
-                router.refresh();
-              }}
+              disabled={checkingDokuStatus}
+              onClick={() => void checkPendingDokuPayment()}
               className="rounded-full bg-[#9b4e3f] px-4 py-2 text-sm font-semibold text-white"
             >
-              Periksa status lagi
+              {checkingDokuStatus ? "Memeriksa status..." : "Cek status DOKU"}
             </Button>
           </div>
+        )}
+        {paymentReturnStatus === "closed" && (
+          <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            {paymentResolution === "expired"
+              ? "Pembayaran sebelumnya sudah kedaluwarsa. Anda dapat memilih paket lagi untuk membuat pembayaran baru."
+              : "Pembayaran sebelumnya telah dikembalikan. Anda dapat memilih paket lagi jika ingin melanjutkan."}
+          </p>
         )}
         {checkoutUrl && (
           <a href={checkoutUrl} className="mb-4 inline-block rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white">
