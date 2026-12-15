@@ -106,6 +106,7 @@ export async function POST(request: Request) {
   const requestId = randomUUID();
   const requestTimestamp = new Date().toISOString();
   const requestTarget = "/checkout/v1/payment";
+  const dokuApiUrl = `${dokuApiBaseUrl(doku.isProduction)}${requestTarget}`;
   const checkoutUrl = `${origin}/akun?payment=finish`;
   const customerPhone = user.whatsapp?.replace(/\D/g, "");
   const body = JSON.stringify({
@@ -213,7 +214,7 @@ export async function POST(request: Request) {
 
   let response: Response;
   try {
-    response = await fetch(`${dokuApiBaseUrl(doku.isProduction)}${requestTarget}`, {
+    response = await fetch(dokuApiUrl, {
       method: "POST",
       headers: {
         "Client-Id": doku.clientId,
@@ -227,7 +228,7 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     await db.delete(subscriptions).where(eq(subscriptions.id, checkout.subscriptionId));
-    console.error("Could not reach DOKU:", error);
+    console.error("Could not reach DOKU:", { requestId, url: dokuApiUrl, error });
     return Response.json({ error: "Layanan pembayaran tidak dapat dijangkau." }, { status: 502 });
   }
 
@@ -261,6 +262,7 @@ export async function POST(request: Request) {
     console.error("DOKU Checkout response rejected:", {
       requestId,
       mode: doku.isProduction ? "production" : "sandbox",
+      url: dokuApiUrl,
       status: response.status,
       responseOk: response.ok,
       responseClientIdMatches: responseClientId === doku.clientId,
@@ -302,6 +304,7 @@ export async function POST(request: Request) {
     console.error("DOKU returned an invalid Checkout URL:", {
       requestId,
       mode: doku.isProduction ? "production" : "sandbox",
+      url: dokuApiUrl,
       status: response.status,
       hasPaymentUrl: typeof paymentUrl === "string",
       invoiceMatches: responseInvoice === invoiceNumber,
