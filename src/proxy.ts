@@ -7,10 +7,15 @@ const isDevelopment = process.env.NODE_ENV === "development";
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(randomUUID()).toString("base64");
   const isSecureRequest = request.nextUrl.protocol === "https:";
+  const pathname = request.nextUrl.pathname;
+  const allowsInvitationStyleAttributes = pathname === "/preview"
+    || pathname.startsWith("/undangan/")
+    || /^\/akun\/undangan\/[^/]+$/.test(pathname);
   const cspHeader = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://cdn.jsdelivr.net 'wasm-unsafe-eval'${isDevelopment ? " 'unsafe-eval'" : ""}`,
-    `style-src 'self' 'nonce-${nonce}' 'unsafe-inline'`,
+    `style-src 'self' 'nonce-${nonce}'`,
+    ...(allowsInvitationStyleAttributes ? ["style-src-attr 'unsafe-inline'"] : []),
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     "connect-src 'self' https: blob:",

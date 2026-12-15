@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import Image from "next/image";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from "react";
 import {
   CalendarDays,
@@ -178,8 +179,8 @@ export default function InvitationTemplate({
   onCoupleImagePositionChange?: (x: number, y: number) => void;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
+  const invitationRootRef = useRef<HTMLElement>(null);
   const imagePositionDrag = useRef<ImagePositionDrag | null>(null);
-  const openingTimer = useRef<number | null>(null);
   const motionScopeId = useId();
   const [opened, setOpened] = useState(preview);
   const [isOpening, setIsOpening] = useState(false);
@@ -195,28 +196,32 @@ export default function InvitationTemplate({
   const [rsvpMessage, setRsvpMessage] = useState("");
   const [rsvpError, setRsvpError] = useState("");
   const [wishes, setWishes] = useState(invitation.wishes);
+  const prefersReducedMotion = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: invitationRootRef,
+    offset: ["start start", "end start"],
+  });
+  const heroParallax = useTransform(scrollYProgress, [0, 0.32], ["0%", "16%"]);
 
   const isPremium = designType === "PREMIUM";
   const invitationAdatKey = adatKeys.find((key) => key === invitation.adatKey);
   const adatKey = isPremium ? invitationAdatKey ?? theme.adatKey : theme.adatKey;
   const hasAdatDesign = Boolean(adatKey);
   const style: ThemeVariables = {
-    "--primary": isPremium
-      ? hasAdatDesign ? "var(--wi-accent)" : "#385a70"
-      : hasAdatDesign ? "var(--wi-accent)" : theme.colors.primary,
-    "--secondary": isPremium
-      ? hasAdatDesign ? "var(--wi-accent-2)" : "#c4a66a"
-      : hasAdatDesign ? "var(--wi-accent-2)" : theme.colors.secondary,
-    "--background": hasAdatDesign ? "var(--wi-bg)" : isPremium ? "#f5f2eb" : theme.colors.background,
-    "--surface": hasAdatDesign ? "var(--wi-surface)" : isPremium ? "#fffdf8" : theme.colors.surface,
-    "--ink": hasAdatDesign ? "var(--wi-ink)" : isPremium ? "#2e414e" : theme.colors.text,
-    "--accent": hasAdatDesign ? "var(--wi-heading)" : isPremium ? "#9b8050" : theme.colors.accent,
+    "--primary": hasAdatDesign && !isPremium ? "var(--wi-accent)" : theme.colors.primary,
+    "--secondary": hasAdatDesign && !isPremium ? "var(--wi-accent-2)" : theme.colors.secondary,
+    "--background": isPremium ? "#f4f0e8" : hasAdatDesign ? "var(--wi-bg)" : theme.colors.background,
+    "--surface": isPremium ? "#fffdf8" : hasAdatDesign ? "var(--wi-surface)" : theme.colors.surface,
+    "--ink": isPremium ? "#233449" : hasAdatDesign ? "var(--wi-ink)" : theme.colors.text,
+    "--accent": isPremium
+      ? theme.colors.secondary
+      : hasAdatDesign ? "var(--wi-heading)" : theme.colors.accent,
     ...(hasAdatDesign ? { "--font-cormorant": "var(--wi-font-display)" } : {}),
   };
   const bride = invitation.brideNickname || invitation.brideName;
   const groom = invitation.groomNickname || invitation.groomName;
   const displayDate = invitation.events[0]?.startsAt ?? invitation.date ?? invitation.createdAt;
-  const coverImage = invitation.coverImage || "/images/joglo-cover.svg";
+  const coverImage = invitation.coverImage || invitation.coupleImage || theme.preview || "/images/joglo-cover.svg";
   const coupleImage = invitation.coupleImage || coverImage;
   const coverImagePositionX = Math.min(100, Math.max(0, invitation.coverImagePositionX ?? 50));
   const coverImagePositionY = Math.min(100, Math.max(0, invitation.coverImagePositionY ?? 50));
@@ -247,10 +252,6 @@ export default function InvitationTemplate({
     const timer = window.setInterval(updateCountdown, 1_000);
     return () => window.clearInterval(timer);
   }, [displayDate]);
-
-  useEffect(() => () => {
-    if (openingTimer.current !== null) window.clearTimeout(openingTimer.current);
-  }, []);
 
   useEffect(() => {
     if (!isPremium || !opened) return;
@@ -416,17 +417,9 @@ export default function InvitationTemplate({
 
   async function openInvitation() {
     if (isOpening) return;
-    const shouldAnimateOpening = isPremium
-      && !embedded
-      && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const shouldAnimateOpening = !embedded && !prefersReducedMotion;
     setOpened(true);
-    if (shouldAnimateOpening) {
-      setIsOpening(true);
-      openingTimer.current = window.setTimeout(() => {
-        setIsOpening(false);
-        openingTimer.current = null;
-      }, 2_500);
-    }
+    setIsOpening(shouldAnimateOpening);
     const audio = audioRef.current;
     if (!audio || !audio.paused || musicPausedByUser) return;
     try {
@@ -447,6 +440,7 @@ export default function InvitationTemplate({
 
   return (
     <Container
+      ref={(element: HTMLElement | null) => { invitationRootRef.current = element; }}
       className={`${styles.invite} ${theme.layout === "modern" ? styles.modern : ""} ${isPremium ? styles.premium : ""} ${adatKey ? "wi-root" : ""}`}
       data-adat={adatKey}
       data-premium-motion-scope={isPremium ? motionScopeId : undefined}
@@ -467,15 +461,7 @@ export default function InvitationTemplate({
         />
       )}
 
-      {isPremium && isOpening && (
-        <div className={styles.premiumGate} aria-hidden="true">
-          <div className={`${styles.premiumGateHalf} ${styles.premiumGateHalfLeft}`} />
-          <div className={`${styles.premiumGateHalf} ${styles.premiumGateHalfRight}`} />
-          <span className={styles.premiumGateTitle}>{bride} &amp; {groom}</span>
-        </div>
-      )}
-
-      {!opened ? (
+      {!opened && (
         <section
           className={styles.cover}
           data-cover-draggable={onCoverImagePositionChange ? "true" : undefined}
@@ -530,7 +516,20 @@ export default function InvitationTemplate({
             <span className={styles.themeCaption}>{theme.name} · {theme.ornament}</span>
           </div>
         </section>
-      ) : (
+      )}
+
+      {isOpening && (
+        <div className={styles.openingCurtain} aria-hidden="true">
+          <div className={`${styles.curtainPanel} ${styles.curtainLeft}`} />
+          <div
+            className={`${styles.curtainPanel} ${styles.curtainRight}`}
+            onAnimationEnd={() => setIsOpening(false)}
+          />
+          <span className={styles.curtainTitle}>{bride} &amp; {groom}</span>
+        </div>
+      )}
+
+      {opened && (
         <>
           <nav className={styles.inviteNav} data-premium-reveal={isPremium ? "" : undefined}>
             <span>{bride} &amp; {groom}</span>
@@ -540,6 +539,11 @@ export default function InvitationTemplate({
           <section className={styles.hero} data-premium-reveal={isPremium ? "" : undefined}>
             {isPremium && (
               <>
+                <motion.div
+                  className={styles.heroLandscape}
+                  style={prefersReducedMotion ? undefined : { y: heroParallax }}
+                  aria-hidden="true"
+                />
                 <div className={styles.premiumGlow} aria-hidden="true" />
                 <div className={`${styles.premiumBand} ${styles.premiumBandTop}`} aria-hidden="true" />
                 <div className={`${styles.premiumBand} ${styles.premiumBandBottom}`} aria-hidden="true" />
@@ -588,7 +592,14 @@ export default function InvitationTemplate({
                     ["Detik", countdown.seconds],
                   ] as const).map(([label, value]) => (
                     <div className={styles.countdownUnit} key={label}>
-                      <strong>{String(value).padStart(2, "0")}</strong>
+                      <motion.strong
+                        key={`${label}-${value}`}
+                        initial={prefersReducedMotion ? false : { opacity: 0, y: 7 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.28, ease: "easeOut" }}
+                      >
+                        {String(value).padStart(2, "0")}
+                      </motion.strong>
                       <span>{label}</span>
                     </div>
                   ))}
@@ -601,6 +612,17 @@ export default function InvitationTemplate({
           <section className={styles.section} data-premium-reveal={isPremium ? "" : undefined}>
             <p className={styles.eyebrow}>The Couple</p>
             <h2>Dengan penuh rasa syukur</h2>
+            {!invitation.brideImage && !invitation.groomImage && (
+              <div className={`${styles.couplePortrait} ${styles.coupleSharedPortrait}`}>
+                <Image
+                  src={coupleImage}
+                  alt={`Foto bersama ${bride} dan ${groom}`}
+                  fill
+                  unoptimized
+                  style={{ objectPosition: `${coupleImagePositionX}% ${coupleImagePositionY}%` }}
+                />
+              </div>
+            )}
             <div className={styles.coupleGrid}>
               <article>
                 {invitation.brideImage && (
