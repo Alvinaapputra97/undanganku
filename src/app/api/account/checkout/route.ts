@@ -19,6 +19,29 @@ type DokuCheckoutResponse = {
   };
 };
 
+function getDokuErrorCode(body: string) {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    return null;
+  }
+  if (!payload || typeof payload !== "object") return null;
+
+  const root = payload as Record<string, unknown>;
+  const response = root.response && typeof root.response === "object"
+    ? root.response as Record<string, unknown>
+    : null;
+  const error = root.error && typeof root.error === "object"
+    ? root.error as Record<string, unknown>
+    : null;
+  const code = root.error_code ?? root.code
+    ?? response?.error_code ?? response?.code
+    ?? error?.error_code ?? error?.code;
+  if (typeof code === "string") return code.slice(0, 100);
+  return typeof code === "number" && Number.isSafeInteger(code) ? code : null;
+}
+
 export async function POST(request: Request) {
   if (!isSameOrigin(request)) {
     return Response.json({ error: "Permintaan tidak valid." }, { status: 403 });
@@ -224,15 +247,29 @@ export async function POST(request: Request) {
         secretKey: doku.secretKey,
       })
     : null;
+  const responseSignatureValid = expectedResponseSignature
+    ? hasValidDokuSignature(expectedResponseSignature, responseSignature)
+    : false;
   if (
     !response.ok ||
     responseClientId !== doku.clientId ||
     responseRequestId !== requestId ||
     !expectedResponseSignature ||
-    !hasValidDokuSignature(expectedResponseSignature, responseSignature)
+    !responseSignatureValid
   ) {
     await db.delete(subscriptions).where(eq(subscriptions.id, checkout.subscriptionId));
-    console.error("DOKU rejected a Checkout request or returned an invalid signature:", response.status);
+    console.error("DOKU Checkout response rejected:", {
+      requestId,
+      mode: doku.isProduction ? "production" : "sandbox",
+      status: response.status,
+      responseOk: response.ok,
+      responseClientIdMatches: responseClientId === doku.clientId,
+      responseRequestIdMatches: responseRequestId === requestId,
+      hasResponseTimestamp: Boolean(responseTimestamp),
+      hasResponseSignature: Boolean(responseSignature),
+      responseSignatureValid,
+      errorCode: getDokuErrorCode(responseBody),
+    });
     return Response.json({ error: "DOKU gagal membuat halaman pembayaran." }, { status: 502 });
   }
 
@@ -246,10 +283,14 @@ export async function POST(request: Request) {
   const paymentUrl = result?.response?.payment?.url;
   const responseInvoice = result?.response?.order?.invoice_number;
   let redirectUrl: string | null = null;
+  let paymentUrlProtocol: string | null = null;
+  let paymentUrlHostAllowed = false;
   if (typeof paymentUrl === "string" && responseInvoice === invoiceNumber) {
     try {
       const url = new URL(paymentUrl);
-      if (url.protocol === "https:" && (url.hostname === "doku.com" || url.hostname.endsWith(".doku.com"))) {
+      paymentUrlProtocol = url.protocol;
+      paymentUrlHostAllowed = url.hostname === "doku.com" || url.hostname.endsWith(".doku.com");
+      if (url.protocol === "https:" && paymentUrlHostAllowed) {
         redirectUrl = url.toString();
       }
     } catch {
@@ -258,7 +299,15 @@ export async function POST(request: Request) {
   }
   if (!redirectUrl) {
     await db.delete(subscriptions).where(eq(subscriptions.id, checkout.subscriptionId));
-    console.error("DOKU returned an invalid Checkout URL.");
+    console.error("DOKU returned an invalid Checkout URL:", {
+      requestId,
+      mode: doku.isProduction ? "production" : "sandbox",
+      status: response.status,
+      hasPaymentUrl: typeof paymentUrl === "string",
+      invoiceMatches: responseInvoice === invoiceNumber,
+      paymentUrlProtocol,
+      paymentUrlHostAllowed,
+    });
     return Response.json({ error: "DOKU gagal membuat halaman pembayaran." }, { status: 502 });
   }
 
