@@ -401,6 +401,13 @@ export default function InvitationTemplate({
 
   async function openInvitation() {
     if (isOpening) return;
+    if (preview && embedded && opened) {
+      invitationRootRef.current?.querySelector<HTMLElement>("[data-invitation-body]")?.scrollIntoView({
+        behavior: prefersReducedMotion ? "auto" : "smooth",
+        block: "start",
+      });
+      return;
+    }
     const shouldAnimateOpening = !embedded && !prefersReducedMotion;
     setOpened(true);
     setIsOpening(shouldAnimateOpening);
@@ -445,7 +452,7 @@ export default function InvitationTemplate({
         />
       )}
 
-      {!opened && (
+      {(!opened || (preview && embedded)) && (
         <section
           className={styles.cover}
           data-cover-draggable={onCoverImagePositionChange ? "true" : undefined}
@@ -515,7 +522,7 @@ export default function InvitationTemplate({
 
       {opened && (
         <>
-          <nav className={styles.inviteNav} data-premium-reveal={isPremium ? "" : undefined}>
+          <nav className={styles.inviteNav} data-invitation-body data-premium-reveal={isPremium ? "" : undefined}>
             <span>{bride} &amp; {groom}</span>
             <span className={styles.eyebrow}>{theme.name}</span>
           </nav>

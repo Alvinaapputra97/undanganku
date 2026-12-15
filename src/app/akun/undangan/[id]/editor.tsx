@@ -1215,7 +1215,7 @@ export default function InvitationEditor({
                 />
               </div>
               <p className="border-t border-[#eee8de] px-4 py-3 text-xs leading-5 text-[#827866]">
-                Geser foto di sampul awal atau foto pasangan setelah undangan dibuka. Keduanya memiliki posisi terpisah; klik Simpan pengaturan untuk menyimpan.
+                Geser foto di sampul atau foto pasangan untuk menyesuaikan posisi. Tombol Buka Undangan pada preview akan melompat ke isi undangan.
               </p>
             </section>
             <Button type="button" variant="outline" onClick={saveDraft} disabled={pending} className="w-full rounded-full border-[#d7cbb7] bg-white px-5 py-3 text-sm font-semibold text-[#514940] hover:bg-[#f1ece2] disabled:opacity-60">{pending ? "Menyimpan..." : "Simpan pengaturan"}</Button>
