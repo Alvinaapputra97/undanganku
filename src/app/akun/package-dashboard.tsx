@@ -107,6 +107,14 @@ export default function PackageDashboard({
     };
   }, [paymentReturnStatus, router]);
 
+  useEffect(() => {
+    if (paymentReturnStatus !== "confirmed") return;
+    document.getElementById("buat-undangan-baru")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  }, [paymentReturnStatus]);
+
   async function logout() {
     const response = await fetch("/api/auth/logout", { method: "POST" });
     if (!response.ok) {
@@ -260,7 +268,7 @@ export default function PackageDashboard({
               <p className="mt-2 text-xs text-[#52644b]">Paket sudah aktif dan tidak dapat diubah dari dashboard.</p>
             </section>
 
-            <section className="rounded-3xl border border-[#dfd5c4] bg-white p-6">
+            <section id="buat-undangan-baru" className="scroll-mt-24 rounded-3xl border border-[#dfd5c4] bg-white p-6">
               <h2 className="font-[family-name:var(--font-cormorant)] text-3xl font-semibold">Buat undangan baru</h2>
               <p className="mt-1 text-sm text-[#756e63]">Buat undangan, lalu lengkapi detail acara dan pasangan di halaman pengaturan.</p>
               {themes.length === 0 ? (
@@ -370,7 +378,7 @@ export default function PackageDashboard({
               </div>
             )}
 
-            {pendingPayments.length > 0 && (
+            {pendingPayments.length > 0 && paymentReturnStatus !== "confirmed" && (
               <section className="mt-6 rounded-3xl border border-[#ead9b5] bg-[#fff9eb] p-5">
                 <h2 className="font-semibold">Pembayaran tertunda</h2>
                 <p className="mt-1 text-sm text-[#756e63]">Selesaikan pembayaran yang tertunda sebelum memilih paket lain.</p>
