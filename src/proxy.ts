@@ -11,15 +11,19 @@ export function proxy(request: NextRequest) {
   const allowsInvitationStyleAttributes = pathname === "/preview"
     || pathname.startsWith("/undangan/")
     || /^\/akun\/undangan\/[^/]+$/.test(pathname);
+  const allowsYouTubePlayer = pathname === "/preview"
+    || pathname.startsWith("/undangan/")
+    || /^\/akun\/undangan\/[^/]+$/.test(pathname);
   const cspHeader = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://cdn.jsdelivr.net 'wasm-unsafe-eval'${isDevelopment ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://cdn.jsdelivr.net 'wasm-unsafe-eval'${isDevelopment ? " 'unsafe-eval'" : ""}${allowsYouTubePlayer ? " https://www.youtube.com" : ""}`,
     `style-src 'self' 'nonce-${nonce}'`,
     ...(allowsInvitationStyleAttributes ? ["style-src-attr 'unsafe-inline'"] : []),
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     "connect-src 'self' https: blob:",
     "media-src 'self' data: blob: https:",
+    ...(allowsYouTubePlayer ? ["frame-src 'self' https://www.youtube.com"] : []),
     "worker-src 'self' blob: https://cdn.jsdelivr.net",
     "object-src 'none'",
     "base-uri 'self'",
