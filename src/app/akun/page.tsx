@@ -9,8 +9,14 @@ import { invitations as invitationTable, invitationThemes, payments, subscriptio
 import { getPlanPrice } from "@/lib/plan-pricing";
 import { isDokuEnabled } from "@/lib/integration-settings";
 
-async function AccountContent() {
+async function AccountContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ payment?: string | string[] }>;
+}) {
   await connection();
+  const { payment } = await searchParams;
+  const paymentReturn = Array.isArray(payment) ? payment.includes("finish") : payment === "finish";
   const user = await getAccountSession();
   if (!user) redirect("/login");
 
@@ -68,6 +74,7 @@ async function AccountContent() {
     <PackageDashboard
       email={user.email}
       dokuEnabled={integrationSettings}
+      paymentReturn={paymentReturn}
       activeSubscription={active ? { endsAt: active.endsAt.toISOString(), plan: active.plan } : null}
       themes={themes}
       invitations={invitations}
@@ -90,6 +97,6 @@ async function AccountContent() {
   );
 }
 
-export default function AccountPage() {
-  return <Suspense fallback={<main className="grid min-h-screen place-items-center bg-[#f8f4ec] text-sm text-[#756e63]">Memuat akun...</main>}><AccountContent /></Suspense>;
+export default function AccountPage({ searchParams }: PageProps<"/akun">) {
+  return <Suspense fallback={<main className="grid min-h-screen place-items-center bg-[#f8f4ec] text-sm text-[#756e63]">Memuat akun...</main>}><AccountContent searchParams={searchParams} /></Suspense>;
 }

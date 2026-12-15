@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import FeedbackDialog from "@/components/feedback-dialog";
 import { formatDate } from "@/lib/date-format";
 import { groupThemesByCategory } from "@/lib/theme-groups";
@@ -65,6 +65,7 @@ export default function PackageDashboard({
   pendingPayments,
   plans,
   dokuEnabled,
+  paymentReturn,
   themes,
   invitations: initialInvitations,
 }: {
@@ -73,18 +74,38 @@ export default function PackageDashboard({
   pendingPayments: PendingPayment[];
   plans: Plan[];
   dokuEnabled: boolean;
+  paymentReturn: boolean;
   themes: ThemeOption[];
   invitations: InvitationSummary[];
 }) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [checkoutUrl, setCheckoutUrl] = useState("");
+  const [paymentConfirmationTimedOut, setPaymentConfirmationTimedOut] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [title, setTitle] = useState("");
   const [themeId, setThemeId] = useState(themes[0]?.id ?? "");
   const themesByCategory = groupThemesByCategory(themes);
   const invitations = initialInvitations;
+  const paymentReturnStatus = !paymentReturn
+    ? null
+    : activeSubscription
+      ? "confirmed"
+      : paymentConfirmationTimedOut ? "unconfirmed" : "checking";
+
+  useEffect(() => {
+    if (paymentReturnStatus !== "checking") return;
+
+    const refreshInterval = window.setInterval(() => router.refresh(), 3_000);
+    const waitTimeout = window.setTimeout(() => {
+      setPaymentConfirmationTimedOut(true);
+    }, 60_000);
+    return () => {
+      window.clearInterval(refreshInterval);
+      window.clearTimeout(waitTimeout);
+    };
+  }, [paymentReturnStatus, router]);
 
   async function logout() {
     const response = await fetch("/api/auth/logout", { method: "POST" });
@@ -106,10 +127,23 @@ export default function PackageDashboard({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ planId }),
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Paket gagal dipilih.");
+      const result = await response.json() as { error?: unknown; redirectUrl?: unknown };
+      if (!response.ok) {
+        throw new Error(typeof result.error === "string" ? result.error : "Paket gagal dipilih.");
+      }
       if (dokuEnabled) {
-        setCheckoutUrl(result.redirectUrl);
+        if (typeof result.redirectUrl !== "string") {
+          throw new Error("Tautan pembayaran DOKU tidak valid.");
+        }
+        const paymentUrl = new URL(result.redirectUrl);
+        if (
+          paymentUrl.protocol !== "https:"
+          || (paymentUrl.hostname !== "doku.com" && !paymentUrl.hostname.endsWith(".doku.com"))
+        ) {
+          throw new Error("Tautan pembayaran DOKU tidak valid.");
+        }
+        setCheckoutUrl(paymentUrl.toString());
+        window.location.assign(paymentUrl.toString());
       } else {
         setNotice("Paket berhasil dipilih dan kini aktif.");
         router.refresh();
@@ -173,6 +207,31 @@ export default function PackageDashboard({
         </header>
 
         {notice && <p role="status" className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+        {paymentReturnStatus === "checking" && (
+          <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            Anda kembali dari DOKU. Kami sedang memverifikasi pembayaran; paket akan aktif setelah konfirmasi diterima.
+          </p>
+        )}
+        {paymentReturnStatus === "confirmed" && (
+          <p role="status" className="mb-4 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+            Pembayaran berhasil diverifikasi. Paket Anda sudah aktif dan bisa digunakan.
+          </p>
+        )}
+        {paymentReturnStatus === "unconfirmed" && (
+          <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <p>Konfirmasi pembayaran belum diterima. Jika Anda sudah membayar, periksa status lagi sebentar lagi.</p>
+            <Button
+              type="button"
+              onClick={() => {
+                setPaymentConfirmationTimedOut(false);
+                router.refresh();
+              }}
+              className="rounded-full bg-[#9b4e3f] px-4 py-2 text-sm font-semibold text-white"
+            >
+              Periksa status lagi
+            </Button>
+          </div>
+        )}
         {checkoutUrl && (
           <a href={checkoutUrl} className="mb-4 inline-block rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white">
             Lanjutkan ke pembayaran DOKU
