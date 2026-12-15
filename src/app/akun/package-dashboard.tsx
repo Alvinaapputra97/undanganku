@@ -59,6 +59,34 @@ function formatPrice(amount: number, currency: string) {
   }).format(amount);
 }
 
+type DokuStatusResult = {
+  status: "paid" | "expired" | "refunded" | "pending" | "none";
+  retryAfterSeconds?: number;
+};
+
+async function requestDokuPaymentStatus(): Promise<DokuStatusResult> {
+  const response = await sessionFetch("/api/account/checkout/status", { method: "POST" });
+  const result = await response.json() as { error?: unknown; status?: unknown; retryAfterSeconds?: unknown };
+  if (!response.ok) {
+    throw new Error(typeof result.error === "string" ? result.error : "Status pembayaran belum dapat diperiksa.");
+  }
+  if (
+    result.status !== "paid" &&
+    result.status !== "expired" &&
+    result.status !== "refunded" &&
+    result.status !== "pending" &&
+    result.status !== "none"
+  ) {
+    throw new Error("Respons pemeriksaan status pembayaran tidak dikenali.");
+  }
+  return {
+    status: result.status,
+    ...(typeof result.retryAfterSeconds === "number" && Number.isFinite(result.retryAfterSeconds)
+      ? { retryAfterSeconds: result.retryAfterSeconds }
+      : {}),
+  };
+}
+
 export default function PackageDashboard({
   email,
   activeSubscription,
@@ -100,13 +128,66 @@ export default function PackageDashboard({
   useEffect(() => {
     if (paymentReturnStatus !== "checking") return;
 
-    const refreshInterval = window.setInterval(() => router.refresh(), 3_000);
+    const refreshInterval = window.setInterval(() => router.refresh(), 15_000);
     const waitTimeout = window.setTimeout(() => {
       setPaymentConfirmationTimedOut(true);
-    }, 60_000);
+    }, 5 * 60_000);
     return () => {
       window.clearInterval(refreshInterval);
       window.clearTimeout(waitTimeout);
+    };
+  }, [paymentReturnStatus, router]);
+
+  useEffect(() => {
+    if (paymentReturnStatus !== "checking") return;
+
+    let cancelled = false;
+    let retryTimer: number | undefined;
+    let attempts = 0;
+    async function checkStatus() {
+      attempts += 1;
+      setCheckingDokuStatus(true);
+      try {
+        const result = await requestDokuPaymentStatus();
+        if (cancelled) return;
+
+        if (result.status === "paid") {
+          setPaymentResolution(null);
+          setPaymentConfirmationTimedOut(false);
+          router.refresh();
+        } else if (result.status === "expired" || result.status === "refunded") {
+          setPaymentResolution(result.status);
+          setPaymentConfirmationTimedOut(true);
+          router.refresh();
+        } else {
+          if (attempts < 10) {
+            const delaySeconds = result.status === "pending" && result.retryAfterSeconds
+              ? result.retryAfterSeconds
+              : 30;
+            retryTimer = window.setTimeout(() => void checkStatus(), delaySeconds * 1_000);
+          } else {
+            setPaymentConfirmationTimedOut(true);
+            router.refresh();
+          }
+        }
+      } catch (statusError) {
+        if (!cancelled) {
+          if (attempts < 10) {
+            retryTimer = window.setTimeout(() => void checkStatus(), 30_000);
+          } else {
+            setError(statusError instanceof Error ? statusError.message : "Status pembayaran belum dapat diperiksa.");
+            setPaymentConfirmationTimedOut(true);
+          }
+        }
+      } finally {
+        if (!cancelled) setCheckingDokuStatus(false);
+      }
+    }
+
+    void checkStatus();
+    return () => {
+      cancelled = true;
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
     };
   }, [paymentReturnStatus, router]);
 
@@ -132,11 +213,7 @@ export default function PackageDashboard({
     setCheckingDokuStatus(true);
     setError("");
     try {
-      const response = await sessionFetch("/api/account/checkout/status", { method: "POST" });
-      const result = await response.json() as { error?: unknown; status?: unknown };
-      if (!response.ok) {
-        throw new Error(typeof result.error === "string" ? result.error : "Status pembayaran belum dapat diperiksa.");
-      }
+      const result = await requestDokuPaymentStatus();
 
       if (result.status === "paid") {
         setPaymentResolution(null);
@@ -251,7 +328,7 @@ export default function PackageDashboard({
         {notice && <p role="status" className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
         {paymentReturnStatus === "checking" && (
           <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            Anda kembali dari DOKU. Kami sedang memverifikasi pembayaran; paket akan aktif setelah konfirmasi diterima.
+            Anda kembali dari DOKU. Kami sedang memeriksa status pembayaran dan menunggu notifikasi. Paket akan aktif otomatis setelah terverifikasi.
           </p>
         )}
         {paymentReturnStatus === "confirmed" && (
@@ -279,7 +356,7 @@ export default function PackageDashboard({
               : "Pembayaran sebelumnya telah dikembalikan. Anda dapat memilih paket lagi jika ingin melanjutkan."}
           </p>
         )}
-        {checkoutUrl && (
+        {checkoutUrl && !paymentReturn && (
           <a href={checkoutUrl} className="mb-4 inline-block rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white">
             Lanjutkan ke pembayaran DOKU
           </a>
@@ -419,12 +496,18 @@ export default function PackageDashboard({
 
             {pendingPayments.length > 0 && paymentReturnStatus !== "confirmed" && (
               <section className="mt-6 rounded-3xl border border-[#ead9b5] bg-[#fff9eb] p-5">
-                <h2 className="font-semibold">Pembayaran tertunda</h2>
-                <p className="mt-1 text-sm text-[#756e63]">Selesaikan pembayaran yang tertunda sebelum memilih paket lain.</p>
+                <h2 className="font-semibold">{paymentReturn ? "Verifikasi pembayaran" : "Pembayaran tertunda"}</h2>
+                <p className="mt-1 text-sm text-[#756e63]">
+                  {paymentReturn
+                    ? "Pembayaran sudah dikirim ke DOKU. Tunggu verifikasi; Anda tidak perlu membayar ulang."
+                    : "Selesaikan pembayaran yang tertunda sebelum memilih paket lain."}
+                </p>
                 {pendingPayments.map((payment) => (
                   <div key={payment.id} className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
                     <span>{payment.plan.name}</span>
-                    {payment.checkoutUrl && (
+                    {paymentReturn ? (
+                      <span className="font-medium text-[#756e63]">Menunggu verifikasi DOKU</span>
+                    ) : payment.checkoutUrl && (
                       <a href={payment.checkoutUrl} className="rounded-full bg-[#9b4e3f] px-4 py-2 font-semibold text-white">
                         Lanjutkan pembayaran
                       </a>
