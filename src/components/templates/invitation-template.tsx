@@ -5,7 +5,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import Image from "next/image";
-import Script from "next/script";
 import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from "react";
 import {
@@ -125,7 +124,47 @@ type ImagePositionDrag = {
 declare global {
   interface Window {
     YT?: YouTubeApi;
+    onYouTubeIframeAPIReady?: () => void;
   }
+}
+
+let youtubeApiPromise: Promise<void> | null = null;
+
+function loadYouTubeIframeApi() {
+  if (typeof window.YT?.Player === "function") return Promise.resolve();
+  if (youtubeApiPromise) return youtubeApiPromise;
+
+  youtubeApiPromise = new Promise<void>((resolve, reject) => {
+    const previousReady = window.onYouTubeIframeAPIReady;
+    const script = document.querySelector<HTMLScriptElement>(
+      'script[src="https://www.youtube.com/iframe_api"]',
+    ) ?? document.createElement("script");
+    const onReady = () => {
+      if (typeof window.YT?.Player === "function") resolve();
+      else reject(new Error("YouTube player API was not initialized."));
+      previousReady?.();
+    };
+    const onError = () => {
+      if (window.onYouTubeIframeAPIReady === onReady) {
+        window.onYouTubeIframeAPIReady = previousReady;
+      }
+      script.remove();
+      reject(new Error("YouTube player API failed to load."));
+    };
+
+    window.onYouTubeIframeAPIReady = onReady;
+    script.addEventListener("error", onError, { once: true });
+    if (!script.isConnected) {
+      script.src = "https://www.youtube.com/iframe_api";
+      script.async = true;
+      document.head.append(script);
+    }
+  }).catch((error: unknown) => {
+    youtubeApiPromise = null;
+    throw error;
+  });
+
+  return youtubeApiPromise;
 }
 
 function formatDate(value: string) {
@@ -273,9 +312,25 @@ export default function InvitationTemplate({
   const Container = embedded ? "div" : "main";
 
   useEffect(() => {
+    if (!youtubeVideoId) return;
+    let active = true;
+    void loadYouTubeIframeApi()
+      .then(() => {
+        if (active) setYoutubeApiReady(true);
+      })
+      .catch(() => {
+        if (active) setStatusMessage("Pemutar YouTube gagal dimuat.");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [youtubeVideoId]);
+
+  useEffect(() => {
     const youtube = window.YT;
     const container = youtubePlayerContainerRef.current;
-    if (!youtubeVideoId || !youtubeApiReady || !youtube || !container) return;
+    if (!youtubeVideoId || !youtubeApiReady || !youtube?.Player || !container) return;
 
     const player = new youtube.Player(container, {
       height: "200",
@@ -546,19 +601,11 @@ export default function InvitationTemplate({
       style={style}
     >
       {youtubeVideoId && (
-        <>
-          <Script
-            src="https://www.youtube.com/iframe_api"
-            strategy="afterInteractive"
-            onReady={() => setYoutubeApiReady(true)}
-            onError={() => setStatusMessage("Pemutar YouTube gagal dimuat.")}
-          />
-          <div
-            ref={youtubePlayerContainerRef}
-            className={styles.youtubePlayer}
-            aria-label="Pemutar video YouTube untuk musik undangan"
-          />
-        </>
+        <div
+          ref={youtubePlayerContainerRef}
+          className={styles.youtubePlayer}
+          aria-label="Pemutar video YouTube untuk musik undangan"
+        />
       )}
       {invitation.musicUrl && !youtubeVideoId && (
         <audio

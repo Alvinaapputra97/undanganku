@@ -32,12 +32,15 @@ function isHttpAudioUrl(value: string) {
 
 async function EditorContent({ params }: { params: Promise<{ id: string }> }) {
   await connection();
+  const { id } = await params;
   const user = await getAccountSession();
-  if (!user) redirect("/login");
+  if (!user) {
+    const editorPath = `/akun/undangan/${encodeURIComponent(id)}`;
+    redirect(`/login?redirectTo=${encodeURIComponent(editorPath)}`);
+  }
   if (!(await hasActiveAccountSubscription(user.id))) {
     redirect(await hasExpiredAccountSubscription(user.id) ? "/akun/langganan-berakhir" : "/akun");
   }
-  const { id } = await params;
   const invitation = await db.query.invitations.findFirst({
     where: and(eq(invitations.id, id), eq(invitations.ownerId, user.id), isNull(invitations.deletedAt)),
     with: {
