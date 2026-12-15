@@ -19,14 +19,36 @@ type DokuCheckoutResponse = {
   };
 };
 
-function getDokuErrorCode(body: string) {
+function redact(text: string, clientId: string, secretKey: string) {
+  return [clientId, secretKey]
+    .filter(Boolean)
+    .reduce((safe, credential) => safe.split(credential).join("[redacted]"), text)
+    .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, "[redacted-email]")
+    .replace(/\+?\d[\d\s().-]{7,}\d/g, "[redacted-number]")
+    .replace(/\bBearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/https?:\/\/\S+/gi, "[redacted-url]")
+    .replace(/\s+/g, " ")
+    .slice(0, 300);
+}
+
+function getDokuErrorSummary(body: string, clientId: string, secretKey: string) {
   let payload: unknown;
   try {
     payload = JSON.parse(body);
   } catch {
-    return null;
+    return {
+      format: "text",
+      bytes: Buffer.byteLength(body),
+      hasBody: body.trim().length > 0,
+    };
   }
-  if (!payload || typeof payload !== "object") return null;
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return {
+      format: Array.isArray(payload) ? "json-array" : "json",
+      bytes: Buffer.byteLength(body),
+      hasBody: body.trim().length > 0,
+    };
+  }
 
   const root = payload as Record<string, unknown>;
   const response = root.response && typeof root.response === "object"
@@ -38,8 +60,24 @@ function getDokuErrorCode(body: string) {
   const code = root.error_code ?? root.code
     ?? response?.error_code ?? response?.code
     ?? error?.error_code ?? error?.code;
-  if (typeof code === "string") return code.slice(0, 100);
-  return typeof code === "number" && Number.isSafeInteger(code) ? code : null;
+  const message = [
+    root.message,
+    root.error_message,
+    response?.message,
+    error?.message,
+    error?.description,
+    typeof root.error === "string" ? root.error : null,
+  ].find((value): value is string => typeof value === "string");
+
+  return {
+    format: "json",
+    bytes: Buffer.byteLength(body),
+    keys: Object.keys(root).slice(0, 20).map((key) => key.slice(0, 50)),
+    errorCode: typeof code === "string"
+      ? code.slice(0, 100)
+      : typeof code === "number" && Number.isSafeInteger(code) ? code : null,
+    errorMessage: message ? redact(message, clientId, secretKey) : null,
+  };
 }
 
 export async function POST(request: Request) {
@@ -94,9 +132,17 @@ export async function POST(request: Request) {
   }
   let origin: string;
   try {
-    origin = new URL(appUrl).origin;
-    if (new URL(appUrl).protocol !== "https:" && process.env.NODE_ENV === "production") {
+    const parsedAppUrl = new URL(appUrl);
+    origin = parsedAppUrl.origin;
+    if (parsedAppUrl.protocol !== "https:" && process.env.NODE_ENV === "production") {
       throw new Error("Production app URL must use HTTPS.");
+    }
+    // DOKU tidak bisa memanggil localhost. Beri peringatan saat development.
+    if (["localhost", "127.0.0.1", "0.0.0.0"].includes(parsedAppUrl.hostname)) {
+      console.warn(
+        "NEXT_PUBLIC_APP_URL menunjuk ke localhost. Callback/notification DOKU tidak akan bisa menjangkau app. " +
+        "Gunakan tunnel HTTPS (ngrok/cloudflared) untuk testing.",
+      );
     }
   } catch {
     return Response.json({ error: "NEXT_PUBLIC_APP_URL tidak valid." }, { status: 503 });
@@ -104,7 +150,8 @@ export async function POST(request: Request) {
 
   const invoiceNumber = `DK-${randomBytes(13).toString("hex")}`;
   const requestId = randomUUID();
-  const requestTimestamp = new Date().toISOString();
+  // FIX: DOKU meminta ISO8601 UTC TANPA milidetik, contoh: 2026-12-15T10:00:00Z
+  const requestTimestamp = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
   const requestTarget = "/checkout/v1/payment";
   const dokuApiUrl = `${dokuApiBaseUrl(doku.isProduction)}${requestTarget}`;
   const checkoutUrl = `${origin}/akun?payment=finish`;
@@ -115,7 +162,9 @@ export async function POST(request: Request) {
       invoice_number: invoiceNumber,
       currency: "IDR",
       callback_url: checkoutUrl,
-      callback_url_result: checkoutUrl,
+      // callback_url_result dihapus: tidak ada di semua versi API Checkout dan
+      // bisa memicu error di sandbox. Tambahkan lagi hanya jika dokumentasi DOKU
+      // akun kamu memintanya.
       language: "ID",
       auto_redirect: true,
       line_items: [{
@@ -263,6 +312,7 @@ export async function POST(request: Request) {
       requestId,
       mode: doku.isProduction ? "production" : "sandbox",
       url: dokuApiUrl,
+      requestTimestamp,
       status: response.status,
       responseOk: response.ok,
       responseClientIdMatches: responseClientId === doku.clientId,
@@ -270,7 +320,21 @@ export async function POST(request: Request) {
       hasResponseTimestamp: Boolean(responseTimestamp),
       hasResponseSignature: Boolean(responseSignature),
       responseSignatureValid,
-      errorCode: getDokuErrorCode(responseBody),
+      headers: {
+        contentType: response.headers.get("content-type"),
+        contentLength: response.headers.get("content-length"),
+        names: Array.from(response.headers.keys()).sort(),
+        hasClientId: Boolean(responseClientId),
+        hasRequestId: Boolean(responseRequestId),
+        hasResponseTimestamp: Boolean(responseTimestamp),
+        hasSignature: Boolean(responseSignature),
+      },
+      body: getDokuErrorSummary(responseBody, doku.clientId, doku.secretKey),
+      // Hanya di sandbox: tampilkan potongan body mentah (sudah di-redact) untuk debugging.
+      // Hapus setelah masalah ketemu.
+      ...(!doku.isProduction
+        ? { rawBodyPreview: redact(responseBody, doku.clientId, doku.secretKey) }
+        : {}),
     });
     return Response.json({ error: "DOKU gagal membuat halaman pembayaran." }, { status: 502 });
   }
