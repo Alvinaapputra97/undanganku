@@ -52,10 +52,10 @@ const settingsSchema = z.union([
     message: "Masukkan API key baru atau hapus API key tersimpan, bukan keduanya.",
   }),
   z.object({
-    service: z.literal("midtrans"),
+    service: z.literal("doku"),
     enabled: z.boolean(),
-    serverKey: z.string().trim().max(512).optional(),
-    clientKey: z.string().trim().max(512).optional(),
+    clientId: z.string().trim().max(512).optional(),
+    secretKey: z.string().trim().max(1024).optional(),
     isProduction: z.boolean(),
   }),
   z.object({

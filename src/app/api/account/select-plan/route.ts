@@ -2,7 +2,7 @@ import { z } from "zod";
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { getAccountSession } from "@/lib/account-auth";
 import { isSameOrigin } from "@/lib/admin-auth";
-import { isMidtransEnabled } from "@/lib/integration-settings";
+import { isDokuEnabled } from "@/lib/integration-settings";
 import { addPlanPeriod } from "@/lib/midtrans";
 import { db } from "@/lib/db";
 import { auditLogs, payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
@@ -17,8 +17,8 @@ export async function POST(request: Request) {
   if (!user) {
     return Response.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
   }
-  if (await isMidtransEnabled()) {
-    return Response.json({ error: "Pembayaran Midtrans diperlukan untuk memilih paket." }, { status: 409 });
+  if (await isDokuEnabled()) {
+    return Response.json({ error: "Pembayaran DOKU diperlukan untuk memilih paket." }, { status: 409 });
   }
 
   let payload: unknown;

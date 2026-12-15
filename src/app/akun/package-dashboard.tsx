@@ -64,7 +64,7 @@ export default function PackageDashboard({
   activeSubscription,
   pendingPayments,
   plans,
-  midtransEnabled,
+  dokuEnabled,
   themes,
   invitations: initialInvitations,
 }: {
@@ -72,7 +72,7 @@ export default function PackageDashboard({
   activeSubscription: ActiveSubscription;
   pendingPayments: PendingPayment[];
   plans: Plan[];
-  midtransEnabled: boolean;
+  dokuEnabled: boolean;
   themes: ThemeOption[];
   invitations: InvitationSummary[];
 }) {
@@ -101,14 +101,14 @@ export default function PackageDashboard({
     setError("");
     setNotice("");
     try {
-      const response = await sessionFetch(midtransEnabled ? "/api/account/checkout" : "/api/account/select-plan", {
+      const response = await sessionFetch(dokuEnabled ? "/api/account/checkout" : "/api/account/select-plan", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ planId }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Paket gagal dipilih.");
-      if (midtransEnabled) {
+      if (dokuEnabled) {
         setCheckoutUrl(result.redirectUrl);
       } else {
         setNotice("Paket berhasil dipilih dan kini aktif.");
@@ -166,8 +166,8 @@ export default function PackageDashboard({
           <p className="mt-2 text-sm text-[#756e63]">
             {activeSubscription
               ? "Paketmu sudah aktif. Buat undangan baru atau sesuaikan undangan yang sudah ada."
-              : midtransEnabled
-                ? "Pilih paket dan selesaikan pembayaran Midtrans untuk mengaktifkan langganan."
+              : dokuEnabled
+                ? "Pilih paket dan selesaikan pembayaran DOKU untuk mengaktifkan langganan."
                 : "Pilih paket untuk langsung mengaktifkan langganan."}
           </p>
         </header>
@@ -175,7 +175,7 @@ export default function PackageDashboard({
         {notice && <p role="status" className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
         {checkoutUrl && (
           <a href={checkoutUrl} className="mb-4 inline-block rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white">
-            Lanjutkan ke pembayaran Midtrans
+            Lanjutkan ke pembayaran DOKU
           </a>
         )}
 
@@ -304,7 +304,7 @@ export default function PackageDashboard({
                       onClick={() => void selectPlan(plan.id)}
                       className="mt-5 w-full rounded-full bg-[#9b4e3f] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60"
                     >
-                      {pending ? "Memproses..." : midtransEnabled ? "Pilih & bayar dengan Midtrans" : "Pilih paket"}
+                      {pending ? "Memproses..." : dokuEnabled ? "Pilih & bayar dengan DOKU" : "Pilih paket"}
                     </Button>
                   </article>
                 ))}

@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import type { MediaStorageProvider } from "@/lib/media-storage-types";
+import type { MediaStorageProvider, VercelBlobUploadMode } from "@/lib/media-storage-types";
 
 type ThemeItem = {
   id: string;
@@ -28,9 +28,11 @@ const fieldClass = "mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px
 export default function ThemeManager({
   themes,
   mediaStorageProvider,
+  vercelBlobUploadMode,
 }: {
   themes: ThemeItem[];
   mediaStorageProvider: MediaStorageProvider;
+  vercelBlobUploadMode: VercelBlobUploadMode;
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -61,7 +63,7 @@ export default function ThemeManager({
     try {
       let previewUrl = String(formData.get("previewUrl") ?? "").trim() || null;
       if (file instanceof File && file.size > 0) {
-        previewUrl = await uploadMediaFile(file, "/api/admin/theme-image", mediaStorageProvider);
+        previewUrl = await uploadMediaFile(file, "/api/admin/theme-image", mediaStorageProvider, { vercelBlobUploadMode });
       }
 
       const response = await sessionFetch("/api/admin/themes", {
@@ -112,7 +114,7 @@ export default function ThemeManager({
     try {
       let previewUrl = String(formData.get("previewUrl") ?? "").trim() || null;
       if (file instanceof File && file.size > 0) {
-        previewUrl = await uploadMediaFile(file, "/api/admin/theme-image", mediaStorageProvider);
+        previewUrl = await uploadMediaFile(file, "/api/admin/theme-image", mediaStorageProvider, { vercelBlobUploadMode });
       }
 
       const response = await sessionFetch(`/api/admin/themes/${theme.id}`, {

@@ -5,7 +5,7 @@ import { asc, eq, isNull } from "drizzle-orm";
 import AdminNav from "../admin-nav";
 import ThemeManager from "./theme-manager";
 import { getAdminSession } from "@/lib/admin-auth";
-import { getMediaStorageProvider } from "@/lib/integration-settings";
+import { getMediaStorageUploadOptions } from "@/lib/integration-settings";
 import { db } from "@/lib/db";
 import { invitationThemes, themeCategories } from "@/lib/db/schema";
 
@@ -21,11 +21,15 @@ async function ThemeAdminContent() {
     .where(isNull(invitationThemes.deletedAt))
     .orderBy(asc(themeCategories.sortOrder), asc(invitationThemes.name));
   const themes = themeRows.map(({ theme, category }) => ({ ...theme, category }));
-  const mediaStorageProvider = await getMediaStorageProvider();
+  const mediaStorageOptions = await getMediaStorageUploadOptions();
   return (
     <>
       <AdminNav />
-      <ThemeManager themes={themes} mediaStorageProvider={mediaStorageProvider} />
+      <ThemeManager
+        themes={themes}
+        mediaStorageProvider={mediaStorageOptions.provider}
+        vercelBlobUploadMode={mediaStorageOptions.vercelBlobUploadMode}
+      />
     </>
   );
 }

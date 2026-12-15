@@ -25,7 +25,7 @@ Platform undangan pernikahan digital bertema budaya Nusantara.
 3. Isi `DATABASE_URL` dengan connection string Neon/PostgreSQL. Untuk Neon,
    gunakan connection string dengan SSL (biasanya `?sslmode=require`).
    Isi juga `ADMIN_SESSION_SECRET` dengan nilai acak minimal 32 byte serta email
-   dan password admin. Provider email dan Midtrans dapat diatur
+   dan password admin. Provider email dan DOKU dapat diatur
    setelah login di `/admin/pengaturan`; environment variable lama tetap
    digunakan sebagai fallback. Login pelanggan menggunakan email/password;
    pendaftaran wajib diverifikasi dengan OTP email dan nomor telepon/WhatsApp
@@ -62,7 +62,7 @@ Platform undangan pernikahan digital bertema budaya Nusantara.
    `localhost:1025` dan kotak masuk uji di `http://localhost:8025`. Email hanya
    ditangkap untuk pengujian dan tidak dikirim ke alamat eksternal.
 
-   Untuk produksi, Anda dapat memasukkan provider email (SMTP atau Brevo) dan Midtrans dari menu admin
+   Untuk produksi, Anda dapat memasukkan provider email (SMTP atau Brevo) dan DOKU Checkout dari menu admin
    `/admin/pengaturan`. Kredensial disimpan terenkripsi di database.
    `ADMIN_SESSION_SECRET` wajib stabil dan minimal 32 byte karena menjadi kunci
    enkripsi; menggantinya akan membuat kredensial database yang sudah tersimpan
@@ -143,7 +143,7 @@ Platform undangan pernikahan digital bertema budaya Nusantara.
 Buka `http://localhost:3000`.
 
 Masuk ke `/admin/login` untuk mengelola tema, buku tamu, paket, dan integrasi.
-Pengaturan email (Brevo API atau SMTP), Midtrans, dan media tersedia di `/admin/pengaturan`.
+Pengaturan email (Brevo API atau SMTP), DOKU Checkout, dan media tersedia di `/admin/pengaturan`.
 Tema baru disimpan di PostgreSQL dan gambar mengikuti provider media yang
 dipilih admin. Pada halaman buku tamu, buat
 data undangan, daftarkan tamu, lalu buka QR personal untuk dibagikan atau
@@ -155,10 +155,17 @@ lalu masuk dengan email/password atau OTP di `/login`. Provider email harus
 tersedia untuk pendaftaran, login OTP, dan reset password. Setelah masuk,
 pelanggan memilih paket tamu
 bulanan/tahunan setelah harga diatur admin di `/admin/plans`, lalu membayar
-melalui Midtrans Snap. Untuk Sandbox gunakan Server Key Sandbox dan
-`MIDTRANS_IS_PRODUCTION="false"`; production memerlukan kredensial production
-serta `NEXT_PUBLIC_APP_URL` HTTPS. Atur URL notifikasi Midtrans ke
-`/api/payments/midtrans`. Pelanggan membuat dan mengatur undangan dari `/akun`.
+melalui DOKU Checkout. Simpan Client ID dan Secret Key DOKU di
+`/admin/pengaturan` (ambil dari [DOKU Dashboard → Integrations → API Keys](https://developers.doku.com/get-started-with-doku-api/retrieve-payment-credential))
+atau isi `DOKU_CLIENT_ID`, `DOKU_SECRET_KEY`, dan
+`DOKU_IS_PRODUCTION="false"` untuk sandbox. Production memerlukan kredensial
+production, mode production aktif, dan `NEXT_PUBLIC_APP_URL` HTTPS. Daftarkan
+URL notifikasi `https://<domain-aplikasi>/api/payments/doku` dan aktifkan
+Expired Notification di DOKU Dashboard.
+Status pembayaran hanya diaktifkan setelah notifikasi DOKU terverifikasi;
+redirect pelanggan ke aplikasi tidak dianggap bukti pembayaran. Endpoint
+Midtrans lama tetap tersedia untuk menyelesaikan notifikasi transaksi lama.
+Pelanggan membuat dan mengatur undangan dari `/akun`.
 Undangan publik tersedia di `/undangan/[slug]` hanya setelah diterbitkan;
 halaman undangan itu read-only bagi tamu selain formulir RSVP. RSVP meminta
 nama pilihan (termasuk nama samaran), status hadir/tidak hadir, dan ucapan/doa
@@ -178,7 +185,7 @@ dipakai akun aktif lain.
 Dashboard admin ada di `/admin`, dengan menu pelanggan, langganan, pembayaran,
 undangan, tema, paket/harga, buku tamu, dan pengaturan integrasi. Harga paket dapat diberi diskon
 persentase atau potongan nominal dengan jadwal mulai/akhir; total diskon
-diterapkan otomatis saat membuat transaksi Midtrans.
+diterapkan otomatis saat membuat transaksi DOKU.
 
 Untuk perubahan skema selanjutnya, ubah `src/lib/db/schema.ts`, buat migration
 dengan `pnpm db:generate`, lalu terapkan dengan `pnpm db:migrate` (lokal) atau

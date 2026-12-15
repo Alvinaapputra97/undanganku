@@ -98,7 +98,7 @@ async function AdminDashboardContent() {
   const integrationSettings = await getIntegrationSettingsSummary();
   const integrations = [
     { name: "Email OTP", configured: integrationSettings.email.configured, detail: "Dikelola dari Pengaturan integrasi" },
-    { name: "Midtrans", configured: integrationSettings.midtrans.configured, detail: "Dikelola dari Pengaturan integrasi" },
+    { name: "DOKU", configured: integrationSettings.doku.configured, detail: "Dikelola dari Pengaturan integrasi" },
     {
       name: "Penyimpanan media",
       configured: integrationSettings.mediaStorage.configured,
@@ -135,7 +135,7 @@ async function AdminDashboardContent() {
             <div className="flex items-center justify-between border-b border-[#eee8de] px-5 py-4">
               <div>
                 <h2 className="font-semibold">Transaksi terbaru</h2>
-                <p className="mt-1 text-xs text-[#827866]">Status transaksi diperbarui melalui notifikasi Midtrans.</p>
+                <p className="mt-1 text-xs text-[#827866]">Status pembayaran baru diperbarui melalui notifikasi DOKU.</p>
               </div>
               <Link href="/admin/pembayaran" className="text-xs font-semibold text-[#9b4e3f]">Lihat semua</Link>
             </div>

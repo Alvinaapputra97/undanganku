@@ -85,6 +85,13 @@
       "when": 1797237687351,
       "tag": "0011_invitation_plan_design_type",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797299268920,
+      "tag": "0012_doku_checkout_settings",
+      "breakpoints": true
     }
   ]
 }

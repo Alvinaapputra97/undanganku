@@ -22,11 +22,11 @@ type SettingsSummary = {
     configured: boolean;
     managed: boolean;
   };
-  midtrans: {
+  doku: {
     enabled: boolean;
     isProduction: boolean;
-    hasServerKey: boolean;
-    hasClientKey: boolean;
+    hasClientId: boolean;
+    hasSecretKey: boolean;
     configured: boolean;
     managed: boolean;
   };
@@ -53,7 +53,7 @@ type SettingsSummary = {
   };
 };
 
-type Service = "email" | "midtrans" | "gemini" | "mediaStorage";
+type Service = "email" | "doku" | "gemini" | "mediaStorage";
 
 async function readResponse(response: Response) {
   const text = await response.text();
@@ -77,8 +77,8 @@ export default function IntegrationSettingsForm({
   const [clearEmailPassword, setClearEmailPassword] = useState(false);
   const [brevoApiKey, setBrevoApiKey] = useState("");
   const [clearBrevoApiKey, setClearBrevoApiKey] = useState(false);
-  const [midtransServerKey, setMidtransServerKey] = useState("");
-  const [midtransClientKey, setMidtransClientKey] = useState("");
+  const [dokuClientId, setDokuClientId] = useState("");
+  const [dokuSecretKey, setDokuSecretKey] = useState("");
   const [geminiApiKey, setGeminiApiKey] = useState("");
   const [clearGeminiApiKey, setClearGeminiApiKey] = useState(false);
   const [vercelBlobToken, setVercelBlobToken] = useState("");
@@ -106,8 +106,8 @@ export default function IntegrationSettingsForm({
       setClearEmailPassword(false);
       setBrevoApiKey("");
       setClearBrevoApiKey(false);
-      setMidtransServerKey("");
-      setMidtransClientKey("");
+      setDokuClientId("");
+      setDokuSecretKey("");
       setGeminiApiKey("");
       setClearGeminiApiKey(false);
       setVercelBlobToken("");
@@ -316,30 +316,32 @@ export default function IntegrationSettingsForm({
       <section className={cardClass}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold">Midtrans</h2>
-            <p className="mt-1 text-sm text-[#827866]">Kunci server digunakan untuk checkout dan verifikasi notifikasi pembayaran.</p>
+            <h2 className="text-lg font-semibold">DOKU Checkout</h2>
+            <p className="mt-1 text-sm text-[#827866]">Gunakan Client ID dan Secret Key dari DOKU Dashboard → Integrations → API Keys untuk membuat checkout dan memvalidasi notifikasi.</p>
           </div>
-          {statusBadge(settings.midtrans.configured, settings.midtrans.managed)}
+          {statusBadge(settings.doku.configured, settings.doku.managed)}
         </div>
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <label className={labelClass}>Server key<Input className={inputClass} type="password" value={midtransServerKey} onChange={(event) => setMidtransServerKey(event.target.value)} placeholder={settings.midtrans.hasServerKey ? "Tersimpan; kosongkan untuk mempertahankan" : "Masukkan server key"} autoComplete="new-password" /></label>
-          <label className={labelClass}>Client key<Input className={inputClass} type="password" value={midtransClientKey} onChange={(event) => setMidtransClientKey(event.target.value)} placeholder={settings.midtrans.hasClientKey ? "Tersimpan; kosongkan untuk mempertahankan" : "Opsional"} autoComplete="new-password" /></label>
+          <label className={labelClass}>Client ID<Input className={inputClass} type="password" value={dokuClientId} onChange={(event) => setDokuClientId(event.target.value)} placeholder={settings.doku.hasClientId ? "Tersimpan; kosongkan untuk mempertahankan" : "Masukkan Client ID"} autoComplete="new-password" /></label>
+          <label className={labelClass}>Secret Key<Input className={inputClass} type="password" value={dokuSecretKey} onChange={(event) => setDokuSecretKey(event.target.value)} placeholder={settings.doku.hasSecretKey ? "Tersimpan; kosongkan untuk mempertahankan" : "Masukkan Secret Key"} autoComplete="new-password" /></label>
           <label className="flex items-center gap-2 text-sm text-[#4c4438] sm:col-span-2">
-            <input type="checkbox" className={checkboxClass} checked={settings.midtrans.enabled} onChange={(event) => setSettings({ ...settings, midtrans: { ...settings.midtrans, enabled: event.target.checked } })} />
-            Gunakan Midtrans untuk pembayaran paket (jika mati, paket langsung aktif setelah dipilih)
+            <input type="checkbox" className={checkboxClass} checked={settings.doku.enabled} onChange={(event) => setSettings({ ...settings, doku: { ...settings.doku, enabled: event.target.checked } })} />
+            Gunakan DOKU untuk pembayaran paket (jika mati, paket langsung aktif setelah dipilih)
           </label>
           <label className="flex items-center gap-2 text-sm text-[#4c4438] sm:col-span-2">
-            <input type="checkbox" className={checkboxClass} checked={settings.midtrans.isProduction} onChange={(event) => setSettings({ ...settings, midtrans: { ...settings.midtrans, isProduction: event.target.checked } })} />
+            <input type="checkbox" className={checkboxClass} checked={settings.doku.isProduction} onChange={(event) => setSettings({ ...settings, doku: { ...settings.doku, isProduction: event.target.checked } })} />
             Mode production (nonaktifkan untuk sandbox)
           </label>
         </div>
-        <p className="mt-3 text-xs text-[#827866]">Secret environment akan disalin terenkripsi saat pertama disimpan. Setelah itu, field secret kosong mempertahankan nilai database. Pastikan mode sesuai dengan server key.</p>
-        <Button className={`${buttonClass} mt-4`} disabled={busy !== null} onClick={() => void save("midtrans", {
-          enabled: settings.midtrans.enabled,
-          serverKey: midtransServerKey,
-          clientKey: midtransClientKey,
-          isProduction: settings.midtrans.isProduction,
-        })}>{busy === "midtrans" ? "Menyimpan..." : "Simpan Midtrans"}</Button>
+        <p className="mt-3 text-xs leading-5 text-[#827866]">
+          Kredensial disimpan terenkripsi. Kolom kosong mempertahankan nilai tersimpan; bila menggunakan environment variable, nilai akan disalin saat pertama disimpan. Daftarkan URL notifikasi <code className="rounded bg-[#f8f4ec] px-1">https://domain-anda/api/payments/doku</code> dan aktifkan notifikasi expired di DOKU Dashboard. Production memerlukan HTTPS.
+        </p>
+        <Button className={`${buttonClass} mt-4`} disabled={busy !== null} onClick={() => void save("doku", {
+          enabled: settings.doku.enabled,
+          clientId: dokuClientId,
+          secretKey: dokuSecretKey,
+          isProduction: settings.doku.isProduction,
+        })}>{busy === "doku" ? "Menyimpan..." : "Simpan DOKU"}</Button>
       </section>
 
       <section className={cardClass}>

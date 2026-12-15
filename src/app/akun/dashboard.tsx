@@ -143,7 +143,7 @@ export default function AccountDashboard({
         </header>
         {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {notice && <p role="status" className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
-        {checkoutUrl && <a href={checkoutUrl} className="mb-4 inline-block rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white">Lanjutkan ke pembayaran Midtrans</a>}
+        {checkoutUrl && <a href={checkoutUrl} className="mb-4 inline-block rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white">Lanjutkan ke pembayaran DOKU</a>}
 
         {activeSubscription ? (
           <section className="rounded-3xl border border-[#d9e4d3] bg-[#f1f6ee] p-5">
@@ -175,7 +175,7 @@ export default function AccountDashboard({
                     <p className="mt-1 text-xs text-[#827866]">per {plan.interval === "YEAR" ? "tahun" : "bulan"}</p>
                     {plan.description && <p className="mt-3 text-sm text-[#756e63]">{plan.description}</p>}
                     <Button disabled={pending} onClick={() => buyPlan(plan.id)} className="mt-5 w-full rounded-full bg-[#9b4e3f] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
-                      {pending ? "Menyiapkan pembayaran..." : "Pilih & bayar dengan Midtrans"}
+                      {pending ? "Menyiapkan pembayaran..." : "Pilih & bayar dengan DOKU"}
                     </Button>
                   </article>
                 ))}

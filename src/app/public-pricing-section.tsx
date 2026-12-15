@@ -5,18 +5,18 @@ import { getPlanPrice } from "@/lib/plan-pricing";
 import { db } from "@/lib/db";
 import { subscriptionPlans, subscriptions } from "@/lib/db/schema";
 import { getAccountSession } from "@/lib/account-auth";
-import { isMidtransEnabled } from "@/lib/integration-settings";
+import { isDokuEnabled } from "@/lib/integration-settings";
 import PricingPlanCards from "./tentang-kami/pricing-plan-cards";
 
 export default async function PublicPricingSection() {
   await connection();
   const now = new Date();
-  const [plans, user, midtransEnabled] = await Promise.all([
+  const [plans, user, dokuEnabled] = await Promise.all([
     db.select().from(subscriptionPlans)
       .where(and(eq(subscriptionPlans.isActive, true), gt(subscriptionPlans.price, 0)))
       .orderBy(asc(subscriptionPlans.guestLimit), asc(subscriptionPlans.interval)),
     getAccountSession(),
-    isMidtransEnabled(),
+    isDokuEnabled(),
   ]);
   const activeSubscription = user
     ? await db.query.subscriptions.findFirst({
@@ -89,7 +89,7 @@ export default async function PublicPricingSection() {
         ) : planCards.length === 0 ? (
           <p className="mt-6 rounded-2xl border border-[#dfd5c4] bg-white p-5 text-sm text-[#756e63]">Paket sedang disiapkan. Silakan kembali lagi nanti.</p>
         ) : (
-          <PricingPlanCards plans={planCards} authenticated={Boolean(user)} midtransEnabled={midtransEnabled} />
+          <PricingPlanCards plans={planCards} authenticated={Boolean(user)} dokuEnabled={dokuEnabled} />
         )}
       </div>
     </section>

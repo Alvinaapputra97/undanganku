@@ -1,17 +1,23 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
 import { getAccountSession } from "@/lib/account-auth";
 import { isSameOrigin } from "@/lib/admin-auth";
-import { addPlanPeriod, midtransAuthorization, midtransBaseUrl } from "@/lib/midtrans";
-import { getMidtransConfig, isMidtransEnabled } from "@/lib/integration-settings";
+import { createDokuSignature, dokuApiBaseUrl, hasValidDokuSignature } from "@/lib/doku";
+import { addPlanPeriod } from "@/lib/midtrans";
+import { getDokuConfig, isDokuEnabled } from "@/lib/integration-settings";
 import { db } from "@/lib/db";
 import { auditLogs, payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
 import { getPlanPrice } from "@/lib/plan-pricing";
 
 const checkoutSchema = z.object({ planId: z.string().min(1).max(64) });
 
-type SnapResponse = { token?: unknown; redirect_url?: unknown };
+type DokuCheckoutResponse = {
+  response?: {
+    order?: { invoice_number?: unknown };
+    payment?: { url?: unknown };
+  };
+};
 
 export async function POST(request: Request) {
   if (!isSameOrigin(request)) {
@@ -21,12 +27,11 @@ export async function POST(request: Request) {
   if (!user) {
     return Response.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
   }
-  if (!(await isMidtransEnabled())) {
-    return Response.json({ error: "Pembayaran Midtrans sedang tidak digunakan." }, { status: 409 });
+  if (!(await isDokuEnabled())) {
+    return Response.json({ error: "Pembayaran DOKU sedang tidak digunakan." }, { status: 409 });
   }
-  const midtrans = await getMidtransConfig();
-  const serverKey = midtrans.serverKey;
-  if (!serverKey) {
+  const doku = await getDokuConfig();
+  if (!doku.clientId || !doku.secretKey) {
     return Response.json({ error: "Pembayaran belum dikonfigurasi. Hubungi administrator." }, { status: 503 });
   }
 
@@ -47,10 +52,16 @@ export async function POST(request: Request) {
     gt(subscriptionPlans.price, 0),
   )).limit(1);
   if (!plan) {
-    return Response.json({ error: "Plan tidak tersedia atau belum memiliki harga." }, { status: 404 });
+    return Response.json({ error: "Paket tidak tersedia atau belum memiliki harga." }, { status: 404 });
+  }
+  if (plan.currency !== "IDR") {
+    return Response.json({ error: "DOKU Checkout saat ini hanya mendukung pembayaran dalam IDR." }, { status: 400 });
+  }
+  if (user.email.length > 128) {
+    return Response.json({ error: "Email akun terlalu panjang untuk pembayaran DOKU. Hubungi administrator." }, { status: 400 });
   }
   const { price } = getPlanPrice(plan);
-  if (price <= 0) {
+  if (!Number.isSafeInteger(price) || price <= 0) {
     return Response.json({ error: "Harga paket setelah diskon tidak valid." }, { status: 400 });
   }
 
@@ -68,7 +79,48 @@ export async function POST(request: Request) {
     return Response.json({ error: "NEXT_PUBLIC_APP_URL tidak valid." }, { status: 503 });
   }
 
-  const orderId = `NW-${randomUUID()}`;
+  const invoiceNumber = `DK-${randomBytes(13).toString("hex")}`;
+  const requestId = randomUUID();
+  const requestTimestamp = new Date().toISOString();
+  const requestTarget = "/checkout/v1/payment";
+  const checkoutUrl = `${origin}/akun?payment=finish`;
+  const customerPhone = user.whatsapp?.replace(/\D/g, "");
+  const body = JSON.stringify({
+    order: {
+      amount: price,
+      invoice_number: invoiceNumber,
+      currency: "IDR",
+      callback_url: checkoutUrl,
+      callback_url_result: checkoutUrl,
+      language: "ID",
+      auto_redirect: true,
+      line_items: [{
+        id: plan.slug,
+        name: `${plan.name} (${plan.guestLimit} tamu)`.slice(0, 255),
+        quantity: 1,
+        price,
+      }],
+    },
+    payment: { payment_due_date: 60 },
+    customer: {
+      id: user.id,
+      name: user.name.slice(0, 255),
+      email: user.email,
+      country: "ID",
+      ...(customerPhone && customerPhone.length <= 16 ? { phone: customerPhone } : {}),
+    },
+    additional_info: { override_notification_url: `${origin}/api/payments/doku` },
+  });
+  const signature = createDokuSignature({
+    clientId: doku.clientId,
+    requestId,
+    timestamp: requestTimestamp,
+    timestampHeader: "Request-Timestamp",
+    requestTarget,
+    body,
+    secretKey: doku.secretKey,
+  });
+
   const startsAt = new Date();
   const endsAt = addPlanPeriod(startsAt, plan.interval);
   let checkout: { kind: "created"; subscriptionId: string; paymentId: string } | { kind: "reused"; redirectUrl: string };
@@ -85,13 +137,14 @@ export async function POST(request: Request) {
 
       const [pendingSubscription] = await tx.select({
         planId: subscriptions.planId,
+        provider: payments.provider,
         checkoutUrl: payments.checkoutUrl,
       }).from(subscriptions)
         .innerJoin(payments, eq(payments.subscriptionId, subscriptions.id))
         .where(and(
           eq(subscriptions.userId, user.id),
           eq(subscriptions.isActive, false),
-          eq(payments.provider, "MIDTRANS"),
+          inArray(payments.provider, ["DOKU", "MIDTRANS"]),
           eq(payments.status, "PENDING"),
         ))
         .orderBy(desc(subscriptions.createdAt))
@@ -116,8 +169,8 @@ export async function POST(request: Request) {
         amount: price,
         currency: plan.currency,
         status: "PENDING",
-        provider: "MIDTRANS",
-        providerRef: orderId,
+        provider: "DOKU",
+        providerRef: invoiceNumber,
       }).returning({ id: payments.id });
       if (!payment) throw new Error("PAYMENT_CREATION_FAILED");
       return { kind: "created", subscriptionId: created.id, paymentId: payment.id };
@@ -137,57 +190,78 @@ export async function POST(request: Request) {
 
   let response: Response;
   try {
-    response = await fetch(`${midtransBaseUrl(midtrans.isProduction)}/snap/v1/transactions`, {
+    response = await fetch(`${dokuApiBaseUrl(doku.isProduction)}${requestTarget}`, {
       method: "POST",
       headers: {
-        Authorization: midtransAuthorization(serverKey),
+        "Client-Id": doku.clientId,
+        "Request-Id": requestId,
+        "Request-Timestamp": requestTimestamp,
+        Signature: `HMACSHA256=${signature.toString("base64")}`,
         Accept: "application/json",
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        transaction_details: { order_id: orderId, gross_amount: price },
-        item_details: [{
-          id: plan.slug,
-          price,
-          quantity: 1,
-          name: `${plan.name} (${plan.guestLimit} tamu)`.slice(0, 50),
-        }],
-        customer_details: {
-          email: user.email,
-          first_name: user.name.slice(0, 50),
-        },
-        callbacks: {
-          finish: `${origin}/akun?payment=finish`,
-          unfinish: `${origin}/akun?payment=pending`,
-          error: `${origin}/akun?payment=error`,
-        },
-      }),
+      body,
     });
   } catch (error) {
     await db.delete(subscriptions).where(eq(subscriptions.id, checkout.subscriptionId));
-    console.error("Could not reach Midtrans:", error);
+    console.error("Could not reach DOKU:", error);
     return Response.json({ error: "Layanan pembayaran tidak dapat dijangkau." }, { status: 502 });
   }
 
-  let result: SnapResponse | null = null;
+  const responseBody = await response.text();
+  const responseClientId = response.headers.get("client-id");
+  const responseRequestId = response.headers.get("request-id");
+  const responseTimestamp = response.headers.get("response-timestamp");
+  const responseSignature = response.headers.get("signature");
+  const expectedResponseSignature = responseClientId && responseRequestId && responseTimestamp
+    ? createDokuSignature({
+        clientId: responseClientId,
+        requestId: responseRequestId,
+        timestamp: responseTimestamp,
+        timestampHeader: "Response-Timestamp",
+        requestTarget,
+        body: responseBody,
+        secretKey: doku.secretKey,
+      })
+    : null;
+  if (
+    !response.ok ||
+    responseClientId !== doku.clientId ||
+    responseRequestId !== requestId ||
+    !expectedResponseSignature ||
+    !hasValidDokuSignature(expectedResponseSignature, responseSignature)
+  ) {
+    await db.delete(subscriptions).where(eq(subscriptions.id, checkout.subscriptionId));
+    console.error("DOKU rejected a Checkout request or returned an invalid signature:", response.status);
+    return Response.json({ error: "DOKU gagal membuat halaman pembayaran." }, { status: 502 });
+  }
+
+  let result: DokuCheckoutResponse | null = null;
   try {
-    result = (await response.json()) as SnapResponse;
+    result = JSON.parse(responseBody) as DokuCheckoutResponse;
   } catch {
     result = null;
   }
 
-  if (
-    !response.ok ||
-    typeof result?.redirect_url !== "string" ||
-    typeof result.token !== "string" ||
-    !result.redirect_url.startsWith("https://")
-  ) {
+  const paymentUrl = result?.response?.payment?.url;
+  const responseInvoice = result?.response?.order?.invoice_number;
+  let redirectUrl: string | null = null;
+  if (typeof paymentUrl === "string" && responseInvoice === invoiceNumber) {
+    try {
+      const url = new URL(paymentUrl);
+      if (url.protocol === "https:" && (url.hostname === "doku.com" || url.hostname.endsWith(".doku.com"))) {
+        redirectUrl = url.toString();
+      }
+    } catch {
+      redirectUrl = null;
+    }
+  }
+  if (!redirectUrl) {
     await db.delete(subscriptions).where(eq(subscriptions.id, checkout.subscriptionId));
-    console.error("Midtrans rejected a Snap transaction with status:", response.status);
-    return Response.json({ error: "Midtrans gagal membuat halaman pembayaran." }, { status: 502 });
+    console.error("DOKU returned an invalid Checkout URL.");
+    return Response.json({ error: "DOKU gagal membuat halaman pembayaran." }, { status: 502 });
   }
 
-  const redirectUrl = result.redirect_url;
   await db.transaction(async (tx) => {
     await tx.update(payments).set({ checkoutUrl: redirectUrl })
       .where(eq(payments.id, checkout.paymentId));
@@ -204,7 +278,7 @@ export async function POST(request: Request) {
         action: "PAYMENT_CREATED",
         entity: "PAYMENT",
         entityId: checkout.paymentId,
-        metadata: { provider: "MIDTRANS", amount: price, currency: plan.currency, status: "PENDING" },
+        metadata: { provider: "DOKU", amount: price, currency: plan.currency, status: "PENDING" },
       },
     ]);
   });

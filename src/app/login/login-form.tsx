@@ -121,7 +121,7 @@ export default function LoginForm({
           <Input id="login-email" name="email" type="email" autoComplete="username" required maxLength={254} className={fieldClass} />
           <div className="mt-5 flex items-center justify-between gap-3">
             <label htmlFor="login-password" className="text-sm font-medium">Password</label>
-            <Link href="/lupa-password" className="rounded-full px-2 py-1 text-xs font-semibold text-[#a00058] hover:bg-[#f8eef3]">Lupa password?</Link>
+            <Link href="/lupa-password" className="rounded-full px-2 py-1 text-xs font-semibold text-[#9b4e3f] hover:bg-[#f8f4ec]">Lupa password?</Link>
           </div>
           <div className="relative mt-1.5">
             <Input id="login-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" required maxLength={256} className={`${fieldClass} pr-12`} />
@@ -130,7 +130,7 @@ export default function LoginForm({
             </Button>
           </div>
           {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-          <Button disabled={pending} className="mt-6 h-12 w-full rounded-xl bg-[#a00058] px-5 font-semibold text-white shadow-sm shadow-[#a00058]/10 transition hover:bg-[#88004a] disabled:opacity-60">
+          <Button disabled={pending} className="mt-6 h-12 w-full rounded-xl bg-[#9b4e3f] px-5 font-semibold text-white shadow-sm shadow-[#9b4e3f]/10 transition hover:bg-[#824033] disabled:opacity-60">
             {pending ? "Memeriksa..." : "Masuk"}
           </Button>
         </form>
@@ -152,7 +152,7 @@ export default function LoginForm({
           )}
           {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
           {message && <p role="status" className="mt-3 text-sm text-[#46613d]">{message}</p>}
-          <Button disabled={pending || (codeSent && otpCode.length !== 6)} className="mt-5 h-12 w-full rounded-xl bg-[#2d3047] px-5 font-semibold text-white shadow-sm transition hover:bg-[#22243a] disabled:opacity-60">
+          <Button disabled={pending || (codeSent && otpCode.length !== 6)} className="mt-5 h-12 w-full rounded-xl bg-[#2d261f] px-5 font-semibold text-white shadow-sm transition hover:bg-[#201b17] disabled:opacity-60">
             {pending ? "Memproses..." : codeSent ? "Verifikasi dan masuk" : "Kirim kode akses"}
           </Button>
           <Button type="button" onClick={() => { setMode("password"); setCodeSent(false); setOtpCode(""); setError(""); setMessage(""); }} className="mt-3 h-11 w-full rounded-xl border border-[#dfd5c4] bg-white text-sm font-semibold text-[#756e63] shadow-none hover:bg-[#f8f4ec]">Kembali ke login password</Button>
@@ -164,12 +164,12 @@ export default function LoginForm({
       </div>
       <div className="space-y-3">
         {emailEnabled && mode === "password" && (
-          <Button type="button" onClick={() => { setMode("otp"); setError(""); }} className="w-full rounded-xl bg-[#2d3047] px-5 py-3 text-sm font-semibold text-white hover:bg-[#22243a]">
+          <Button type="button" onClick={() => { setMode("otp"); setError(""); }} className="w-full rounded-xl bg-[#2d261f] px-5 py-3 text-sm font-semibold text-white hover:bg-[#201b17]">
             Masuk dengan kode akses
           </Button>
         )}
         {!emailEnabled && <p className="text-center text-xs leading-5 text-[#827866]">Login OTP dan reset password memerlukan konfigurasi provider email dan alamat pengirim yang lengkap. Login dengan password tetap bisa digunakan.</p>}
-        <Link href="/daftar" className="block w-full rounded-xl bg-[#f8eef3] px-5 py-3 text-center text-sm font-medium text-[#a00058] hover:bg-[#f3e3ec]">Buat akun baru</Link>
+        <Link href="/daftar" className="block w-full rounded-xl bg-[#f8f4ec] px-5 py-3 text-center text-sm font-medium text-[#9b4e3f] hover:bg-[#eee6d9]">Buat akun baru</Link>
       </div>
     </section>
   );

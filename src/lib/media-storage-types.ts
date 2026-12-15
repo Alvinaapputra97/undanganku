@@ -1,5 +1,6 @@
 export const mediaStorageProviders = ["local", "vercel_blob", "s3_compatible"] as const;
 export type MediaStorageProvider = (typeof mediaStorageProviders)[number];
+export type VercelBlobUploadMode = "client-token" | "presigned";
 
 const localMediaFilenamePattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|aac|m4a|mp3|ogg|wav|webm)$/i;
 

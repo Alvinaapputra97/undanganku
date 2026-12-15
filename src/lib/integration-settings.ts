@@ -97,10 +97,25 @@ function resolveMidtransConfig(stored: StoredSettings) {
     serverKey: useDatabase
       ? decryptSecret(stored?.midtransServerKeyEncrypted ?? null) ?? ""
       : process.env.MIDTRANS_SERVER_KEY?.trim() ?? "",
-    clientKey: useDatabase ? decryptSecret(stored?.midtransClientKeyEncrypted ?? null) ?? "" : "",
     isProduction: useDatabase
       ? stored?.midtransIsProduction ?? false
       : process.env.MIDTRANS_IS_PRODUCTION === "true",
+    managed: useDatabase,
+  };
+}
+
+function resolveDokuConfig(stored: StoredSettings) {
+  const useDatabase = stored?.dokuManaged ?? false;
+  return {
+    clientId: useDatabase
+      ? decryptSecret(stored?.dokuClientIdEncrypted ?? null) ?? ""
+      : process.env.DOKU_CLIENT_ID?.trim() ?? "",
+    secretKey: useDatabase
+      ? decryptSecret(stored?.dokuSecretKeyEncrypted ?? null) ?? ""
+      : process.env.DOKU_SECRET_KEY?.trim() ?? "",
+    isProduction: useDatabase
+      ? stored?.dokuIsProduction ?? false
+      : process.env.DOKU_IS_PRODUCTION === "true",
     managed: useDatabase,
   };
 }
@@ -180,17 +195,28 @@ export async function getMidtransConfig() {
   return resolveMidtransConfig(await loadStoredSettings());
 }
 
+export async function getDokuConfig() {
+  return resolveDokuConfig(await loadStoredSettings());
+}
+
 export async function getGeminiConfig() {
   return resolveGeminiConfig(await loadStoredSettings());
 }
 
-export async function isMidtransEnabled() {
+export async function isDokuEnabled() {
   const stored = await loadStoredSettings();
-  return stored?.midtransEnabled ?? true;
+  return stored?.dokuEnabled ?? true;
 }
 
-export async function getMediaStorageProvider() {
-  return resolveMediaStorageProvider(await loadStoredSettings());
+export async function getMediaStorageUploadOptions() {
+  const stored = await loadStoredSettings();
+  const provider = resolveMediaStorageProvider(stored);
+  return {
+    provider,
+    vercelBlobUploadMode: provider === "vercel_blob"
+      ? resolveVercelBlobUploadMode(resolveVercelBlobToken(stored))
+      : "client-token" as const,
+  };
 }
 
 export type S3CompatibleMediaSettings = ReturnType<typeof resolveS3Settings>;
@@ -209,7 +235,7 @@ export async function getMediaStorageConfig() {
 export async function getIntegrationSettingsSummary() {
   const stored = await loadStoredSettings();
   const email = resolveEmailTransportConfig(stored);
-  const midtrans = resolveMidtransConfig(stored);
+  const doku = resolveDokuConfig(stored);
   const gemini = resolveGeminiConfig(stored);
   const mediaStorageProvider = resolveMediaStorageProvider(stored);
   const vercelBlobToken = resolveVercelBlobToken(stored);
@@ -247,13 +273,13 @@ export async function getIntegrationSettingsSummary() {
       configured: emailConfigured,
       managed: email.managed,
     },
-    midtrans: {
-      enabled: stored?.midtransEnabled ?? true,
-      isProduction: midtrans.isProduction,
-      hasServerKey: Boolean(midtrans.serverKey),
-      hasClientKey: Boolean(midtrans.clientKey),
-      configured: Boolean(midtrans.serverKey),
-      managed: midtrans.managed,
+    doku: {
+      enabled: stored?.dokuEnabled ?? true,
+      isProduction: doku.isProduction,
+      hasClientId: Boolean(doku.clientId),
+      hasSecretKey: Boolean(doku.secretKey),
+      configured: Boolean(doku.clientId && doku.secretKey),
+      managed: doku.managed,
     },
     gemini: {
       model: gemini.model,
@@ -307,10 +333,10 @@ export type IntegrationSettingsUpdate =
       senderName: string;
     }
   | {
-      service: "midtrans";
+      service: "doku";
       enabled: boolean;
-      serverKey?: string;
-      clientKey?: string;
+      clientId?: string;
+      secretKey?: string;
       isProduction: boolean;
     }
   | {
@@ -409,33 +435,39 @@ export async function saveIntegrationSettings(input: IntegrationSettingsUpdate) 
     return;
   }
 
-  if (input.service === "midtrans") {
+  if (input.service === "doku") {
     const stored = await loadStoredSettings();
-    const serverKey = input.serverKey
-      ? encryptSecret(input.serverKey)
-      : stored?.midtransManaged
+    const clientId = input.clientId?.trim()
+      ? encryptSecret(input.clientId.trim())
+      : stored?.dokuManaged
         ? undefined
-        : process.env.MIDTRANS_SERVER_KEY?.trim()
-          ? encryptSecret(process.env.MIDTRANS_SERVER_KEY.trim())
+        : process.env.DOKU_CLIENT_ID?.trim()
+          ? encryptSecret(process.env.DOKU_CLIENT_ID.trim())
           : undefined;
-    const clientKey = input.clientKey ? encryptSecret(input.clientKey) : undefined;
+    const secretKey = input.secretKey?.trim()
+      ? encryptSecret(input.secretKey.trim())
+      : stored?.dokuManaged
+        ? undefined
+        : process.env.DOKU_SECRET_KEY?.trim()
+          ? encryptSecret(process.env.DOKU_SECRET_KEY.trim())
+          : undefined;
     await db.insert(integrationSettings).values({
-        id: SETTINGS_ID,
-        midtransEnabled: input.enabled,
-        midtransManaged: true,
-        midtransServerKeyEncrypted: serverKey ?? null,
-        midtransClientKeyEncrypted: clientKey ?? null,
-        midtransIsProduction: input.isProduction,
-      }).onConflictDoUpdate({
-        target: integrationSettings.id,
-        set: {
-        midtransEnabled: input.enabled,
-        midtransManaged: true,
-        ...(serverKey ? { midtransServerKeyEncrypted: serverKey } : {}),
-        ...(clientKey ? { midtransClientKeyEncrypted: clientKey } : {}),
-        midtransIsProduction: input.isProduction,
-        },
-      });
+      id: SETTINGS_ID,
+      dokuEnabled: input.enabled,
+      dokuManaged: true,
+      dokuClientIdEncrypted: clientId ?? null,
+      dokuSecretKeyEncrypted: secretKey ?? null,
+      dokuIsProduction: input.isProduction,
+    }).onConflictDoUpdate({
+      target: integrationSettings.id,
+      set: {
+        dokuEnabled: input.enabled,
+        dokuManaged: true,
+        ...(clientId ? { dokuClientIdEncrypted: clientId } : {}),
+        ...(secretKey ? { dokuSecretKeyEncrypted: secretKey } : {}),
+        dokuIsProduction: input.isProduction,
+      },
+    });
     return;
   }
 

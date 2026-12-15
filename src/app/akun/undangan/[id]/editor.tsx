@@ -16,7 +16,7 @@ import { groupThemesByCategory } from "@/lib/theme-groups";
 import InvitationTemplate, { type InvitationTemplateData } from "@/components/templates/invitation-template";
 import { resolveStarterTemplate, starterTemplates } from "@/lib/starter-templates";
 import type { InvitationPhotoKind } from "@/lib/invitation-media";
-import type { MediaStorageProvider } from "@/lib/media-storage-types";
+import type { MediaStorageProvider, VercelBlobUploadMode } from "@/lib/media-storage-types";
 import { isYouTubeUrl } from "@/lib/youtube";
 import { findLastEventWithLocation } from "@/lib/event-location";
 import { ADAT_CONTENT, adatKeys, adatLabels, type AdatKey } from "@/lib/adat-content";
@@ -130,12 +130,14 @@ export default function InvitationEditor({
   themes,
   musicLibrary,
   mediaStorageProvider,
+  vercelBlobUploadMode,
   designType,
 }: {
   invitation: InvitationData;
   themes: ThemeOption[];
   musicLibrary: MusicOption[];
   mediaStorageProvider: MediaStorageProvider;
+  vercelBlobUploadMode: VercelBlobUploadMode;
   designType: InvitationDesignType;
 }) {
   const [title, setTitle] = useState(invitation.title);
@@ -320,6 +322,7 @@ export default function InvitationEditor({
       file,
       `/api/account/invitations/${invitation.id}/image`,
       mediaStorageProvider,
+      { vercelBlobUploadMode, optimizeImage: true },
     );
   }
 
@@ -413,6 +416,7 @@ export default function InvitationEditor({
         file,
         `/api/account/invitations/${invitation.id}/music`,
         mediaStorageProvider,
+        { vercelBlobUploadMode },
       );
       await persistMedia({ musicUrl: url });
       setMusicUrl(url);
@@ -456,6 +460,7 @@ export default function InvitationEditor({
       } else {
         filesToUpload.push(...selected);
       }
+      setIsRemovingBackground(false);
       previews = filesToUpload.map((file) => ({
         id: crypto.randomUUID(),
         url: URL.createObjectURL(file),
@@ -1062,10 +1067,10 @@ export default function InvitationEditor({
 
             <section id="cerita-foto" className="scroll-mt-24 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
               <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Cerita &amp; foto</h2>
-              <p className="mt-2 text-sm text-[#756e63]">Foto dipratinjau langsung, lalu disimpan ke penyimpanan persisten dan dibedakan menurut kategori.</p>
+              <p className="mt-2 text-sm text-[#756e63]">Foto dipratinjau langsung, otomatis dioptimalkan sebelum diunggah, lalu disimpan menurut kategori.</p>
               {uploadProgress !== null && (
                 <p role="status" className="mt-3 text-sm text-[#756e63]">
-                  {isRemovingBackground ? "Menyiapkan foto prewedding transparan..." : `Mengunggah foto: ${uploadProgress}%`}
+                  {isRemovingBackground ? "Menyiapkan foto prewedding transparan..." : `Mengoptimalkan dan mengunggah foto: ${uploadProgress}%`}
                 </p>
               )}
               <div className="mt-5 space-y-4">

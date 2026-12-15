@@ -9,7 +9,7 @@ import {
   hasActiveAccountSubscription,
   hasExpiredAccountSubscription,
 } from "@/lib/account-auth";
-import { getMediaStorageProvider } from "@/lib/integration-settings";
+import { getMediaStorageUploadOptions } from "@/lib/integration-settings";
 import { db } from "@/lib/db";
 import {
   invitationEvents,
@@ -50,7 +50,7 @@ async function EditorContent({ params }: { params: Promise<{ id: string }> }) {
   if (!invitation) notFound();
   const designType = await getAccountInvitationDesignType(user.id);
 
-  const [themes, musicTracks, mediaStorageProvider] = await Promise.all([
+  const [themes, musicTracks, mediaStorageOptions] = await Promise.all([
     db.query.invitationThemes.findMany({
       where: isNull(invitationThemes.deletedAt),
       columns: {
@@ -72,7 +72,7 @@ async function EditorContent({ params }: { params: Promise<{ id: string }> }) {
       columns: { id: true, title: true, artist: true, audioUrl: true },
       orderBy: [asc(musicLibraryTable.category), asc(musicLibraryTable.title)],
     }),
-    getMediaStorageProvider(),
+    getMediaStorageUploadOptions(),
   ]);
   const musicLibrary = musicTracks.filter((track) => isHttpAudioUrl(track.audioUrl));
 
@@ -110,7 +110,8 @@ async function EditorContent({ params }: { params: Promise<{ id: string }> }) {
       }}
       themes={themes}
       musicLibrary={musicLibrary}
-      mediaStorageProvider={mediaStorageProvider}
+      mediaStorageProvider={mediaStorageOptions.provider}
+      vercelBlobUploadMode={mediaStorageOptions.vercelBlobUploadMode}
       designType={designType}
     />
   );

@@ -44,11 +44,11 @@ function formatPromoDate(value: string) {
 export default function PricingPlanCards({
   plans,
   authenticated,
-  midtransEnabled,
+  dokuEnabled,
 }: {
   plans: Plan[];
   authenticated: boolean;
-  midtransEnabled: boolean;
+  dokuEnabled: boolean;
 }) {
   const router = useRouter();
   const [pendingPlanId, setPendingPlanId] = useState("");
@@ -58,7 +58,7 @@ export default function PricingPlanCards({
     setPendingPlanId(planId);
     setDialog(null);
     try {
-      const response = await fetch(midtransEnabled ? "/api/account/checkout" : "/api/account/select-plan", {
+      const response = await fetch(dokuEnabled ? "/api/account/checkout" : "/api/account/select-plan", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ planId }),
@@ -72,7 +72,7 @@ export default function PricingPlanCards({
         return;
       }
 
-      if (midtransEnabled) {
+      if (dokuEnabled) {
         if (!result.redirectUrl) throw new Error("Tautan pembayaran tidak tersedia.");
         window.location.assign(result.redirectUrl);
         return;
@@ -138,7 +138,7 @@ export default function PricingPlanCards({
                 onClick={() => void choosePlan(plan.id)}
                 className="mt-5 w-full rounded-full bg-[#9b4e3f] px-4 py-3 text-center text-sm font-semibold text-white disabled:opacity-60"
               >
-                {pendingPlanId === plan.id ? "Memproses..." : midtransEnabled ? "Pilih & bayar dengan Midtrans" : "Pilih paket"}
+                {pendingPlanId === plan.id ? "Memproses..." : dokuEnabled ? "Pilih & bayar dengan DOKU" : "Pilih paket"}
               </Button>
             ) : (
               <Link href="/login?redirectTo=%2F" className="mt-5 block rounded-full bg-[#9b4e3f] px-4 py-3 text-center text-sm font-semibold text-white">

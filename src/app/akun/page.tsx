@@ -7,7 +7,7 @@ import { getAccountSession, hasExpiredAccountSubscription } from "@/lib/account-
 import { db } from "@/lib/db";
 import { invitations as invitationTable, invitationThemes, payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
 import { getPlanPrice } from "@/lib/plan-pricing";
-import { isMidtransEnabled } from "@/lib/integration-settings";
+import { isDokuEnabled } from "@/lib/integration-settings";
 
 async function AccountContent() {
   await connection();
@@ -47,7 +47,7 @@ async function AccountContent() {
       where: and(eq(subscriptionPlans.isActive, true), gt(subscriptionPlans.price, 0)),
       orderBy: [asc(subscriptionPlans.guestLimit), asc(subscriptionPlans.interval)],
     }),
-    isMidtransEnabled(),
+    isDokuEnabled(),
     db.query.invitationThemes.findMany({
       where: and(eq(invitationThemes.isActive, true), isNull(invitationThemes.deletedAt)),
       columns: { id: true, name: true },
@@ -67,7 +67,7 @@ async function AccountContent() {
   return (
     <PackageDashboard
       email={user.email}
-      midtransEnabled={integrationSettings}
+      dokuEnabled={integrationSettings}
       activeSubscription={active ? { endsAt: active.endsAt.toISOString(), plan: active.plan } : null}
       themes={themes}
       invitations={invitations}
