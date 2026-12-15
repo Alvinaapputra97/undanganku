@@ -17,7 +17,7 @@ import InvitationTemplate, { type InvitationTemplateData } from "@/components/te
 import { resolveStarterTemplate, starterTemplates } from "@/lib/starter-templates";
 import type { InvitationPhotoKind } from "@/lib/invitation-media";
 import type { MediaStorageProvider, VercelBlobUploadMode } from "@/lib/media-storage-types";
-import { getYouTubeVideoId, isYouTubeUrl } from "@/lib/youtube";
+import { isYouTubeUrl } from "@/lib/youtube";
 import { findLastEventWithLocation } from "@/lib/event-location";
 import { ADAT_CONTENT, adatKeys, adatLabels, type AdatKey } from "@/lib/adat-content";
 import type { InvitationDesignType } from "@/lib/invitation-design";
@@ -161,9 +161,8 @@ export default function InvitationEditor({
   const [removeCoverBackground, setRemoveCoverBackground] = useState(true);
   const [removePreweddingBackground, setRemovePreweddingBackground] = useState(true);
   const [isRemovingBackground, setIsRemovingBackground] = useState(false);
-  const [musicUrl, setMusicUrl] = useState(invitation.musicUrl ?? "");
-  const [youtubeMusicUrl, setYoutubeMusicUrl] = useState(
-    invitation.musicUrl && isYouTubeUrl(invitation.musicUrl) ? invitation.musicUrl : "",
+  const [musicUrl, setMusicUrl] = useState(
+    invitation.musicUrl && !isYouTubeUrl(invitation.musicUrl) ? invitation.musicUrl : "",
   );
   const [gifts, setGifts] = useState<GiftDraft[]>(invitation.gifts.map((gift) => ({
     ...gift,
@@ -399,22 +398,12 @@ export default function InvitationEditor({
     try {
       await persistMedia({ musicUrl: url || null });
       setMusicUrl(url);
-      setYoutubeMusicUrl(isYouTubeUrl(url) ? url : "");
       setNotice(url ? "Musik berhasil disimpan." : "Musik berhasil dihapus.");
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Musik gagal disimpan.");
     } finally {
       setPending(false);
     }
-  }
-
-  async function saveYouTubeMusic() {
-    const url = youtubeMusicUrl.trim();
-    if (!getYouTubeVideoId(url)) {
-      setError("Masukkan tautan video YouTube yang valid.");
-      return;
-    }
-    await selectMusic(url);
   }
 
   async function uploadMusic(file?: File) {
@@ -431,7 +420,6 @@ export default function InvitationEditor({
       );
       await persistMedia({ musicUrl: url });
       setMusicUrl(url);
-      setYoutubeMusicUrl("");
       setNotice("Musik berhasil diunggah dan disimpan.");
     } catch (uploadError) {
       setError(uploadError instanceof Error ? uploadError.message : "Musik gagal diunggah.");
@@ -909,9 +897,7 @@ export default function InvitationEditor({
                 >
                   <option value="">Tanpa musik</option>
                   {musicUrl && !musicLibrary.some((track) => track.audioUrl === musicUrl) && (
-                    <option value={musicUrl}>
-                      {isYouTubeUrl(musicUrl) ? "Tautan YouTube tersimpan" : "Musik yang sedang digunakan"}
-                    </option>
+                    <option value={musicUrl}>Musik yang sedang digunakan</option>
                   )}
                   {musicLibrary.map((track) => (
                     <option key={track.id} value={track.audioUrl}>
@@ -929,21 +915,8 @@ export default function InvitationEditor({
                   className={`${fieldClass} file:mr-3 file:rounded-full file:border-0 file:bg-[#f1e8d8] file:px-3 file:py-1.5`}
                 />
               </label>
-              <label className="mt-3 block text-sm">Atau gunakan tautan video YouTube
-                <Input
-                  type="url"
-                  value={youtubeMusicUrl}
-                  onChange={(event) => setYoutubeMusicUrl(event.target.value)}
-                  disabled={pending}
-                  placeholder="https://www.youtube.com/watch?v=..."
-                  className={fieldClass}
-                />
-              </label>
-              <Button type="button" variant="outline" disabled={pending || !youtubeMusicUrl.trim()} onClick={() => void saveYouTubeMusic()} className="mt-2 rounded-full border-[#d7cbb7] bg-white px-4 py-2 text-xs font-semibold text-[#514940]">
-                Simpan tautan YouTube
-              </Button>
-              {musicUrl && !isYouTubeUrl(musicUrl) && <audio controls preload="none" src={musicUrl} className="mt-3 w-full" />}
-              <p className="mt-1 text-xs text-[#827866]">Musik mulai diputar setelah tamu membuka undangan. Video YouTube akan tampil di pemutar kecil dan dapat dijeda lewat tombol musik.</p>
+              {musicUrl && <audio controls preload="none" src={musicUrl} className="mt-3 w-full" />}
+              <p className="mt-1 text-xs text-[#827866]">Musik akan diputar setelah tamu membuka undangan. Gunakan musik dari pustaka atau unggah file audio yang Anda miliki atau berlisensi.</p>
             </section>
 
             <section id="acara-lokasi" className="scroll-mt-24 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">

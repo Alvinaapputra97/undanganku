@@ -20,7 +20,6 @@ import {
   VolumeX,
 } from "lucide-react";
 import { adatKeys } from "@/lib/adat-content";
-import { getYouTubeVideoId } from "@/lib/youtube";
 import styles from "./invitation-template.module.css";
 import type { InvitationDesignType } from "@/lib/invitation-design";
 import type { StarterTemplate } from "@/lib/starter-templates";
@@ -90,28 +89,6 @@ type ThemeVariables = CSSProperties & {
 
 type CountdownParts = { days: number; hours: number; minutes: number; seconds: number };
 type ImagePositionTarget = "cover" | "couple";
-type YouTubePlayer = {
-  destroy: () => void;
-  pauseVideo: () => void;
-  playVideo: () => void;
-};
-type YouTubeApi = {
-  Player: new (
-    element: HTMLElement,
-    options: {
-      height: string;
-      width: string;
-      videoId: string;
-      playerVars: Record<string, number | string>;
-      events: {
-        onReady: () => void;
-        onStateChange: (event: { data: number }) => void;
-        onError: () => void;
-      };
-    },
-  ) => YouTubePlayer;
-  PlayerState: { ENDED: number; PAUSED: number; PLAYING: number };
-};
 type ImagePositionDrag = {
   target: ImagePositionTarget;
   pointerId: number;
@@ -120,52 +97,6 @@ type ImagePositionDrag = {
   positionX: number;
   positionY: number;
 };
-
-declare global {
-  interface Window {
-    YT?: YouTubeApi;
-    onYouTubeIframeAPIReady?: () => void;
-  }
-}
-
-let youtubeApiPromise: Promise<void> | null = null;
-
-function loadYouTubeIframeApi() {
-  if (typeof window.YT?.Player === "function") return Promise.resolve();
-  if (youtubeApiPromise) return youtubeApiPromise;
-
-  youtubeApiPromise = new Promise<void>((resolve, reject) => {
-    const previousReady = window.onYouTubeIframeAPIReady;
-    const script = document.querySelector<HTMLScriptElement>(
-      'script[src="https://www.youtube.com/iframe_api"]',
-    ) ?? document.createElement("script");
-    const onReady = () => {
-      if (typeof window.YT?.Player === "function") resolve();
-      else reject(new Error("YouTube player API was not initialized."));
-      previousReady?.();
-    };
-    const onError = () => {
-      if (window.onYouTubeIframeAPIReady === onReady) {
-        window.onYouTubeIframeAPIReady = previousReady;
-      }
-      script.remove();
-      reject(new Error("YouTube player API failed to load."));
-    };
-
-    window.onYouTubeIframeAPIReady = onReady;
-    script.addEventListener("error", onError, { once: true });
-    if (!script.isConnected) {
-      script.src = "https://www.youtube.com/iframe_api";
-      script.async = true;
-      document.head.append(script);
-    }
-  }).catch((error: unknown) => {
-    youtubeApiPromise = null;
-    throw error;
-  });
-
-  return youtubeApiPromise;
-}
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("id-ID", {
@@ -248,8 +179,6 @@ export default function InvitationTemplate({
   onCoupleImagePositionChange?: (x: number, y: number) => void;
 }) {
   const audioRef = useRef<HTMLAudioElement>(null);
-  const youtubePlayerContainerRef = useRef<HTMLDivElement>(null);
-  const youtubePlayerRef = useRef<YouTubePlayer | null>(null);
   const invitationRootRef = useRef<HTMLElement>(null);
   const imagePositionDrag = useRef<ImagePositionDrag | null>(null);
   const motionScopeId = useId();
@@ -259,8 +188,6 @@ export default function InvitationTemplate({
   const [countdown, setCountdown] = useState<CountdownParts | null>(null);
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [musicPausedByUser, setMusicPausedByUser] = useState(false);
-  const [youtubeApiReady, setYoutubeApiReady] = useState(false);
-  const [youtubePlayerReady, setYoutubePlayerReady] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [rsvpStatus, setRsvpStatus] = useState<"" | "ATTENDING" | "NOT_ATTENDING">("");
   const [rsvpName, setRsvpName] = useState("");
@@ -294,7 +221,6 @@ export default function InvitationTemplate({
   const bride = invitation.brideNickname || invitation.brideName;
   const groom = invitation.groomNickname || invitation.groomName;
   const displayDate = invitation.events[0]?.startsAt ?? invitation.date ?? invitation.createdAt;
-  const youtubeVideoId = invitation.musicUrl ? getYouTubeVideoId(invitation.musicUrl) : null;
   const coverImage = invitation.coverImage || invitation.coupleImage || theme.preview || "/images/joglo-cover.svg";
   const coupleImage = invitation.coupleImage || coverImage;
   const coverImagePositionX = Math.min(100, Math.max(0, invitation.coverImagePositionX ?? 50));
@@ -310,70 +236,6 @@ export default function InvitationTemplate({
     photos: invitation.photos.filter((photo) => photo.kind === section.kind),
   })).filter((section) => section.photos.length > 0);
   const Container = embedded ? "div" : "main";
-
-  useEffect(() => {
-    if (!youtubeVideoId) return;
-    let active = true;
-    void loadYouTubeIframeApi()
-      .then(() => {
-        if (active) setYoutubeApiReady(true);
-      })
-      .catch(() => {
-        if (active) setStatusMessage("Pemutar YouTube gagal dimuat.");
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [youtubeVideoId]);
-
-  useEffect(() => {
-    const youtube = window.YT;
-    const container = youtubePlayerContainerRef.current;
-    if (!youtubeVideoId || !youtubeApiReady || !youtube?.Player || !container) return;
-
-    const player = new youtube.Player(container, {
-      height: "200",
-      width: "200",
-      videoId: youtubeVideoId,
-      playerVars: {
-        autoplay: 0,
-        controls: 1,
-        loop: 1,
-        playsinline: 1,
-        playlist: youtubeVideoId,
-        rel: 0,
-      },
-      events: {
-        onReady: () => setYoutubePlayerReady(true),
-        onStateChange: (event) => {
-          if (event.data === youtube.PlayerState.PLAYING) setMusicPlaying(true);
-          else if (
-            event.data === youtube.PlayerState.PAUSED
-            || event.data === youtube.PlayerState.ENDED
-          ) setMusicPlaying(false);
-        },
-        onError: () => {
-          setMusicPlaying(false);
-          setStatusMessage("Video YouTube tidak dapat diputar. Periksa tautan atau izin penyematannya.");
-        },
-      },
-    });
-    youtubePlayerRef.current = player;
-
-    return () => {
-      setYoutubePlayerReady(false);
-      youtubePlayerRef.current = null;
-      player.destroy();
-    };
-  }, [youtubeApiReady, youtubeVideoId]);
-
-  useEffect(() => {
-    const player = youtubePlayerRef.current;
-    if (!player || !youtubePlayerReady) return;
-    if (musicPlaying) player.playVideo();
-    else player.pauseVideo();
-  }, [musicPlaying, youtubePlayerReady]);
 
   useEffect(() => {
     const target = new Date(displayDate).getTime();
@@ -537,16 +399,6 @@ export default function InvitationTemplate({
   }
 
   async function toggleMusic() {
-    if (youtubeVideoId) {
-      setStatusMessage("");
-      const shouldPlay = !musicPlaying;
-      setMusicPausedByUser(!shouldPlay);
-      setMusicPlaying(shouldPlay);
-      if (shouldPlay) youtubePlayerRef.current?.playVideo();
-      else youtubePlayerRef.current?.pauseVideo();
-      return;
-    }
-
     const audio = audioRef.current;
     if (!audio) return;
     setStatusMessage("");
@@ -568,12 +420,6 @@ export default function InvitationTemplate({
     const shouldAnimateOpening = !embedded && !prefersReducedMotion;
     setOpened(true);
     setIsOpening(shouldAnimateOpening);
-    if (youtubeVideoId) {
-      setMusicPausedByUser(false);
-      setMusicPlaying(true);
-      youtubePlayerRef.current?.playVideo();
-      return;
-    }
     const audio = audioRef.current;
     if (!audio || !audio.paused || musicPausedByUser) return;
     try {
@@ -600,14 +446,7 @@ export default function InvitationTemplate({
       data-premium-motion-scope={isPremium ? motionScopeId : undefined}
       style={style}
     >
-      {youtubeVideoId && (
-        <div
-          ref={youtubePlayerContainerRef}
-          className={styles.youtubePlayer}
-          aria-label="Pemutar video YouTube untuk musik undangan"
-        />
-      )}
-      {invitation.musicUrl && !youtubeVideoId && (
+      {invitation.musicUrl && (
         <audio
           ref={audioRef}
           src={invitation.musicUrl}

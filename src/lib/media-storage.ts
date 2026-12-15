@@ -15,7 +15,7 @@ import {
 import { isSameOrigin } from "@/lib/admin-auth";
 import type { S3CompatibleMediaSettings } from "@/lib/integration-settings";
 import { isLocalMediaFilename } from "@/lib/media-storage-types";
-import { getYouTubeVideoId, isYouTubeUrl } from "@/lib/youtube";
+import { isYouTubeUrl } from "@/lib/youtube";
 
 export type MediaKind = "image" | "audio";
 export const MEDIA_SIZE_LIMITS = {
@@ -114,7 +114,7 @@ export function isValidThemeImageUrl(value: string) {
 }
 
 export function isValidMusicUrl(value: string) {
-  if (isYouTubeUrl(value)) return getYouTubeVideoId(value) !== null;
+  if (isYouTubeUrl(value)) return false;
   if (isLocalMediaPath(value, "audio")) return true;
 
   try {

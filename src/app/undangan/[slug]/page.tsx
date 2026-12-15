@@ -17,7 +17,7 @@ import {
 import InvitationTemplate, { type InvitationTemplateData } from "@/components/templates/invitation-template";
 import { resolveStarterTemplate, starterTemplates } from "@/lib/starter-templates";
 import { isLocalMediaUrl } from "@/lib/media-storage-types";
-import { getYouTubeVideoId, isYouTubeUrl } from "@/lib/youtube";
+import { isYouTubeUrl } from "@/lib/youtube";
 import { getAccountInvitationDesignType } from "@/lib/account-auth";
 
 const invitationShareTitle = "Undangan Pernikahan";
@@ -73,7 +73,7 @@ function safeHttpUrl(value: string | null) {
 }
 
 function safeMusicUrl(value: string | null) {
-  if (value && isYouTubeUrl(value)) return getYouTubeVideoId(value) ? value : null;
+  if (value && isYouTubeUrl(value)) return null;
   if (value && isLocalMediaUrl(value, "audio")) return value;
   return safeHttpUrl(value);
 }
