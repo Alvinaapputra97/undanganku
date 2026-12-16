@@ -1,16 +1,23 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import { getAccountSession } from "@/lib/account-auth";
 import { isSameOrigin } from "@/lib/admin-auth";
 import { createDokuSignature, dokuApiBaseUrl, hasValidDokuSignature } from "@/lib/doku";
 import { addPlanPeriod } from "@/lib/midtrans";
 import { getDokuConfig, isDokuEnabled } from "@/lib/integration-settings";
 import { db } from "@/lib/db";
-import { auditLogs, payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
+import { auditLogs, invitationThemes, payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
 import { getPlanPrice } from "@/lib/plan-pricing";
+import { getInvitationSlugBase } from "@/lib/invitation-slug";
 
-const checkoutSchema = z.object({ planId: z.string().min(1).max(64) });
+const checkoutSchema = z.object({
+  planId: z.string().min(1).max(64),
+  invitationTitle: z.string().trim().min(2).max(120).optional(),
+  themeId: z.string().min(1).max(64).optional(),
+}).strict().refine((value) => Boolean(value.invitationTitle) === Boolean(value.themeId), {
+  message: "Nama undangan dan tema harus diisi bersama.",
+});
 
 type DokuCheckoutResponse = {
   response?: {
@@ -106,6 +113,9 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return Response.json({ error: "Paket tidak valid." }, { status: 400 });
   }
+  if (parsed.data.invitationTitle && !getInvitationSlugBase(parsed.data.invitationTitle)) {
+    return Response.json({ error: "Nama undangan tidak valid." }, { status: 400 });
+  }
 
   const [plan] = await db.select().from(subscriptionPlans).where(and(
     eq(subscriptionPlans.id, parsed.data.planId),
@@ -114,6 +124,14 @@ export async function POST(request: Request) {
   )).limit(1);
   if (!plan) {
     return Response.json({ error: "Paket tidak tersedia atau belum memiliki harga." }, { status: 404 });
+  }
+  if (parsed.data.themeId) {
+    const [theme] = await db.select({ id: invitationThemes.id }).from(invitationThemes).where(and(
+      eq(invitationThemes.id, parsed.data.themeId),
+      eq(invitationThemes.isActive, true),
+      isNull(invitationThemes.deletedAt),
+    )).limit(1);
+    if (!theme) return Response.json({ error: "Tema tidak tersedia." }, { status: 404 });
   }
   if (plan.currency !== "IDR") {
     return Response.json({ error: "DOKU Checkout saat ini hanya mendukung pembayaran dalam IDR." }, { status: 400 });
@@ -154,14 +172,17 @@ export async function POST(request: Request) {
   const requestTimestamp = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
   const requestTarget = "/checkout/v1/payment";
   const dokuApiUrl = `${dokuApiBaseUrl(doku.isProduction)}${requestTarget}`;
-  const checkoutUrl = `${origin}/akun?payment=finish`;
+  const subscriptionId = randomUUID();
+  const callbackUrl = parsed.data.invitationTitle
+    ? `${origin}/user/packages?payment=finish&purchaseId=${encodeURIComponent(subscriptionId)}`
+    : `${origin}/akun?payment=finish`;
   const customerPhone = user.whatsapp?.replace(/\D/g, "");
   const body = JSON.stringify({
     order: {
       amount: price,
       invoice_number: invoiceNumber,
       currency: "IDR",
-      callback_url: checkoutUrl,
+      callback_url: callbackUrl,
       // callback_url_result dihapus: tidak ada di semua versi API Checkout dan
       // bisa memicu error di sandbox. Tambahkan lagi hanya jika dokumentasi DOKU
       // akun kamu memintanya.
@@ -196,20 +217,18 @@ export async function POST(request: Request) {
 
   const startsAt = new Date();
   const endsAt = addPlanPeriod(startsAt, plan.interval);
-  let checkout: { kind: "created"; subscriptionId: string; paymentId: string } | { kind: "reused"; redirectUrl: string };
+  let checkout:
+    | { kind: "created"; subscriptionId: string; paymentId: string }
+    | { kind: "reused"; subscriptionId: string; redirectUrl: string };
   try {
     checkout = await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT id FROM users WHERE id = ${user.id} FOR UPDATE`);
 
-      const [activeSubscription] = await tx.select({ id: subscriptions.id }).from(subscriptions).where(and(
-        eq(subscriptions.userId, user.id),
-        eq(subscriptions.isActive, true),
-        gt(subscriptions.endsAt, startsAt),
-      )).limit(1);
-      if (activeSubscription) throw new Error("ACTIVE_PLAN_EXISTS");
-
       const [pendingSubscription] = await tx.select({
+        id: subscriptions.id,
         planId: subscriptions.planId,
+        invitationTitle: subscriptions.invitationTitle,
+        invitationThemeId: subscriptions.invitationThemeId,
         provider: payments.provider,
         checkoutUrl: payments.checkoutUrl,
       }).from(subscriptions)
@@ -223,15 +242,27 @@ export async function POST(request: Request) {
         .orderBy(desc(subscriptions.createdAt))
         .limit(1);
       if (pendingSubscription) {
-        if (pendingSubscription.planId === plan.id && pendingSubscription.checkoutUrl) {
-          return { kind: "reused", redirectUrl: pendingSubscription.checkoutUrl };
+        if (
+          pendingSubscription.planId === plan.id &&
+          pendingSubscription.invitationTitle === (parsed.data.invitationTitle ?? null) &&
+          pendingSubscription.invitationThemeId === (parsed.data.themeId ?? null) &&
+          pendingSubscription.checkoutUrl
+        ) {
+          return {
+            kind: "reused",
+            subscriptionId: pendingSubscription.id,
+            redirectUrl: pendingSubscription.checkoutUrl,
+          };
         }
         throw new Error("PENDING_CHECKOUT_EXISTS");
       }
 
       const [created] = await tx.insert(subscriptions).values({
+        id: subscriptionId,
         userId: user.id,
         planId: plan.id,
+        invitationTitle: parsed.data.invitationTitle ?? null,
+        invitationThemeId: parsed.data.themeId ?? null,
         startsAt,
         endsAt,
         isActive: false,
@@ -249,16 +280,16 @@ export async function POST(request: Request) {
       return { kind: "created", subscriptionId: created.id, paymentId: payment.id };
     });
   } catch (error) {
-    if (error instanceof Error && error.message === "ACTIVE_PLAN_EXISTS") {
-      return Response.json({ error: "Akun sudah memiliki plan aktif." }, { status: 409 });
-    }
     if (error instanceof Error && error.message === "PENDING_CHECKOUT_EXISTS") {
-      return Response.json({ error: "Selesaikan pembayaran tertunda sebelum memilih plan lain." }, { status: 409 });
+      return Response.json({ error: "Selesaikan pembayaran tertunda sebelum membuat pesanan paket lain." }, { status: 409 });
     }
-    throw error;
+    console.error("Could not create package checkout order:", error);
+    return Response.json({
+      error: "Pesanan paket gagal dibuat. Pastikan pembaruan database sudah diterapkan, lalu coba lagi.",
+    }, { status: 500 });
   }
   if (checkout.kind === "reused") {
-    return Response.json({ redirectUrl: checkout.redirectUrl });
+    return Response.json({ redirectUrl: checkout.redirectUrl, subscriptionId: checkout.subscriptionId });
   }
 
   let response: Response;
@@ -398,5 +429,5 @@ export async function POST(request: Request) {
       },
     ]);
   });
-  return Response.json({ redirectUrl });
+  return Response.json({ redirectUrl, subscriptionId: checkout.subscriptionId });
 }

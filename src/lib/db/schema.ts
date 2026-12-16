@@ -465,6 +465,9 @@ export const subscriptions = pgTable("subscriptions", {
   id: id(),
   userId: text("userId").notNull(),
   planId: text("planId").notNull(),
+  invitationId: text("invitationId"),
+  invitationTitle: text("invitationTitle"),
+  invitationThemeId: text("invitationThemeId"),
   startsAt: timestamp("startsAt", { precision: 3 }).notNull(),
   endsAt: timestamp("endsAt", { precision: 3 }).notNull(),
   isActive: boolean("isActive").notNull().default(true),
@@ -472,6 +475,7 @@ export const subscriptions = pgTable("subscriptions", {
   updatedAt: updatedAt(),
 }, (table) => [
   index("subscriptions_userId_isActive_idx").on(table.userId, table.isActive),
+  uniqueIndex("subscriptions_invitationId_key").on(table.invitationId),
   foreignKey({
     name: "subscriptions_userId_fkey",
     columns: [table.userId],
@@ -482,6 +486,16 @@ export const subscriptions = pgTable("subscriptions", {
     columns: [table.planId],
     foreignColumns: [subscriptionPlans.id],
   }).onDelete("restrict").onUpdate("cascade"),
+  foreignKey({
+    name: "subscriptions_invitationId_fkey",
+    columns: [table.invitationId],
+    foreignColumns: [invitations.id],
+  }).onDelete("set null").onUpdate("cascade"),
+  foreignKey({
+    name: "subscriptions_invitationThemeId_fkey",
+    columns: [table.invitationThemeId],
+    foreignColumns: [invitationThemes.id],
+  }).onDelete("set null").onUpdate("cascade"),
 ]);
 
 export const payments = pgTable("payments", {
@@ -524,6 +538,16 @@ export const auditLogs = pgTable("audit_logs", {
     columns: [table.actorId],
     foreignColumns: [users.id],
   }).onDelete("set null").onUpdate("cascade"),
+]);
+
+export const contactMessages = pgTable("contact_messages", {
+  id: id(),
+  name: text("name").notNull(),
+  email: text("email").notNull(),
+  message: text("message").notNull(),
+  createdAt: createdAt(),
+}, (table) => [
+  index("contact_messages_createdAt_idx").on(table.createdAt),
 ]);
 
 export const integrationSettings = pgTable("integration_settings", {
@@ -677,6 +701,7 @@ export const subscriptionPlansRelations = relations(subscriptionPlans, ({ many }
 export const subscriptionsRelations = relations(subscriptions, ({ one, many }) => ({
   user: one(users, { fields: [subscriptions.userId], references: [users.id] }),
   plan: one(subscriptionPlans, { fields: [subscriptions.planId], references: [subscriptionPlans.id] }),
+  invitation: one(invitations, { fields: [subscriptions.invitationId], references: [invitations.id] }),
   payments: many(payments),
 }));
 

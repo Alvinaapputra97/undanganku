@@ -127,7 +127,7 @@ async function PublishedInvitation({
   });
   if (!invitation) notFound();
 
-  const designType = await getAccountInvitationDesignType(invitation.ownerId);
+  const designType = await getAccountInvitationDesignType(invitation.ownerId, invitation.id);
   const template = invitation.theme
     ? resolveStarterTemplate(invitation.theme)
     : starterTemplates[0];

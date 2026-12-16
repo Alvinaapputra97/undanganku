@@ -55,7 +55,7 @@ export default function LoginForm({
         }
       }
       if (!response.ok) throw new Error(result.error ?? `Login gagal (HTTP ${response.status}).`);
-      router.push(redirectTo ?? result.redirectTo ?? "/akun");
+      router.push(redirectTo ?? result.redirectTo ?? "/user");
       router.refresh();
     } catch (loginError) {
       setError(loginError instanceof Error ? loginError.message : "Login gagal.");
@@ -99,7 +99,7 @@ export default function LoginForm({
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Kode tidak valid.");
-      router.push(redirectTo ?? result.redirectTo);
+      router.push(redirectTo ?? result.redirectTo ?? "/user");
       router.refresh();
     } catch (verifyError) {
       setError(verifyError instanceof Error ? verifyError.message : "Kode tidak valid.");

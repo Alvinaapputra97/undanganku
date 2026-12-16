@@ -87,7 +87,7 @@ export async function POST(request: Request) {
     }
 
     await createAccountSession(user.id);
-    return Response.json({ ok: true, redirectTo: "/akun" }, { status: 201 });
+    return Response.json({ ok: true, redirectTo: "/user" }, { status: 201 });
   } catch (error) {
     if (isUniqueViolation(error)) {
       return Response.json({ error: "Email sudah terdaftar. Silakan masuk." }, { status: 409 });

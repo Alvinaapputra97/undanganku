@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import Image from "next/image";
-import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from "react";
 import {
   CalendarDays,
@@ -182,11 +182,6 @@ export default function InvitationTemplate({
   const [rsvpError, setRsvpError] = useState("");
   const [wishes, setWishes] = useState(invitation.wishes);
   const prefersReducedMotion = useReducedMotion();
-  const { scrollYProgress } = useScroll({
-    target: invitationRootRef,
-    offset: ["start start", "end start"],
-  });
-  const heroParallax = useTransform(scrollYProgress, [0, 0.32], ["0%", "16%"]);
 
   const isPremium = designType === "PREMIUM";
   const invitationAdatKey = adatKeys.find((key) => key === invitation.adatKey);
@@ -213,13 +208,17 @@ export default function InvitationTemplate({
   const coupleImagePositionX = Math.min(100, Math.max(0, invitation.coupleImagePositionX ?? 50));
   const coupleImagePositionY = Math.min(100, Math.max(0, invitation.coupleImagePositionY ?? 50));
   const photoSections = [
-    { kind: "PREWEDDING", title: "Foto Prewedding" },
-    { kind: "GALLERY", title: "Galeri Bahagia" },
-    { kind: "OTHER", title: "Foto Lainnya" },
-  ].map((section) => ({
-    ...section,
-    photos: invitation.photos.filter((photo) => photo.kind === section.kind),
-  })).filter((section) => section.photos.length > 0);
+    {
+      kind: "PREWEDDING",
+      title: "Foto Wedding",
+      photos: invitation.photos.filter((photo) => photo.kind === "PREWEDDING"),
+    },
+    {
+      kind: "GALLERY",
+      title: "Galeri Bahagia",
+      photos: invitation.photos.filter((photo) => photo.kind === "GALLERY" || photo.kind === "OTHER"),
+    },
+  ].filter((section) => section.photos.length > 0);
   const Container = embedded ? "div" : "main";
 
   useEffect(() => {
@@ -530,11 +529,7 @@ export default function InvitationTemplate({
           <section className={styles.hero} data-premium-reveal={isPremium ? "" : undefined}>
             {isPremium && (
               <>
-                <motion.div
-                  className={styles.heroLandscape}
-                  style={prefersReducedMotion ? undefined : { y: heroParallax }}
-                  aria-hidden="true"
-                />
+                <div className={styles.heroLandscape} aria-hidden="true" />
                 <div className={styles.premiumGlow} aria-hidden="true" />
                 <div className={`${styles.premiumBand} ${styles.premiumBandTop}`} aria-hidden="true" />
                 <div className={`${styles.premiumBand} ${styles.premiumBandBottom}`} aria-hidden="true" />

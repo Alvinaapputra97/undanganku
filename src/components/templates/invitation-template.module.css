@@ -1364,6 +1364,24 @@
   background: color-mix(in srgb, var(--primary) 68%, #15120f);
 }
 
+.premium:global(.wi-root) .adatRite h3,
+.premium:global(.wi-root) .adatRiteMarker {
+  color: var(--ink);
+}
+
+.premium:global(.wi-root) .adatRite p {
+  color: color-mix(in srgb, var(--ink), transparent 16%);
+}
+
+.premium:global(.wi-root) .adatRiteMarker {
+  border-color: color-mix(in srgb, var(--secondary) 60%, var(--ink));
+  background: color-mix(in srgb, var(--secondary) 14%, var(--surface));
+}
+
+.premium:global(.wi-root) .adatRiteList::before {
+  background: color-mix(in srgb, var(--secondary) 62%, var(--ink));
+}
+
 .premium [data-premium-reveal] {
   opacity: 0;
   transform: translateY(34px);
@@ -1497,16 +1515,6 @@
 @keyframes premiumOrnamentFloat {
   0%, 100% { transform: translate(-50%, 0); }
   50% { transform: translate(-50%, -8px); }
-}
-
-@keyframes premiumLandscapeDrift {
-  from { transform: translate3d(-1%, 0, 0) scale(1.02); }
-  to { transform: translate3d(1%, -1%, 0) scale(1.05); }
-}
-
-@keyframes premiumLandscapeWater {
-  from { background-position: 0 0; }
-  to { background-position: 24px 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1804,7 +1812,6 @@
   clip-path: polygon(0 58%, 9% 36%, 18% 49%, 31% 17%, 43% 52%, 56% 29%, 68% 47%, 82% 15%, 100% 57%, 100% 100%, 0 100%);
   content: "";
   opacity: 0.28;
-  animation: premiumLandscapeDrift 22s ease-in-out infinite alternate;
 }
 
 .premium .heroLandscape::after {
@@ -1817,7 +1824,6 @@
   content: "";
   opacity: 0.68;
   mask-image: linear-gradient(0deg, #000 0, transparent 100%);
-  animation: premiumLandscapeWater 12s ease-in-out infinite alternate;
 }
 
 .premium .hero > .eyebrow {

@@ -8,8 +8,8 @@ async function ExpiredSubscriptionContent() {
   await connection();
   const user = await getAccountSession();
   if (!user) redirect("/login");
-  if (await hasActiveAccountSubscription(user.id)) redirect("/akun");
-  if (!(await hasExpiredAccountSubscription(user.id))) redirect("/akun");
+  if (await hasActiveAccountSubscription(user.id)) redirect("/user");
+  if (!(await hasExpiredAccountSubscription(user.id))) redirect("/user");
 
   return (
     <main className="grid min-h-screen place-items-center bg-[#f8f4ec] px-5 py-10">

@@ -7,7 +7,7 @@ import { getAccountSession } from "@/lib/account-auth";
 
 async function RegisterContent() {
   await connection();
-  if (await getAccountSession()) redirect("/akun");
+  if (await getAccountSession()) redirect("/user");
   return <RegisterForm />;
 }
 

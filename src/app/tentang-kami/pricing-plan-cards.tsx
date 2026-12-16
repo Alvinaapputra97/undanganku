@@ -1,10 +1,8 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { Check, Crown, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import FeedbackDialog from "@/components/feedback-dialog";
 
 type Plan = {
   id: string;
@@ -22,6 +20,8 @@ type Plan = {
   discountActive: boolean;
   discountStartsAt: string | null;
   discountEndsAt: string | null;
+  discountType: "PERCENT" | "FIXED" | null;
+  discountValue: number | null;
   promoStatus: "none" | "upcoming" | "active" | "ended";
 };
 
@@ -38,123 +38,123 @@ function formatPromoDate(value: string) {
     day: "numeric",
     month: "long",
     year: "numeric",
+    timeZone: "Asia/Jakarta",
   }).format(new Date(value));
 }
 
 export default function PricingPlanCards({
   plans,
   authenticated,
-  dokuEnabled,
 }: {
   plans: Plan[];
   authenticated: boolean;
-  dokuEnabled: boolean;
 }) {
   const router = useRouter();
-  const [pendingPlanId, setPendingPlanId] = useState("");
-  const [dialog, setDialog] = useState<{ title: string; message: string } | null>(null);
 
-  async function choosePlan(planId: string) {
-    setPendingPlanId(planId);
-    setDialog(null);
-    try {
-      const response = await fetch(dokuEnabled ? "/api/account/checkout" : "/api/account/select-plan", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ planId }),
-      });
-      const result = await response.json() as { error?: string; redirectUrl?: string };
-      if (!response.ok) {
-        setDialog({
-          title: "Paket belum dapat dipilih",
-          message: result.error ?? "Terjadi kesalahan saat memilih paket.",
-        });
-        return;
-      }
-
-      if (dokuEnabled) {
-        if (!result.redirectUrl) throw new Error("Tautan pembayaran tidak tersedia.");
-        window.location.assign(result.redirectUrl);
-        return;
-      }
-
-      router.push("/akun");
-      router.refresh();
-    } catch (selectionError) {
-      setDialog({
-        title: "Paket belum dapat dipilih",
-        message: selectionError instanceof Error ? selectionError.message : "Terjadi kesalahan saat memilih paket.",
-      });
-    } finally {
-      setPendingPlanId("");
-    }
+  function choosePlan(planId: string) {
+    router.push(`/user/packages?plan=${encodeURIComponent(planId)}`);
   }
 
   return (
     <>
       <div className="mt-7 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {plans.map((plan) => (
-          <article key={plan.id} className="rounded-3xl border border-[#dfd5c4] bg-white p-5">
-            <p className="text-xs font-bold uppercase tracking-[0.15em] text-[#9b4e3f]">{plan.interval === "YEAR" ? "Tahunan" : "Bulanan"}</p>
-            <h3 className="mt-2 font-[family-name:var(--font-cormorant)] text-3xl font-semibold">{plan.guestLimit} tamu</h3>
-            <p className="mt-1 inline-flex rounded-full bg-[#f5f2eb] px-3 py-1 text-[11px] font-semibold text-[#385a70]">
-              Desain {plan.designType === "PREMIUM" ? "Premium" : "Original"}
-            </p>
-            <p className="mt-1 text-xs text-[#827866]">
-              {plan.invitationLimit === null
-                ? "Undangan unlimited"
-                : `Maksimal ${plan.invitationLimit} undangan`}
-            </p>
-            <p className="mt-3 text-2xl font-semibold">{formatPrice(plan.effectivePrice, plan.currency)}</p>
-            {plan.discountActive && (
-              <p className="mt-1 text-xs text-[#827866]">
-                <span className="line-through">{formatPrice(plan.originalPrice, plan.currency)}</span>
-                <span className="ml-2 font-semibold text-[#9b4e3f]">Hemat {formatPrice(plan.discountAmount, plan.currency)}</span>
-                {plan.originalPrice > 0 && (
-                  <span className="ml-2 font-semibold text-[#9b4e3f]">
-                    ({Math.round((plan.discountAmount / plan.originalPrice) * 100)}% off)
-                  </span>
-                )}
+        {plans.map((plan) => {
+          const isPremium = plan.designType === "PREMIUM";
+          const photoLimit = isPremium ? 15 : 5;
+          const features = [
+            `Desain ${isPremium ? "Premium" : "Original"}`,
+            `Foto Wedding hingga ${photoLimit} gambar`,
+            `Maksimal ${plan.guestLimit} tamu`,
+            `Masa aktif ${plan.interval === "YEAR" ? "tahunan" : "bulanan"}`,
+            plan.invitationLimit === null
+              ? "Undangan unlimited"
+              : `Maksimal ${plan.invitationLimit} undangan`,
+          ];
+          const TierIcon = isPremium ? Crown : Sparkles;
+
+          return (
+            <article
+              key={plan.id}
+              className={`relative flex h-full flex-col rounded-3xl border bg-white p-6 shadow-[0_12px_35px_rgba(47,42,18,.06)] ${
+                isPremium ? "border-[#dfbd63]" : "border-[#dce4ef]"
+              }`}
+            >
+              <div className="flex justify-center">
+                <span className={`grid size-14 place-items-center rounded-2xl ${
+                  isPremium ? "bg-[#fff4cc] text-[#a47b18]" : "bg-[#eef4fc] text-[#385a70]"
+                }`}>
+                  <TierIcon aria-hidden="true" className="size-8" />
+                </span>
+              </div>
+              {isPremium && (
+                <span className="absolute right-4 top-4 rounded-full bg-[#fff4cc] px-3 py-1 text-[9px] font-bold uppercase tracking-wide text-[#8b6817]">
+                  Fitur lebih lengkap
+                </span>
+              )}
+              <p className="mt-4 text-center text-xs font-bold uppercase tracking-[0.15em] text-[#385a70]">
+                Versi {isPremium ? "Premium" : "Original"}
               </p>
-            )}
-            {(plan.discountStartsAt || plan.discountEndsAt) && (
-              <p className="mt-2 text-xs text-[#827866]">
-                Periode promo: {plan.discountStartsAt ? formatPromoDate(plan.discountStartsAt) : "tanpa batas awal"}
-                {" – "}
-                {plan.discountEndsAt ? formatPromoDate(plan.discountEndsAt) : "tanpa batas akhir"}
-                {plan.promoStatus !== "active" && (
-                  <span className="mt-1 block">
-                    {plan.promoStatus === "upcoming" ? "Harga promo belum berlaku." : "Promo telah berakhir; harga normal berlaku."}
-                  </span>
-                )}
+              <h3 className="mt-2 text-center font-[family-name:var(--font-cormorant)] text-2xl font-semibold">
+                {plan.name}
+              </h3>
+              <p className="mt-3 text-center text-3xl font-bold text-[#233449]">
+                {formatPrice(plan.effectivePrice, plan.currency)}
               </p>
-            )}
-            <p className="mt-1 text-xs text-[#827866]">per {plan.interval === "YEAR" ? "tahun" : "bulan"}</p>
-            {plan.description && <p className="mt-3 text-sm text-[#756e63]">{plan.description}</p>}
-            {authenticated ? (
-              <Button
-                type="button"
-                disabled={pendingPlanId !== ""}
-                onClick={() => void choosePlan(plan.id)}
-                className="mt-5 w-full rounded-full bg-[#9b4e3f] px-4 py-3 text-center text-sm font-semibold text-white disabled:opacity-60"
-              >
-                {pendingPlanId === plan.id ? "Memproses..." : dokuEnabled ? "Pilih & bayar dengan DOKU" : "Pilih paket"}
-              </Button>
-            ) : (
-              <Link href="/login?redirectTo=%2F" className="mt-5 block rounded-full bg-[#9b4e3f] px-4 py-3 text-center text-sm font-semibold text-white">
-                Masuk &amp; pilih paket
-              </Link>
-            )}
-          </article>
-        ))}
+              {plan.discountActive && (
+                <p className="mt-1 text-center text-xs text-[#827866]">
+                  <span className="line-through">{formatPrice(plan.originalPrice, plan.currency)}</span>
+                  <span className="ml-2 font-semibold text-[#9b4e3f]">Hemat {formatPrice(plan.discountAmount, plan.currency)}</span>
+                  {plan.originalPrice > 0 && (
+                    <span className="ml-2 font-semibold text-[#9b4e3f]">
+                      ({Math.round((plan.discountAmount / plan.originalPrice) * 100)}% off)
+                    </span>
+                  )}
+                </p>
+              )}
+              <p className="mt-1 text-center text-xs text-[#827866]">
+                per {plan.interval === "YEAR" ? "tahun" : "bulan"}
+              </p>
+              {plan.promoStatus !== "none" && plan.promoStatus !== "ended" && plan.discountType && plan.discountValue !== null && (
+                <p className="mt-2 text-center text-xs text-[#827866]">
+                  {plan.discountType === "PERCENT"
+                    ? `${plan.discountValue}%`
+                    : `potongan ${formatPrice(plan.discountValue, plan.currency)}`}
+                  {" · "}
+                  {plan.discountStartsAt ? formatPromoDate(plan.discountStartsAt) : "tanpa batas awal"}
+                  {" – "}
+                  {plan.discountEndsAt ? formatPromoDate(plan.discountEndsAt) : "tanpa batas akhir"}
+                  {plan.promoStatus === "upcoming" && <span className="mt-1 block">Harga promo belum berlaku.</span>}
+                </p>
+              )}
+              {plan.description && <p className="mt-3 text-center text-sm text-[#756e63]">{plan.description}</p>}
+              <ul className="mt-5 flex-1 space-y-3 border-t border-[#eee8de] pt-5">
+                {features.map((feature) => (
+                  <li key={feature} className="flex items-start gap-2 text-sm text-[#625b52]">
+                    <Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+                    <span>{feature}</span>
+                  </li>
+                ))}
+              </ul>
+              {authenticated ? (
+                <button
+                  type="button"
+                  onClick={() => choosePlan(plan.id)}
+                  className="mt-6 w-full rounded-full bg-[#ffd166] px-4 py-3 text-center text-sm font-bold text-[#433719] transition hover:bg-[#f5c34c]"
+                >
+                  Pilih paket
+                </button>
+              ) : (
+                <Link
+                  href={`/login?redirectTo=${encodeURIComponent(`/user/packages?plan=${plan.id}`)}`}
+                  className="mt-6 block w-full rounded-full bg-[#ffd166] px-4 py-3 text-center text-sm font-bold text-[#433719] transition hover:bg-[#f5c34c]"
+                >
+                  Masuk &amp; pilih paket
+                </Link>
+              )}
+            </article>
+          );
+        })}
       </div>
-      {dialog && (
-        <FeedbackDialog
-          title={dialog.title}
-          message={dialog.message}
-          onClose={() => setDialog(null)}
-        />
-      )}
     </>
   );
 }

@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { getAdminSession, isSameOrigin } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
-import { auditLogs, subscriptionPlans } from "@/lib/db/schema";
+import { auditLogs, subscriptionPlans, subscriptions } from "@/lib/db/schema";
 
 const planSchema = z.object({
   price: z.number().int().min(0).max(1_000_000_000),
@@ -29,6 +29,74 @@ const planSchema = z.object({
 });
 
 const activeStatusSchema = z.object({ isActive: z.boolean() }).strict();
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  if (!isSameOrigin(request)) {
+    return Response.json({ error: "Permintaan tidak valid." }, { status: 403 });
+  }
+  const admin = await getAdminSession();
+  if (!admin) {
+    return Response.json({ error: "Silakan login sebagai admin." }, { status: 401 });
+  }
+
+  const { id } = await params;
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [plan] = await tx.select({
+        id: subscriptionPlans.id,
+        name: subscriptionPlans.name,
+      }).from(subscriptionPlans).where(eq(subscriptionPlans.id, id)).limit(1);
+      if (!plan) return { kind: "missing" as const };
+
+      const [usage] = await tx.select({ value: count() })
+        .from(subscriptions)
+        .where(eq(subscriptions.planId, id));
+      if ((usage?.value ?? 0) > 0) {
+        return { kind: "in-use" as const, count: usage.value };
+      }
+
+      const [deleted] = await tx.delete(subscriptionPlans)
+        .where(eq(subscriptionPlans.id, id))
+        .returning({ id: subscriptionPlans.id });
+      if (!deleted) return { kind: "missing" as const };
+
+      await tx.insert(auditLogs).values({
+        actorId: admin.id,
+        action: "DELETE",
+        entity: "PLAN",
+        entityId: deleted.id,
+        metadata: { name: plan.name },
+      });
+      return { kind: "deleted" as const };
+    });
+
+    if (result.kind === "missing") {
+      return Response.json({ error: "Paket tidak ditemukan." }, { status: 404 });
+    }
+    if (result.kind === "in-use") {
+      return Response.json({
+        error: `Paket tidak dapat dihapus karena sudah digunakan oleh ${result.count} langganan. Nonaktifkan paket agar tidak dipilih untuk pembelian baru.`,
+      }, { status: 409 });
+    }
+    return Response.json({ ok: true });
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "23503"
+    ) {
+      return Response.json({
+        error: "Paket sudah digunakan oleh langganan dan tidak dapat dihapus. Nonaktifkan paket agar tidak dipilih untuk pembelian baru.",
+      }, { status: 409 });
+    }
+    console.error("Could not delete subscription plan:", error);
+    return Response.json({ error: "Paket gagal dihapus." }, { status: 500 });
+  }
+}
 
 export async function PATCH(
   request: Request,

@@ -92,6 +92,20 @@
       "when": 1797299268920,
       "tag": "0012_doku_checkout_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797338728879,
+      "tag": "0013_customer_purchase_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797386935801,
+      "tag": "0014_contact_messages",
+      "breakpoints": true
     }
   ]
 }

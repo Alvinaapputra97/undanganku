@@ -1,11 +1,17 @@
 import { z } from "zod";
 import { and, eq, isNull } from "drizzle-orm";
-import { getAccountSession, hasActiveAccountSubscription } from "@/lib/account-auth";
+import { getAccountInvitationDesignType, getAccountSession, hasActiveAccountSubscription } from "@/lib/account-auth";
 import { isSameOrigin } from "@/lib/admin-auth";
 import { getMediaStorageConfig } from "@/lib/integration-settings";
 import { db } from "@/lib/db";
 import { invitationPhotos, invitations } from "@/lib/db/schema";
-import { hasValidInvitationPhotoCounts, invitationPhotoSchema, storedMediaUrlSchema } from "@/lib/invitation-media";
+import {
+  getWeddingGalleryPhotoCount,
+  getWeddingGalleryPhotoLimit,
+  hasValidInvitationPhotoCounts,
+  invitationPhotoSchema,
+  storedMediaUrlSchema,
+} from "@/lib/invitation-media";
 import { isValidMusicUrl, isValidStoredImageUrl } from "@/lib/media-storage";
 
 const mediaSchema = z.object({
@@ -27,7 +33,8 @@ export async function PATCH(
   }
   const user = await getAccountSession();
   if (!user) return Response.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
-  if (!(await hasActiveAccountSubscription(user.id))) {
+  const { id } = await params;
+  if (!(await hasActiveAccountSubscription(user.id, id))) {
     return Response.json({ error: "Masa aktif paket berakhir. Perpanjang paket untuk mengelola media." }, { status: 402 });
   }
 
@@ -41,11 +48,7 @@ export async function PATCH(
   if (!parsed.success) {
     return Response.json({ error: parsed.error.issues[0]?.message ?? "Data media tidak valid." }, { status: 400 });
   }
-  if (parsed.data.photos && !hasValidInvitationPhotoCounts(parsed.data.photos)) {
-    return Response.json({ error: "Jumlah foto per kategori melebihi batas yang diizinkan." }, { status: 400 });
-  }
 
-  const { id } = await params;
   const [invitation] = await db.select({
     id: invitations.id,
     couplePhotoUrl: invitations.couplePhotoUrl,
@@ -53,6 +56,22 @@ export async function PATCH(
     eq(invitations.id, id), eq(invitations.ownerId, user.id), isNull(invitations.deletedAt),
   )).limit(1);
   if (!invitation) return Response.json({ error: "Undangan tidak ditemukan." }, { status: 404 });
+
+  if (parsed.data.photos) {
+    const [existingPhotos, designType] = await Promise.all([
+      db.select({ kind: invitationPhotos.kind })
+        .from(invitationPhotos).where(eq(invitationPhotos.invitationId, invitation.id)),
+      getAccountInvitationDesignType(user.id, id),
+    ]);
+    if (!hasValidInvitationPhotoCounts(
+      parsed.data.photos,
+      getWeddingGalleryPhotoLimit(designType),
+      getWeddingGalleryPhotoCount(existingPhotos),
+    )) {
+      const limit = getWeddingGalleryPhotoLimit(designType);
+      return Response.json({ error: `Paket ${designType === "PREMIUM" ? "Premium" : "Original"} maksimal ${limit} foto gabungan Wedding dan Galeri.` }, { status: 400 });
+    }
+  }
 
   const imageUrls = [
     ...(parsed.data.coverPhotoUrl ? [parsed.data.coverPhotoUrl] : []),

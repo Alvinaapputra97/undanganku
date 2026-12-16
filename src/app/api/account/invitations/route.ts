@@ -1,20 +1,15 @@
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { and, count, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import { getAccountSession } from "@/lib/account-auth";
 import { isSameOrigin } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
 import { invitationThemes, invitations, subscriptionPlans, subscriptions } from "@/lib/db/schema";
+import { createInvitationSlug } from "@/lib/invitation-slug";
 
 const invitationSchema = z.object({
   title: z.string().trim().min(2).max(120),
   themeId: z.string().min(1).max(64),
 });
-
-function slugify(value: string) {
-  return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-}
 
 export async function POST(request: Request) {
   if (!isSameOrigin(request)) {
@@ -41,8 +36,8 @@ export async function POST(request: Request) {
   )).limit(1);
   if (!theme) return Response.json({ error: "Tema tidak tersedia." }, { status: 404 });
 
-  const baseSlug = slugify(parsed.data.title);
-  if (!baseSlug) return Response.json({ error: "Nama undangan tidak valid." }, { status: 400 });
+  const slug = createInvitationSlug(parsed.data.title);
+  if (!slug) return Response.json({ error: "Nama undangan tidak valid." }, { status: 400 });
 
   try {
     const invitation = await db.transaction(async (tx) => {
@@ -71,7 +66,7 @@ export async function POST(request: Request) {
       const [created] = await tx.insert(invitations).values({
         ownerId: user.id,
         title: parsed.data.title,
-        slug: `${baseSlug}-${randomUUID().slice(0, 8)}`,
+        slug,
         themeId: theme.id,
       }).returning({
         id: invitations.id,

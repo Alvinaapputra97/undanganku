@@ -11,7 +11,7 @@ async function InvitationListRedirect(): Promise<never> {
   const user = await getAccountSession();
   if (!user) redirect("/login");
   if (!(await hasActiveAccountSubscription(user.id))) {
-    redirect(await hasExpiredAccountSubscription(user.id) ? "/akun/langganan-berakhir" : "/akun");
+    redirect(await hasExpiredAccountSubscription(user.id) ? "/akun/langganan-berakhir" : "/user");
   }
 
   const userInvitations = await db.query.invitations.findMany({
@@ -21,7 +21,7 @@ async function InvitationListRedirect(): Promise<never> {
     limit: 2,
   });
   if (userInvitations.length === 1) redirect(`/akun/undangan/${userInvitations[0].id}`);
-  redirect("/akun");
+  redirect("/user");
 }
 
 export default function InvitationsPage() {

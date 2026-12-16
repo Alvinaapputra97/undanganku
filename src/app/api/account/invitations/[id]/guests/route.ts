@@ -18,10 +18,10 @@ export async function GET(
 ) {
   const user = await getAccountSession();
   if (!user) return Response.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
-  if (!(await hasActiveAccountSubscription(user.id))) {
+  const { id } = await params;
+  if (!(await hasActiveAccountSubscription(user.id, id))) {
     return Response.json({ error: "Masa aktif paket berakhir. Perpanjang paket untuk mengelola tamu." }, { status: 402 });
   }
-  const { id } = await params;
   const [invitation] = await db.select({ id: invitations.id }).from(invitations).where(and(
     eq(invitations.id, id), eq(invitations.ownerId, user.id), isNull(invitations.deletedAt),
   )).limit(1);
@@ -62,6 +62,7 @@ export async function POST(
   }
   const user = await getAccountSession();
   if (!user) return Response.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+  const { id } = await params;
 
   let payload: unknown;
   try {
@@ -73,8 +74,6 @@ export async function POST(
   if (!parsed.success) {
     return Response.json({ error: parsed.error.issues[0]?.message ?? "Data tamu tidak valid." }, { status: 400 });
   }
-  const { id } = await params;
-
   try {
     const guest = await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT id FROM invitations WHERE id = ${id} AND "ownerId" = ${user.id} FOR UPDATE`);
@@ -83,14 +82,24 @@ export async function POST(
       )).limit(1);
       if (!invitation) throw new Error("INVITATION_NOT_FOUND");
 
-      const [subscription] = await tx.select({ guestLimit: subscriptionPlans.guestLimit })
+      let [subscription] = await tx.select({ guestLimit: subscriptionPlans.guestLimit })
         .from(subscriptions).innerJoin(subscriptionPlans, eq(subscriptions.planId, subscriptionPlans.id))
         .where(and(
           eq(subscriptions.userId, user.id),
+          eq(subscriptions.invitationId, id),
           eq(subscriptions.isActive, true),
           gt(subscriptions.endsAt, new Date()),
-        ))
-        .orderBy(desc(subscriptions.endsAt)).limit(1);
+        )).limit(1);
+      if (!subscription) {
+        [subscription] = await tx.select({ guestLimit: subscriptionPlans.guestLimit })
+          .from(subscriptions).innerJoin(subscriptionPlans, eq(subscriptions.planId, subscriptionPlans.id))
+          .where(and(
+            eq(subscriptions.userId, user.id),
+            eq(subscriptions.isActive, true),
+            gt(subscriptions.endsAt, new Date()),
+          ))
+          .orderBy(desc(subscriptions.endsAt)).limit(1);
+      }
       if (!subscription) throw new Error("ACTIVE_PLAN_REQUIRED");
 
       const [guestCount] = await tx.select({ count: count() }).from(guests).where(and(

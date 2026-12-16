@@ -88,20 +88,53 @@ export async function refreshAccountSession() {
   return true;
 }
 
-export async function hasActiveAccountSubscription(userId: string) {
+export async function hasActiveAccountSubscription(userId: string, invitationId?: string) {
+  const now = new Date();
+  if (invitationId) {
+    const [invitationSubscription] = await db
+      .select({
+        isActive: subscriptions.isActive,
+        endsAt: subscriptions.endsAt,
+      })
+      .from(subscriptions)
+      .where(and(
+        eq(subscriptions.userId, userId),
+        eq(subscriptions.invitationId, invitationId),
+      ))
+      .limit(1);
+    if (invitationSubscription) {
+      return invitationSubscription.isActive && invitationSubscription.endsAt > now;
+    }
+  }
+
   const [subscription] = await db
     .select({ id: subscriptions.id })
     .from(subscriptions)
     .where(and(
       eq(subscriptions.userId, userId),
       eq(subscriptions.isActive, true),
-      gt(subscriptions.endsAt, new Date()),
+      gt(subscriptions.endsAt, now),
     ))
     .limit(1);
   return Boolean(subscription);
 }
 
-export async function getAccountInvitationDesignType(userId: string) {
+export async function getAccountInvitationDesignType(userId: string, invitationId?: string) {
+  if (invitationId) {
+    const [invitationSubscription] = await db
+      .select({ designType: subscriptionPlans.designType })
+      .from(subscriptions)
+      .innerJoin(subscriptionPlans, eq(subscriptions.planId, subscriptionPlans.id))
+      .where(and(
+        eq(subscriptions.userId, userId),
+        eq(subscriptions.invitationId, invitationId),
+      ))
+      .limit(1);
+    if (invitationSubscription) {
+      return normalizeInvitationDesignType(invitationSubscription.designType);
+    }
+  }
+
   // Keep the published invitation's design tied to its latest activated package after expiry.
   const [subscription] = await db
     .select({ designType: subscriptionPlans.designType })

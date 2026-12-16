@@ -2,8 +2,9 @@ import "server-only";
 
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { auditLogs, payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
+import { auditLogs, invitations, payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
 import { addPlanPeriod } from "@/lib/midtrans";
+import { createInvitationSlug } from "@/lib/invitation-slug";
 
 export type DokuPaymentStatus =
   | "paid"
@@ -35,6 +36,10 @@ export async function applyDokuPaymentStatus({
     amount: payments.amount,
     subscriptionId: payments.subscriptionId,
     planInterval: subscriptionPlans.interval,
+    invitationId: subscriptions.invitationId,
+    invitationTitle: subscriptions.invitationTitle,
+    invitationThemeId: subscriptions.invitationThemeId,
+    ownerId: subscriptions.userId,
   }).from(payments)
     .innerJoin(subscriptions, eq(payments.subscriptionId, subscriptions.id))
     .innerJoin(subscriptionPlans, eq(subscriptions.planId, subscriptionPlans.id))
@@ -75,6 +80,19 @@ export async function applyDokuPaymentStatus({
         startsAt,
         endsAt: addPlanPeriod(startsAt, payment.planInterval),
       }).where(eq(subscriptions.id, payment.subscriptionId));
+      if (!payment.invitationId && payment.invitationTitle && payment.invitationThemeId) {
+        const slug = createInvitationSlug(payment.invitationTitle);
+        if (!slug) throw new Error("Invitation title could not be converted to a slug.");
+        const [invitation] = await tx.insert(invitations).values({
+          ownerId: payment.ownerId,
+          title: payment.invitationTitle,
+          slug,
+          themeId: payment.invitationThemeId,
+        }).returning({ id: invitations.id });
+        if (!invitation) throw new Error("Invitation was not created after DOKU payment.");
+        await tx.update(subscriptions).set({ invitationId: invitation.id })
+          .where(eq(subscriptions.id, payment.subscriptionId));
+      }
       await tx.insert(auditLogs).values({
         action: "PAYMENT_STATUS_CHANGED",
         entity: "PAYMENT",

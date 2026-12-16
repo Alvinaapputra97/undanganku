@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { and, eq, isNull } from "drizzle-orm";
-import { getAccountSession, hasActiveAccountSubscription } from "@/lib/account-auth";
+import { getAccountInvitationDesignType, getAccountSession, hasActiveAccountSubscription } from "@/lib/account-auth";
 import { isSameOrigin } from "@/lib/admin-auth";
 import { getMediaStorageConfig } from "@/lib/integration-settings";
 import {
+  getWeddingGalleryPhotoCount,
+  getWeddingGalleryPhotoLimit,
   hasValidInvitationPhotoCounts,
   invitationPhotoSchema,
   storedMediaUrlSchema,
@@ -93,10 +95,10 @@ export async function GET(
 ) {
   const user = await getAccountSession();
   if (!user) return Response.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
-  if (!(await hasActiveAccountSubscription(user.id))) {
+  const { id } = await params;
+  if (!(await hasActiveAccountSubscription(user.id, id))) {
     return Response.json({ error: "Masa aktif paket berakhir. Perpanjang paket untuk mengelola undangan." }, { status: 402 });
   }
-  const { id } = await params;
   const invitation = await db.query.invitations.findFirst({
     where: and(eq(invitations.id, id), eq(invitations.ownerId, user.id), isNull(invitations.deletedAt)),
     with: {
@@ -134,7 +136,8 @@ export async function PATCH(
   }
   const user = await getAccountSession();
   if (!user) return Response.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
-  if (!(await hasActiveAccountSubscription(user.id))) {
+  const { id } = await params;
+  if (!(await hasActiveAccountSubscription(user.id, id))) {
     return Response.json({ error: "Masa aktif paket berakhir. Perpanjang paket untuk mengelola undangan." }, { status: 402 });
   }
 
@@ -148,8 +151,22 @@ export async function PATCH(
   if (!parsed.success) {
     return Response.json({ error: parsed.error.issues[0]?.message ?? "Data pengaturan tidak valid." }, { status: 400 });
   }
-  if (!hasValidInvitationPhotoCounts(parsed.data.photos)) {
-    return Response.json({ error: "Jumlah foto per kategori melebihi batas yang diizinkan." }, { status: 400 });
+  const [existing] = await db.select({ id: invitations.id, themeId: invitations.themeId })
+    .from(invitations).where(and(
+      eq(invitations.id, id), eq(invitations.ownerId, user.id), isNull(invitations.deletedAt),
+    )).limit(1);
+  if (!existing) return Response.json({ error: "Undangan tidak ditemukan." }, { status: 404 });
+
+  const existingPhotos = await db.select({ kind: invitationPhotos.kind })
+    .from(invitationPhotos).where(eq(invitationPhotos.invitationId, existing.id));
+  const designType = await getAccountInvitationDesignType(user.id, id);
+  if (!hasValidInvitationPhotoCounts(
+    parsed.data.photos,
+    getWeddingGalleryPhotoLimit(designType),
+    getWeddingGalleryPhotoCount(existingPhotos),
+  )) {
+    const limit = getWeddingGalleryPhotoLimit(designType);
+    return Response.json({ error: `Paket ${designType === "PREMIUM" ? "Premium" : "Original"} maksimal ${limit} foto gabungan Wedding dan Galeri.` }, { status: 400 });
   }
   const imageUrls = [
     ...(parsed.data.coverPhotoUrl ? [parsed.data.coverPhotoUrl] : []),
@@ -177,13 +194,6 @@ export async function PATCH(
   })) {
     return Response.json({ error: "Lengkapi nama bank, nama pemilik, dan nomor rekening untuk setiap rekening." }, { status: 400 });
   }
-
-  const { id } = await params;
-  const [existing] = await db.select({ id: invitations.id, themeId: invitations.themeId })
-    .from(invitations).where(and(
-      eq(invitations.id, id), eq(invitations.ownerId, user.id), isNull(invitations.deletedAt),
-    )).limit(1);
-  if (!existing) return Response.json({ error: "Undangan tidak ditemukan." }, { status: 404 });
 
   const [theme] = await db.select({ id: invitationThemes.id, isActive: invitationThemes.isActive }).from(invitationThemes).where(and(
     eq(invitationThemes.id, parsed.data.themeId),

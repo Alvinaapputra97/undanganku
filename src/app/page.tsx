@@ -15,6 +15,8 @@ import { getWeddingThemes } from "@/lib/themes";
 import DemoThemeCarousel from "./tentang-kami/demo-theme-carousel";
 import PublicChatAssistant from "./tentang-kami/public-chat-assistant";
 import PublicPricingSection from "./public-pricing-section";
+import ContactForm from "./contact-form";
+import { getAccountSession } from "@/lib/account-auth";
 
 async function ThemeSection() {
   await connection();
@@ -37,6 +39,7 @@ async function ThemeSection() {
 
 async function HomeContent() {
   await connection();
+  const user = await getAccountSession();
 
   return (
     <main className="min-h-screen overflow-hidden bg-[#f8f4ec] text-[#2d261f]">
@@ -56,8 +59,14 @@ async function HomeContent() {
           <Link href="/tentang-kami" className="transition hover:text-[#9b4e3f]">Tentang kami</Link>
         </div>
         <div className="flex items-center gap-2">
-          <Link href="/login" className="rounded-full bg-[#2d261f] px-5 py-2.5 text-sm text-white shadow-lg shadow-[#2d261f]/10">
-            Masuk / Daftar
+          <a
+            href="#hubungi"
+            className="rounded-full border border-[#cfc5b5] bg-white/70 px-4 py-2.5 text-xs font-semibold text-[#514940] transition hover:border-[#9b4e3f] sm:text-sm"
+          >
+            Hubungi kami
+          </a>
+          <Link href={user ? "/user" : "/login?redirectTo=%2Fuser"} className="rounded-full bg-[#2d261f] px-5 py-2.5 text-sm text-white shadow-lg shadow-[#2d261f]/10">
+            {user ? "Dashboard" : "Masuk / Daftar"}
           </Link>
         </div>
       </nav>
@@ -77,7 +86,7 @@ async function HomeContent() {
             Pilih tema adat, kelola tamu, dan bagikan dalam hitungan menit.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-4">
-            <Link href="/login" className="flex items-center gap-2 rounded-full bg-[#9b4e3f] px-6 py-3.5 text-sm font-semibold text-white shadow-xl shadow-[#9b4e3f]/20 transition hover:-translate-y-0.5">
+            <Link href="/user" className="flex items-center gap-2 rounded-full bg-[#9b4e3f] px-6 py-3.5 text-sm font-semibold text-white shadow-xl shadow-[#9b4e3f]/20 transition hover:-translate-y-0.5">
               Buat Undangan
               <ArrowRight className="size-4" />
             </Link>
@@ -163,9 +172,18 @@ async function HomeContent() {
       <Suspense fallback={<section id="paket" className="px-6 py-16 text-center text-sm text-[#756e63]">Memuat daftar paket...</section>}>
         <PublicPricingSection />
       </Suspense>
+      <section id="hubungi" className="border-t border-[#dfd5c4] bg-white/60 px-6 py-16 md:px-10 md:py-20">
+        <div className="mx-auto max-w-3xl">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#9b4e3f]">Hubungi kami</p>
+          <h2 className="mt-2 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Ada yang ingin ditanyakan?</h2>
+          <p className="mt-2 text-sm leading-6 text-[#756e63]">Kirim nama, email, dan keluhan atau pertanyaanmu. Tim kami akan menindaklanjutinya.</p>
+          <ContactForm />
+        </div>
+      </section>
       <footer className="border-t border-[#dfd5c4] bg-white/60 px-6 py-8 text-center text-sm text-[#756e63]">
         Satu Moment · Undangan digital untuk cerita yang istimewa.
         <Link href="/tentang-kami" className="ml-2 font-semibold text-[#9b4e3f]">Tentang kami</Link>
+        <a href="#hubungi" className="ml-2 font-semibold text-[#9b4e3f]">Hubungi kami</a>
       </footer>
       <PublicChatAssistant />
     </main>

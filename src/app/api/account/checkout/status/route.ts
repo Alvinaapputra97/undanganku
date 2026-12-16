@@ -20,6 +20,10 @@ const checkStatusResponseSchema = z.object({
   }).passthrough(),
 }).passthrough();
 
+const statusRequestSchema = z.object({
+  subscriptionId: z.string().min(1).max(64).optional(),
+}).strict();
+
 export async function POST(request: Request) {
   if (!isSameOrigin(request)) {
     return Response.json({ error: "Permintaan tidak valid." }, { status: 403 });
@@ -29,18 +33,55 @@ export async function POST(request: Request) {
     return Response.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
   }
 
+  const requestBody = await request.text();
+  let subscriptionId: string | undefined;
+  if (requestBody) {
+    let payload: unknown;
+    try {
+      payload = JSON.parse(requestBody);
+    } catch {
+      return Response.json({ error: "Permintaan pemeriksaan status tidak valid." }, { status: 400 });
+    }
+    const parsedRequest = statusRequestSchema.safeParse(payload);
+    if (!parsedRequest.success) {
+      return Response.json({ error: "Permintaan pemeriksaan status tidak valid." }, { status: 400 });
+    }
+    subscriptionId = parsedRequest.data.subscriptionId;
+  }
+
   const [payment] = await db.select({
     invoiceNumber: payments.providerRef,
     createdAt: payments.createdAt,
+    status: payments.status,
+    subscriptionId: subscriptions.id,
+    invitationId: subscriptions.invitationId,
   }).from(payments)
     .innerJoin(subscriptions, eq(payments.subscriptionId, subscriptions.id))
-    .where(and(
-      eq(subscriptions.userId, user.id),
-      eq(payments.provider, "DOKU"),
-      eq(payments.status, "PENDING"),
-    ))
+    .where(subscriptionId
+      ? and(
+          eq(subscriptions.id, subscriptionId),
+          eq(subscriptions.userId, user.id),
+          eq(payments.provider, "DOKU"),
+        )
+      : and(
+          eq(subscriptions.userId, user.id),
+          eq(payments.provider, "DOKU"),
+          eq(payments.status, "PENDING"),
+        ))
     .orderBy(desc(payments.createdAt))
     .limit(1);
+  if (subscriptionId && !payment) {
+    return Response.json({ error: "Pesanan tidak ditemukan." }, { status: 404 });
+  }
+  if (payment?.status === "PAID") {
+    return Response.json({ status: "paid", invitationId: payment.invitationId });
+  }
+  if (payment?.status === "REFUNDED") {
+    return Response.json({ status: "refunded", invitationId: payment.invitationId });
+  }
+  if (payment?.status === "FAILED") {
+    return Response.json({ status: "expired", invitationId: payment.invitationId });
+  }
   if (!payment?.invoiceNumber) {
     return Response.json({ status: "none" });
   }
@@ -169,5 +210,10 @@ export async function POST(request: Request) {
   }
 
   console.info("DOKU Check Status processed:", { requestId, invoiceNumber: payment.invoiceNumber, status });
-  return Response.json({ status });
+  const [updatedSubscription] = await db.select({ invitationId: subscriptions.invitationId })
+    .from(subscriptions).where(and(
+      eq(subscriptions.id, payment.subscriptionId),
+      eq(subscriptions.userId, user.id),
+    )).limit(1);
+  return Response.json({ status, invitationId: updatedSubscription?.invitationId ?? null });
 }

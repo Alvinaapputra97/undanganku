@@ -43,6 +43,16 @@ function localDateTime(value: Date | string | null) {
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 }
 
+function formatIdrInput(value: string) {
+  const digits = value.replace(/\D/g, "");
+  return digits ? new Intl.NumberFormat("id-ID").format(Number(digits)) : "";
+}
+
+function parseIdrInput(value: FormDataEntryValue | string) {
+  const digits = String(value).replace(/\D/g, "");
+  return digits ? Number(digits) : 0;
+}
+
 function toDraft(plan: Plan): PlanDraft {
   return {
     price: String(plan.price),
@@ -59,12 +69,14 @@ function toDraft(plan: Plan): PlanDraft {
 export default function PlanManager({ plans }: { plans: Plan[] }) {
   const router = useRouter();
   const [createPending, setCreatePending] = useState(false);
+  const [newPrice, setNewPrice] = useState("0");
   const [drafts, setDrafts] = useState(
     Object.fromEntries(plans.map((plan) => [plan.id, toDraft(plan)])),
   );
   const [dialog, setDialog] = useState<{ title: string; message: string } | null>(null);
   const [savingId, setSavingId] = useState("");
   const [deactivatingId, setDeactivatingId] = useState("");
+  const [deletingId, setDeletingId] = useState("");
 
   async function createPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,7 +97,7 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
             ? Number(formData.get("invitationLimit"))
             : null,
           designType: formData.get("designType"),
-          price: Number(formData.get("price")),
+          price: parseIdrInput(formData.get("price") ?? ""),
           isActive: formData.get("isActive") === "on",
         }),
       });
@@ -101,6 +113,7 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
       if (!response.ok) throw new Error(result.error ?? `Paket gagal dibuat (HTTP ${response.status}).`);
       setDialog({ title: "Paket berhasil dibuat", message: "Paket baru berhasil dibuat." });
       form.reset();
+      setNewPrice("0");
       router.refresh();
     } catch (createPlanError) {
       setDialog({
@@ -109,6 +122,29 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
       });
     } finally {
       setCreatePending(false);
+    }
+  }
+
+  async function deletePlan(plan: Plan) {
+    if (!window.confirm(
+      `Hapus paket ${plan.name} secara permanen? Paket yang sudah memiliki riwayat langganan tidak dapat dihapus.`,
+    )) return;
+    setDialog(null);
+    setDeletingId(plan.id);
+    try {
+      const response = await sessionFetch(`/api/admin/plans/${plan.id}`, { method: "DELETE" });
+      const body = await response.text();
+      const result = body ? JSON.parse(body) as { error?: string } : {};
+      if (!response.ok) throw new Error(result.error ?? "Paket gagal dihapus.");
+      setDialog({ title: "Paket dihapus", message: `${plan.name} berhasil dihapus.` });
+      router.refresh();
+    } catch (deleteError) {
+      setDialog({
+        title: "Paket gagal dihapus",
+        message: deleteError instanceof Error ? deleteError.message : "Paket gagal dihapus.",
+      });
+    } finally {
+      setDeletingId("");
     }
   }
 
@@ -132,7 +168,7 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          price: Number(draft.price),
+          price: parseIdrInput(draft.price),
           invitationLimit: draft.invitationLimit.trim() ? Number(draft.invitationLimit) : null,
           designType: draft.designType,
           isActive: draft.isActive,
@@ -216,14 +252,26 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
             <span className="mt-1 block text-xs text-[#827866]">Berlaku untuk paket bulanan maupun tahunan.</span>
           </label>
           <label className="block text-sm">Harga normal (IDR)
-            <Input name="price" type="number" min={0} max={1000000000} step={1000} required defaultValue={0} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" />
+            <Input
+              name="price"
+              type="text"
+              inputMode="numeric"
+              required
+              value={formatIdrInput(newPrice)}
+              onChange={(event) => setNewPrice(event.target.value.replace(/\D/g, ""))}
+              className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5"
+            />
           </label>
           <label className="block text-sm sm:col-span-2">Deskripsi
             <Input name="description" maxLength={500} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" placeholder="Manfaat dan detail paket (opsional)" />
           </label>
-          <label className="flex items-center gap-2 text-sm">
-            <Input name="isActive" type="checkbox" />
-            Langsung aktifkan
+          <label className="flex min-h-12 cursor-pointer items-center gap-3 self-end rounded-xl border border-[#ded4c2] bg-[#fbf8f2] px-4 py-3 text-sm font-medium">
+            <Input
+              name="isActive"
+              type="checkbox"
+              className="!size-4 !min-w-4 shrink-0 rounded border-[#d7cbb7] p-0 accent-[#9b4e3f] shadow-none"
+            />
+            <span>Langsung aktifkan</span>
           </label>
         </div>
         <Button disabled={createPending} className="mt-4 rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
@@ -247,7 +295,16 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
                 {plan.description && <p className="mt-1 text-xs text-[#827866]">{plan.description}</p>}
                 </div>
                 <label className="block text-sm">Harga normal (IDR)
-                  <Input type="number" min={0} step={1000} value={draft.price} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, price: event.target.value } }))} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5" />
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    value={formatIdrInput(draft.price)}
+                    onChange={(event) => setDrafts((current) => ({
+                      ...current,
+                      [plan.id]: { ...draft, price: event.target.value.replace(/\D/g, "") },
+                    }))}
+                    className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5"
+                  />
                 </label>
                 <label className="flex items-center gap-2 text-sm">
                   <Input type="checkbox" checked={draft.isActive} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, isActive: event.target.checked } }))} />
@@ -289,7 +346,20 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
                   </NativeSelect>
                 </label>
                 <label className="block text-sm">Nilai diskon
-                  <Input type="number" min={1} max={draft.discountType === "PERCENT" ? 99 : 1_000_000_000} step={draft.discountType === "PERCENT" ? 1 : 1000} disabled={!draft.discountType} value={draft.discountValue} onChange={(event) => setDrafts((current) => ({ ...current, [plan.id]: { ...draft, discountValue: event.target.value } }))} className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5 disabled:bg-[#f1eee8]" />
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    disabled={!draft.discountType}
+                    value={draft.discountType === "FIXED" ? formatIdrInput(draft.discountValue) : draft.discountValue}
+                    onChange={(event) => setDrafts((current) => ({
+                      ...current,
+                      [plan.id]: {
+                        ...draft,
+                        discountValue: event.target.value.replace(/\D/g, ""),
+                      },
+                    }))}
+                    className="mt-1.5 w-full rounded-xl border border-[#ded4c2] px-3 py-2.5 disabled:bg-[#f1eee8]"
+                  />
                   {draft.discountType === "PERCENT" && (
                     <span className="mt-1 block text-xs text-[#827866]">Maksimal 99%. Untuk potongan rupiah, pilih Potongan nominal (IDR).</span>
                   )}
@@ -308,7 +378,7 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
                     <Button
                       type="button"
                       variant="outline"
-                      disabled={savingId === plan.id || deactivatingId === plan.id}
+                      disabled={savingId === plan.id || deactivatingId === plan.id || deletingId === plan.id}
                       onClick={() => void deactivatePlan(plan)}
                       className="rounded-full border-[#9b4e3f] bg-white px-5 py-2.5 text-sm font-semibold text-[#7c3d34] hover:bg-[#fbf8f2] disabled:border-[#d8d1c5] disabled:bg-[#f5f2ec] disabled:text-[#514940] disabled:opacity-100"
                     >
@@ -321,11 +391,20 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
                   )}
                   <Button
                     type="button"
-                    disabled={savingId === plan.id || deactivatingId === plan.id}
+                    disabled={savingId === plan.id || deactivatingId === plan.id || deletingId === plan.id}
                     onClick={() => void savePlan(plan)}
                     className="rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
                   >
                     {savingId === plan.id ? "Menyimpan..." : "Simpan perubahan"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={savingId === plan.id || deactivatingId === plan.id || deletingId === plan.id}
+                    onClick={() => void deletePlan(plan)}
+                    className="rounded-full border-red-200 bg-white px-5 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+                  >
+                    {deletingId === plan.id ? "Menghapus..." : "Hapus paket"}
                   </Button>
                 </div>
               </div>

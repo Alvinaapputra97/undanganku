@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { notFound, redirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import InvitationEditor from "./editor";
 import {
@@ -38,9 +38,6 @@ async function EditorContent({ params }: { params: Promise<{ id: string }> }) {
     const editorPath = `/akun/undangan/${encodeURIComponent(id)}`;
     redirect(`/login?redirectTo=${encodeURIComponent(editorPath)}`);
   }
-  if (!(await hasActiveAccountSubscription(user.id))) {
-    redirect(await hasExpiredAccountSubscription(user.id) ? "/akun/langganan-berakhir" : "/akun");
-  }
   const invitation = await db.query.invitations.findFirst({
     where: and(eq(invitations.id, id), eq(invitations.ownerId, user.id), isNull(invitations.deletedAt)),
     with: {
@@ -50,8 +47,11 @@ async function EditorContent({ params }: { params: Promise<{ id: string }> }) {
       gifts: { orderBy: [asc(weddingGifts.sortOrder)] },
     },
   });
-  if (!invitation) notFound();
-  const designType = await getAccountInvitationDesignType(user.id);
+  if (!invitation) redirect("/user");
+  if (!(await hasActiveAccountSubscription(user.id, id))) {
+    redirect(await hasExpiredAccountSubscription(user.id) ? "/akun/langganan-berakhir" : "/user");
+  }
+  const designType = await getAccountInvitationDesignType(user.id, id);
 
   const [themes, musicTracks, mediaStorageOptions] = await Promise.all([
     db.query.invitationThemes.findMany({

@@ -72,7 +72,7 @@ export default function RegisterForm() {
       if (!response.ok) throw new Error(result.error ?? `Pendaftaran gagal (HTTP ${response.status}).`);
 
       if (codeSent) {
-        router.push(result.redirectTo ?? "/akun");
+        router.push(result.redirectTo ?? "/user");
         router.refresh();
       } else {
         setEmail(String(formData.get("email") ?? "").trim().toLowerCase());

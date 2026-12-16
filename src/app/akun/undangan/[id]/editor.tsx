@@ -6,6 +6,7 @@ import { sessionFetch } from "@/lib/session-fetch";
 import { uploadMediaFile } from "@/lib/client-media-upload";
 import { removeImageBackground } from "@/lib/remove-image-background";
 import { Button } from "@/components/ui/button";
+import AccountNavigation from "@/components/account-navigation";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -15,7 +16,12 @@ import { useEffect, useRef, useState } from "react";
 import { groupThemesByCategory } from "@/lib/theme-groups";
 import InvitationTemplate, { type InvitationTemplateData } from "@/components/templates/invitation-template";
 import { resolveStarterTemplate, starterTemplates } from "@/lib/starter-templates";
-import type { InvitationPhotoKind } from "@/lib/invitation-media";
+import {
+  getWeddingGalleryPhotoCount,
+  getWeddingGalleryPhotoLimit,
+  normalizeInvitationPhotoKind,
+  type InvitationPhotoKind,
+} from "@/lib/invitation-media";
 import type { MediaStorageProvider, VercelBlobUploadMode } from "@/lib/media-storage-types";
 import { isYouTubeUrl } from "@/lib/youtube";
 import { findLastEventWithLocation } from "@/lib/event-location";
@@ -88,12 +94,10 @@ type InvitationData = {
 
 const fieldClass = "mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#9b4e3f]";
 const jakartaOffset = 7 * 60 * 60 * 1000;
-const photoCategories: { kind: InvitationPhotoKind; label: string; limit: number; multiple: boolean }[] = [
+const photoCategories: { kind: InvitationPhotoKind; label: string; limit: number | null; multiple: boolean }[] = [
   { kind: "BRIDE", label: "Foto mempelai wanita", limit: 1, multiple: false },
   { kind: "GROOM", label: "Foto mempelai pria", limit: 1, multiple: false },
-  { kind: "PREWEDDING", label: "Foto prewedding", limit: 10, multiple: true },
-  { kind: "GALLERY", label: "Foto galeri", limit: 8, multiple: true },
-  { kind: "OTHER", label: "Foto lainnya", limit: 10, multiple: true },
+  { kind: "PREWEDDING", label: "Foto Wedding", limit: null, multiple: true },
 ];
 
 function toJakartaInput(value: string | null) {
@@ -106,19 +110,6 @@ function toJakartaDate(value: string | null) {
 
 function toIso(value: string) {
   return value ? new Date(`${value}:00+07:00`).toISOString() : null;
-}
-
-function normalizePhotoKind(value: string): InvitationPhotoKind {
-  switch (value) {
-    case "BRIDE":
-    case "GROOM":
-    case "PREWEDDING":
-    case "GALLERY":
-    case "OTHER":
-      return value;
-    default:
-      return "OTHER";
-  }
 }
 
 function isAdatKey(value: string): value is AdatKey {
@@ -159,7 +150,7 @@ export default function InvitationEditor({
   const [coupleImagePositionX, setCoupleImagePositionX] = useState(invitation.couplePhotoPositionX);
   const [coupleImagePositionY, setCoupleImagePositionY] = useState(invitation.couplePhotoPositionY);
   const [removeCoverBackground, setRemoveCoverBackground] = useState(true);
-  const [removePreweddingBackground, setRemovePreweddingBackground] = useState(true);
+  const [removeWeddingBackground, setRemoveWeddingBackground] = useState(true);
   const [isRemovingBackground, setIsRemovingBackground] = useState(false);
   const [musicUrl, setMusicUrl] = useState(
     invitation.musicUrl && !isYouTubeUrl(invitation.musicUrl) ? invitation.musicUrl : "",
@@ -172,7 +163,7 @@ export default function InvitationEditor({
   })));
   const [photos, setPhotos] = useState<PhotoDraft[]>(invitation.photos.map((photo) => ({
     ...photo,
-    kind: normalizePhotoKind(photo.kind),
+    kind: normalizeInvitationPhotoKind(photo.kind),
   })));
   const [events, setEvents] = useState<EventDraft[]>(invitation.events.map((event) => ({
     ...event,
@@ -205,6 +196,8 @@ export default function InvitationEditor({
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const tourRef = useRef<TourGuideClient | null>(null);
   const themesByCategory = groupThemesByCategory(themes);
+  const weddingGalleryPhotoLimit = getWeddingGalleryPhotoLimit(designType);
+  const weddingGalleryPhotoCount = getWeddingGalleryPhotoCount(photos);
 
   useEffect(() => () => {
     if (tourRef.current?.isVisible) void tourRef.current.exit();
@@ -432,11 +425,17 @@ export default function InvitationEditor({
     if (!selected.length) return;
     const category = photoCategories.find((item) => item.kind === kind);
     if (!category) return;
-    const categoryPhotos = photos.filter((photo) => photo.kind === kind);
-    const replacing = !category.multiple;
-    const nextCategoryCount = replacing ? selected.length : categoryPhotos.length + selected.length;
-    if (nextCategoryCount > category.limit) {
+    const basePhotos = category.multiple ? photos : photos.filter((photo) => photo.kind !== kind);
+    const isWeddingOrGallery = kind === "PREWEDDING" || kind === "GALLERY";
+    if (category.limit !== null && basePhotos.filter((photo) => photo.kind === kind).length + selected.length > category.limit) {
       setError(`${category.label} maksimal ${category.limit} foto.`);
+      return;
+    }
+    if (
+      isWeddingOrGallery &&
+      getWeddingGalleryPhotoCount(basePhotos) + selected.length > weddingGalleryPhotoLimit
+    ) {
+      setError(`Paket ${designType === "PREMIUM" ? "Premium" : "Original"} maksimal ${weddingGalleryPhotoLimit} foto Wedding. Foto mempelai tidak termasuk.`);
       return;
     }
     if (selected.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
@@ -445,15 +444,14 @@ export default function InvitationEditor({
     }
     setError("");
     setNotice("");
-    const basePhotos = replacing ? photos.filter((photo) => photo.kind !== kind) : photos;
     setPending(true);
     setUploadProgress(0);
-    setIsRemovingBackground(kind === "PREWEDDING" && removePreweddingBackground);
+    setIsRemovingBackground(kind === "PREWEDDING" && removeWeddingBackground);
     let previews: PhotoDraft[] = [];
     try {
       const filesToUpload: File[] = [];
-      if (kind === "PREWEDDING" && removePreweddingBackground) {
-        setNotice("Menghapus latar foto secara lokal di browser. Proses pertama kali memerlukan unduhan model.");
+      if (kind === "PREWEDDING" && removeWeddingBackground) {
+        setNotice("Menghapus latar foto wedding secara lokal di browser. Proses pertama kali memerlukan unduhan model.");
         for (const file of selected) {
           filesToUpload.push(await removeImageBackground(file));
         }
@@ -729,10 +727,10 @@ export default function InvitationEditor({
           />
         </div>
       )}
-      <header className="sticky top-0 z-40 mx-[-1rem] flex items-center justify-between gap-3 border-b border-[#dfd5c4] bg-[#f8f4ec]/95 px-4 py-4 backdrop-blur sm:mx-[-1.5rem] sm:px-6">
-        <Link href="/akun" className="text-sm font-medium text-[#514940] hover:text-[#9b4e3f]">← Kembali ke akun</Link>
-        <div className="flex flex-wrap gap-2">
-          <Link href={`/akun/undangan/${invitation.id}/tamu`} className="rounded-full border border-[#d7cbb7] bg-white px-4 py-2 text-sm font-semibold">Kelola tamu</Link>
+      <header className="sticky top-0 z-40 mx-[-1rem] border-b border-[#dfd5c4] bg-[#f8f4ec]/95 px-4 py-3 backdrop-blur sm:mx-[-1.5rem] sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
+          <Link href="/user" className="shrink-0 text-sm font-medium text-[#514940] hover:text-[#9b4e3f]">← Kembali ke dashboard</Link>
+          <AccountNavigation current="edit" invitationId={invitation.id} />
         </div>
       </header>
       <div className="mx-auto max-w-7xl">
@@ -1068,24 +1066,34 @@ export default function InvitationEditor({
             <section id="cerita-foto" className="scroll-mt-24 rounded-3xl border border-[#dfd5c4] bg-white p-5 sm:p-7">
               <h2 className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Cerita &amp; foto</h2>
               <p className="mt-2 text-sm text-[#756e63]">Foto dipratinjau langsung, otomatis dioptimalkan sebelum diunggah, lalu disimpan menurut kategori.</p>
+              <p className="mt-2 text-sm font-medium text-[#514940]">
+                Foto Wedding: {weddingGalleryPhotoCount}/{weddingGalleryPhotoLimit}. Foto mempelai tidak termasuk.
+              </p>
               {uploadProgress !== null && (
                 <p role="status" className="mt-3 text-sm text-[#756e63]">
-                  {isRemovingBackground ? "Menyiapkan foto prewedding transparan..." : `Mengoptimalkan dan mengunggah foto: ${uploadProgress}%`}
+                  {isRemovingBackground ? "Menyiapkan foto wedding..." : `Mengoptimalkan dan mengunggah foto: ${uploadProgress}%`}
                 </p>
               )}
               <div className="mt-5 space-y-4">
                 {photoCategories.map((category) => {
-                  const categoryPhotos = photos.filter((photo) => photo.kind === category.kind);
+                  const categoryPhotos = photos.filter((photo) =>
+                    category.kind === "PREWEDDING"
+                      ? photo.kind === "PREWEDDING" || photo.kind === "GALLERY"
+                      : photo.kind === category.kind,
+                  );
                   return (
                     <fieldset key={category.kind} className="rounded-2xl border border-[#ece5d9] bg-[#fdfbf7] p-4">
                       <legend className="px-1 text-sm font-semibold">
-                        {category.label} · {categoryPhotos.length}/{category.limit}
+                        {category.label} · {categoryPhotos.length}{category.limit === null ? "" : `/${category.limit}`}
                       </legend>
                       <Input
                         type="file"
                         multiple={category.multiple}
                         accept="image/jpeg,image/png,image/webp"
-                        disabled={pending}
+                        disabled={pending || (
+                          category.kind === "PREWEDDING" &&
+                          weddingGalleryPhotoCount >= weddingGalleryPhotoLimit
+                        )}
                         onChange={(event) => {
                           const files = Array.from(event.currentTarget.files ?? []);
                           event.currentTarget.value = "";
@@ -1098,11 +1106,11 @@ export default function InvitationEditor({
                           <input
                             type="checkbox"
                             className="mt-0.5 size-4 shrink-0 accent-[#9b4e3f]"
-                            checked={removePreweddingBackground}
+                            checked={removeWeddingBackground}
                             disabled={pending}
-                            onChange={(event) => setRemovePreweddingBackground(event.target.checked)}
+                            onChange={(event) => setRemoveWeddingBackground(event.target.checked)}
                           />
-                          <span>Hapus background otomatis saat upload foto prewedding. Diproses di browser; foto lama perlu diunggah ulang.</span>
+                          <span>Hapus background otomatis saat upload foto wedding. Diproses di browser; foto lama perlu diunggah ulang.</span>
                         </label>
                       )}
                       {categoryPhotos.length > 0 && (

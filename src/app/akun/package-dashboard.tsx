@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import FeedbackDialog from "@/components/feedback-dialog";
+import AccountNavigation from "@/components/account-navigation";
 import { formatDate } from "@/lib/date-format";
 import { groupThemesByCategory } from "@/lib/theme-groups";
 
@@ -303,11 +304,16 @@ export default function PackageDashboard({
 
   return (
     <main className="min-h-screen bg-[#f8f4ec]">
-      <nav className="sticky top-0 z-50 flex flex-wrap items-center justify-between gap-4 border-b border-[#dfd5c4] bg-white/95 px-5 py-4 backdrop-blur">
-        <Link href="/" className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Satu Moment</Link>
-        <div className="flex items-center gap-3 text-sm">
-          <span className="text-[#756e63]">{email}</span>
-          <Button type="button" onClick={logout} className="rounded-full border border-[#d7cbb7] px-4 py-2">Keluar</Button>
+      <nav className="sticky top-0 z-50 border-b border-[#dfd5c4] bg-white/95 px-4 py-3 backdrop-blur sm:px-5">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
+          <Link href="/" className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Satu Moment</Link>
+          <div className="flex items-center gap-3 text-sm">
+            <span className="hidden max-w-48 truncate text-[#756e63] sm:block">{email}</span>
+            <Button type="button" onClick={logout} className="rounded-full border border-[#d7cbb7] px-4 py-2">Keluar</Button>
+          </div>
+          <div className="w-full">
+            <AccountNavigation current="dashboard" />
+          </div>
         </div>
       </nav>
       <div className="mx-auto max-w-6xl px-5 py-8">
@@ -440,6 +446,9 @@ export default function PackageDashboard({
                       </div>
                       <Link href={`/akun/undangan/${encodeURIComponent(invitation.id)}`} className="rounded-full border border-[#d7cbb7] px-4 py-2 text-sm font-semibold text-[#514940]">
                         Sesuaikan undangan
+                      </Link>
+                      <Link href={`/akun/undangan/${encodeURIComponent(invitation.id)}/tamu`} className="rounded-full border border-[#d7cbb7] px-4 py-2 text-sm font-semibold text-[#514940]">
+                        Kelola tamu
                       </Link>
                     </div>
                   ))}

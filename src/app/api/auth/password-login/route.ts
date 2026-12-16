@@ -38,5 +38,5 @@ export async function POST(request: Request) {
   }
 
   await createAccountSession(user.id);
-  return Response.json({ ok: true, redirectTo: "/akun" });
+  return Response.json({ ok: true, redirectTo: "/user" });
 }

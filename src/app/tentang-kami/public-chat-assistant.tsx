@@ -67,7 +67,7 @@ export default function PublicChatAssistant() {
                 <Bot aria-hidden="true" className="size-5" />
               </span>
               <div>
-                <h2 className="text-sm font-semibold">Asisten Nusantara</h2>
+                <h2 className="text-sm font-semibold">Asisten Satu Moment</h2>
                 <p className="text-[11px] text-white/75">Tema, paket &amp; undangan</p>
               </div>
             </div>

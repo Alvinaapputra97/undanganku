@@ -1,8 +1,8 @@
-import { getAccountSession } from "@/lib/account-auth";
+import { getAccountSession, hasActiveAccountSubscription } from "@/lib/account-auth";
 import { isSameOrigin } from "@/lib/admin-auth";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { invitationEvents, invitations, subscriptions } from "@/lib/db/schema";
+import { invitationEvents, invitations } from "@/lib/db/schema";
 
 export async function POST(
   request: Request,
@@ -15,15 +15,11 @@ export async function POST(
   if (!user) return Response.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
 
   const { id } = await params;
-  const [invitation, [activeSubscription], event] = await Promise.all([
+  const [invitation, activeSubscription, event] = await Promise.all([
     db.select().from(invitations).where(and(
       eq(invitations.id, id), eq(invitations.ownerId, user.id), isNull(invitations.deletedAt),
     )).limit(1).then((rows) => rows[0]),
-    db.select({ id: subscriptions.id }).from(subscriptions).where(and(
-      eq(subscriptions.userId, user.id),
-      eq(subscriptions.isActive, true),
-      gt(subscriptions.endsAt, new Date()),
-    )).limit(1),
+    hasActiveAccountSubscription(user.id, id),
     db.select({ id: invitationEvents.id }).from(invitationEvents)
       .where(eq(invitationEvents.invitationId, id)).limit(1).then((rows) => rows[0]),
   ]);
