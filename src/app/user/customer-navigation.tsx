@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpen, Boxes, CircleUserRound, LayoutDashboard, LogOut, Palette } from "lucide-react";
+import { BookOpen, Boxes, LayoutDashboard, LogOut, Palette } from "lucide-react";
 import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 const items = [
@@ -81,9 +82,7 @@ export default function CustomerNavigation({
     <div className="min-h-screen bg-[#f8f4ec] text-[#38332e]">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-[#e5dccd] bg-white px-5 py-6 lg:flex">
         <Link href="/user" className="flex items-center gap-3 px-2">
-          <span className="grid size-10 place-items-center rounded-2xl bg-[#9b4e3f] text-white">
-            <CircleUserRound aria-hidden="true" className="size-5" />
-          </span>
+          <Image src="/logo-satu-moment.svg" alt="" width={40} height={40} className="size-10 rounded-2xl" />
           <span>
             <span className="block font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Satu Moment</span>
             <span className="block text-xs text-[#827866]">Dashboard pelanggan</span>
@@ -100,7 +99,10 @@ export default function CustomerNavigation({
       <div className="lg:pl-64">
         <header className="sticky top-0 z-20 flex min-h-16 items-center justify-between border-b border-[#e5dccd] bg-[#fffdf9]/95 px-4 py-3 backdrop-blur sm:px-7">
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold lg:hidden">Satu Moment</p>
+            <Link href="/user" className="flex items-center gap-2 lg:hidden">
+              <Image src="/logo-satu-moment.svg" alt="" width={28} height={28} className="size-7" />
+              <span className="truncate text-sm font-semibold">Satu Moment</span>
+            </Link>
             <p className="hidden truncate text-sm font-medium text-[#756e63] lg:block">{userName}</p>
             <p className="max-w-[65vw] truncate text-xs text-[#827866] lg:hidden">{userEmail}</p>
           </div>

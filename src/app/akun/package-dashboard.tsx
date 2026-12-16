@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import FeedbackDialog from "@/components/feedback-dialog";
@@ -309,7 +310,10 @@ export default function PackageDashboard({
     <main className="min-h-screen bg-[#f8f4ec]">
       <nav className="sticky top-0 z-50 border-b border-[#dfd5c4] bg-white/95 px-4 py-3 backdrop-blur sm:px-5">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
-          <Link href="/" className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Satu Moment</Link>
+          <Link href="/" className="flex items-center gap-2 font-[family-name:var(--font-cormorant)] text-2xl font-semibold">
+            <Image src="/logo-satu-moment.svg" alt="" width={36} height={36} className="size-9 rounded-lg" />
+            <span>Satu Moment</span>
+          </Link>
           <div className="flex items-center gap-3 text-sm">
             <span className="hidden max-w-48 truncate text-[#756e63] sm:block">{email}</span>
             <Button type="button" onClick={logout} className="rounded-full border border-[#d7cbb7] px-4 py-2">Keluar</Button>

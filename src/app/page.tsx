@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import {
   ArrowRight,
   Check,
-  Heart,
   LayoutTemplate,
   Palette,
   QrCode,
@@ -10,6 +9,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
+import Image from "next/image";
 import { connection } from "next/server";
 import { getWeddingThemes } from "@/lib/themes";
 import DemoThemeCarousel from "./tentang-kami/demo-theme-carousel";
@@ -45,9 +45,7 @@ async function HomeContent() {
     <main className="min-h-screen overflow-hidden bg-[#f8f4ec] text-[#2d261f]">
       <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-6 md:px-10">
         <Link href="/" className="flex items-center gap-3">
-          <span className="grid size-9 place-items-center rounded-full border border-[#b49a66]/60 bg-white">
-            <Heart className="size-4 fill-[#9b4e3f] text-[#9b4e3f]" />
-          </span>
+          <Image src="/logo-satu-moment.svg" alt="" width={40} height={40} className="size-10" />
           <span className="font-[family-name:var(--font-cormorant)] text-xl font-semibold tracking-wide">
             Satu Moment
           </span>

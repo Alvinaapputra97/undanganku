@@ -130,7 +130,10 @@ export default function AccountDashboard({
   return (
     <main className="min-h-screen bg-[#f8f4ec]">
       <nav className="sticky top-0 z-50 flex flex-wrap items-center justify-between gap-4 border-b border-[#dfd5c4] bg-white/95 px-5 py-4 backdrop-blur">
-        <Link href="/" className="font-[family-name:var(--font-cormorant)] text-2xl font-semibold">Satu Moment</Link>
+        <Link href="/" className="flex items-center gap-2 font-[family-name:var(--font-cormorant)] text-2xl font-semibold">
+          <Image src="/logo-satu-moment.svg" alt="" width={36} height={36} className="size-9 rounded-lg" />
+          <span>Satu Moment</span>
+        </Link>
         <div className="flex items-center gap-3 text-sm">
           <span className="text-[#756e63]">{email}</span>
           <Button type="button" onClick={logout} className="rounded-full border border-[#d7cbb7] px-4 py-2">Keluar</Button>

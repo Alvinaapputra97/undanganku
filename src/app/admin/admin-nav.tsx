@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import SweetAlertNotice from "@/components/sweet-alert-notice";
@@ -64,8 +65,9 @@ export default function AdminNav() {
 
   return (
     <aside className="sticky top-0 z-50 border-b border-[#dfd5c4] bg-white/95 px-4 py-3 backdrop-blur md:fixed md:inset-y-0 md:left-0 md:flex md:w-64 md:flex-col md:border-b-0 md:border-r md:px-4 md:py-6">
-      <Link href="/admin" className="block font-[family-name:var(--font-cormorant)] text-2xl font-semibold">
-        Admin · Satu Moment
+      <Link href="/admin" className="inline-flex items-center gap-2 font-[family-name:var(--font-cormorant)] text-2xl font-semibold">
+        <Image src="/logo-satu-moment.svg" alt="" width={36} height={36} className="size-9 rounded-lg" />
+        <span>Admin · Satu Moment</span>
       </Link>
       <nav aria-label="Menu admin" className="mt-3 flex gap-3 overflow-x-auto pb-1 text-sm md:mt-8 md:flex-1 md:flex-col md:gap-4 md:overflow-y-auto md:pb-0">
         {groups.map((group) => (
