@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
+import AdminDeleteButton from "../admin-delete-button";
 
 type CustomerOption = { id: string; name: string; email: string };
 type ThemeOption = { id: string; name: string };
@@ -99,8 +101,8 @@ export default function InvitationManager({
 
   return (
     <div>
-      {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      {notice && <p role="status" className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+      {error && <SweetAlertNotice message={error} icon="error" />}
+      {notice && <SweetAlertNotice message={notice} icon="success" />}
       <form onSubmit={create} className="mt-5 grid gap-3 rounded-2xl border border-[#dfd5c4] bg-white p-4 md:grid-cols-2 lg:grid-cols-4">
         <Input name="title" required minLength={2} maxLength={120} placeholder="Nama acara" className={fieldClass} />
         <NativeSelect name="ownerId" required defaultValue="" className={fieldClass}>
@@ -135,7 +137,7 @@ export default function InvitationManager({
                 <td className="px-4 py-4">{invitation.status === "PUBLISHED" ? "Tayang" : invitation.status === "DRAFT" ? "Draft" : "Diarsipkan"}</td>
                 <td className="px-4 py-4">
                   <details>
-                    <summary className="cursor-pointer text-xs font-semibold text-[#9b4e3f]">Edit / arsip</summary>
+                    <summary className="cursor-pointer text-xs font-semibold text-[#9b4e3f]">Edit / arsip / hapus</summary>
                     <form onSubmit={(event) => void update(event, invitation)} className="mt-3 grid min-w-64 gap-2">
                       <Input name="title" required minLength={2} maxLength={120} defaultValue={invitation.title} className={fieldClass} />
                       <NativeSelect name="themeId" defaultValue={invitation.theme?.id ?? ""} className={fieldClass}>
@@ -149,6 +151,14 @@ export default function InvitationManager({
                       </NativeSelect>
                       <Button disabled={pending === invitation.id} className="rounded-full border border-[#d7cbb7] px-3 py-1.5 text-xs font-semibold disabled:opacity-60">{pending === invitation.id ? "Menyimpan..." : "Simpan"}</Button>
                     </form>
+                    <div className="mt-3">
+                      <AdminDeleteButton
+                        endpoint={`/api/admin/records/invitation/${encodeURIComponent(invitation.id)}`}
+                        title={`Hapus undangan "${invitation.title}" secara permanen?`}
+                        text="Seluruh konten undangan, daftar tamu, check-in, RSVP, dan entri buku tamu yang terhubung akan ikut dihapus."
+                        successMessage="Undangan dan data terkait berhasil dihapus."
+                      />
+                    </div>
                   </details>
                 </td>
               </tr>

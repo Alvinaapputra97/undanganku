@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Cormorant_Garamond, DM_Sans } from "next/font/google";
 import SessionExpiryRedirect from "@/components/session-expiry-redirect";
+import "sweetalert2/dist/sweetalert2.min.css";
 import "./globals.css";
 import "./adat-themes.css";
 

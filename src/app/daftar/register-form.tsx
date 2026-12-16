@@ -8,6 +8,7 @@ import { useState, type FormEvent } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { getPasswordRequirements, isPasswordStrong, PASSWORD_REQUIREMENTS_MESSAGE } from "@/lib/password-policy";
 import OtpCodeInput from "@/components/otp-code-input";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 const fieldClass = "mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-4 py-3 text-sm outline-none focus:border-[#9b4e3f]";
 
@@ -141,8 +142,8 @@ export default function RegisterForm() {
             <OtpCodeInput idPrefix="register-otp" value={otpCode} onChange={setOtpCode} />
           </>
         )}
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-        {message && <p role="status" className="text-sm text-[#46613d]">{message}</p>}
+        {error && <SweetAlertNotice message={error} icon="error" />}
+        {message && <SweetAlertNotice message={message} icon="success" />}
         <Button disabled={pending || (!codeSent && !passwordStrong) || (codeSent && otpCode.length !== 6)} className="w-full rounded-full bg-[#a00058] px-5 py-3 font-semibold text-white disabled:opacity-60">
           {pending ? "Memproses..." : codeSent ? "Verifikasi dan buat akun" : "Kirim kode OTP"}
         </Button>

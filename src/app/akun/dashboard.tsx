@@ -11,6 +11,7 @@ import { useState, type FormEvent } from "react";
 import { groupThemesByCategory } from "@/lib/theme-groups";
 import { formatDate } from "@/lib/date-format";
 import { buildWeddingInvitationMessage, buildWhatsAppShareUrl } from "@/lib/whatsapp-share";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 type Plan = {
   id: string;
@@ -141,8 +142,8 @@ export default function AccountDashboard({
           <h1 className="mt-1 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Pengaturan undangan</h1>
           <p className="mt-2 text-sm text-[#756e63]">Pilih plan, atur detail acara, lalu bagikan tautan undangan yang hanya dapat dilihat tamu.</p>
         </header>
-        {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-        {notice && <p role="status" className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+        {error && <SweetAlertNotice message={error} icon="error" />}
+        {notice && <SweetAlertNotice message={notice} icon="success" />}
         {checkoutUrl && <a href={checkoutUrl} className="mb-4 inline-block rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white">Lanjutkan ke pembayaran DOKU</a>}
 
         {activeSubscription ? (

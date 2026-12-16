@@ -6,6 +6,7 @@ import AdminNav from "../admin-nav";
 import { getAdminSession } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
 import { contactMessages } from "@/lib/db/schema";
+import AdminDeleteButton from "../admin-delete-button";
 
 async function ContactMessagesContent() {
   await connection();
@@ -40,6 +41,14 @@ async function ContactMessagesContent() {
                 </time>
               </div>
               <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-6 text-[#514940]">{message.message}</p>
+              <div className="mt-4">
+                <AdminDeleteButton
+                  endpoint={`/api/admin/records/contact-message/${encodeURIComponent(message.id)}`}
+                  title="Hapus pesan ini secara permanen?"
+                  text="Pesan yang dihapus tidak dapat dipulihkan."
+                  successMessage="Pesan berhasil dihapus."
+                />
+              </div>
             </article>
           ))}
           {!messages.length && (

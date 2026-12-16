@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 const fieldClass = "mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-4 py-3 text-sm outline-none focus:border-[#9b4e3f]";
 
@@ -57,8 +58,8 @@ export default function ContactForm() {
         Keluhan atau pertanyaan
         <Textarea name="message" required minLength={10} maxLength={3000} rows={5} className={fieldClass} />
       </label>
-      {error && <p role="alert" className="text-sm text-red-700 sm:col-span-2">{error}</p>}
-      {notice && <p role="status" className="text-sm text-[#46613d] sm:col-span-2">{notice}</p>}
+      {error && <SweetAlertNotice message={error} icon="error" />}
+      {notice && <SweetAlertNotice message={notice} icon="success" />}
       <div className="sm:col-span-2">
         <Button disabled={pending} className="w-full rounded-full bg-[#9b4e3f] px-6 py-3 text-sm font-semibold text-white hover:bg-[#824033] disabled:opacity-60 sm:w-auto">
           {pending ? "Mengirim..." : "Kirim pesan"}

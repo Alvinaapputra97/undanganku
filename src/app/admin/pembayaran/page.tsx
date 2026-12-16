@@ -80,9 +80,9 @@ async function PaymentsContent({ searchParams }: { searchParams: Promise<SearchP
                   <td className="px-4 py-4">
                     {payment.status === "PENDING" && payment.provider === "DOKU"
                       ? payment.providerRequestId
-                        ? <PaymentActions paymentId={payment.id} />
-                        : <span className="text-xs text-[#756e63]">Order lama: ID request DOKU tidak tersedia</span>
-                      : "—"}
+                        ? <PaymentActions paymentId={payment.id} canCancel />
+                        : <div className="space-y-2"><span className="block text-xs text-[#756e63]">Order lama: ID request DOKU tidak tersedia</span><PaymentActions paymentId={payment.id} canCancel={false} /></div>
+                      : <PaymentActions paymentId={payment.id} canCancel={false} />}
                   </td>
                 </tr>
               ))}

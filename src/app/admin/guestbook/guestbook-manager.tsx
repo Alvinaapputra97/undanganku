@@ -9,6 +9,9 @@ import QRCode from "qrcode";
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { formatDateTime } from "@/lib/date-format";
 import { buildWhatsAppShareUrl } from "@/lib/whatsapp-share";
+import { confirmAction, showToast } from "@/lib/sweet-alert";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
+import AdminDeleteButton from "../admin-delete-button";
 
 type Invitation = {
   id: string;
@@ -23,6 +26,7 @@ type Guest = {
   phone: string | null;
   token: string;
   maxCompanions: number;
+  archived: boolean;
   checkIn: { attendeeCount: number; checkedInAt: string } | null;
   qr?: string;
 };
@@ -189,7 +193,7 @@ export default function GuestbookManager({
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Tamu gagal ditambahkan.");
-      setGuests((current) => [...current, result.guest as Guest]);
+      setGuests((current) => [...current, { ...(result.guest as Guest), archived: false }]);
       setGuestCount((current) => current + 1);
       form.reset();
       await loadInvitationData(invitationId, 1, guestbookPage, rsvpPage);
@@ -230,7 +234,11 @@ export default function GuestbookManager({
   }
 
   async function archiveGuest(guest: Guest) {
-    if (!window.confirm(`Arsipkan tamu ${guest.name}? Data check-in tetap disimpan.`)) return;
+    if (!(await confirmAction({
+      title: `Arsipkan tamu ${guest.name}?`,
+      text: "Data check-in tetap disimpan.",
+      confirmButtonText: "Arsipkan tamu",
+    }))) return;
     setError("");
     setPending(true);
     try {
@@ -242,8 +250,8 @@ export default function GuestbookManager({
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Tamu gagal diarsipkan.");
       setGuests((current) => current.filter((item) => item.id !== guest.id));
-      const nextGuestPage = visibleGuests.length === 1 && guestPage > 1 ? guestPage - 1 : guestPage;
-      await loadInvitationData(invitationId, nextGuestPage, guestbookPage, rsvpPage);
+      void showToast("Tamu berhasil diarsipkan.", "success");
+      await loadInvitationData(invitationId, guestPage, guestbookPage, rsvpPage);
     } catch (archiveError) {
       setError(archiveError instanceof Error ? archiveError.message : "Tamu gagal diarsipkan.");
     } finally {
@@ -396,12 +404,12 @@ export default function GuestbookManager({
 
         <section>
           <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-2xl border border-[#dfd5c4] bg-white p-4"><p className="text-xs text-[#827866]">Tamu terdaftar</p><p className="mt-1 text-2xl font-semibold">{loadedInvitationId === invitationId ? guestCount : "—"}</p></div>
+            <div className="rounded-2xl border border-[#dfd5c4] bg-white p-4"><p className="text-xs text-[#827866]">Tamu terdaftar · termasuk arsip</p><p className="mt-1 text-2xl font-semibold">{loadedInvitationId === invitationId ? guestCount : "—"}</p></div>
             <div className="rounded-2xl border border-[#dfd5c4] bg-white p-4"><p className="text-xs text-[#827866]">Sudah check-in</p><p className="mt-1 text-2xl font-semibold">{loadedInvitationId === invitationId ? checkedInCount : "—"}</p></div>
             <div className="rounded-2xl border border-[#dfd5c4] bg-white p-4"><p className="text-xs text-[#827866]">Orang hadir</p><p className="mt-1 text-2xl font-semibold">{loadedInvitationId === invitationId ? attendeeCount : "—"}</p></div>
             <div className="rounded-2xl border border-[#dfd5c4] bg-white p-4"><p className="text-xs text-[#827866]">RSVP masuk</p><p className="mt-1 text-2xl font-semibold">{loadedInvitationId === invitationId ? rsvpCount : "—"}</p></div>
           </div>
-          {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+          {error && <SweetAlertNotice message={error} icon="error" />}
           <div role="tablist" aria-label="Data buku tamu" aria-orientation="horizontal" className="mb-4 flex overflow-x-auto border-b border-[#dfd5c4]">
             <button
               id="admin-guestbook-tab-rsvps"
@@ -471,6 +479,7 @@ export default function GuestbookManager({
                         <th scope="col" className="px-4 py-3 font-semibold">Kehadiran</th>
                         <th scope="col" className="px-4 py-3 font-semibold">Pesan</th>
                         <th scope="col" className="px-4 py-3 font-semibold">Waktu konfirmasi</th>
+                        <th scope="col" className="px-4 py-3 font-semibold">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#eee8de]">
@@ -485,6 +494,20 @@ export default function GuestbookManager({
                           <td className="whitespace-pre-line px-4 py-3 text-[#756e63]">{rsvp.message || "—"}</td>
                           <td className="whitespace-nowrap px-4 py-3 text-xs text-[#827866]">
                             <time dateTime={rsvp.confirmedAt ?? rsvp.createdAt}>{formatDateTime(rsvp.confirmedAt ?? rsvp.createdAt)}</time>
+                          </td>
+                          <td className="px-4 py-3">
+                            <AdminDeleteButton
+                              endpoint={`/api/admin/records/rsvp/${encodeURIComponent(rsvp.id)}`}
+                              title={`Hapus RSVP dari ${rsvp.guestName ?? "tamu"}?`}
+                              text="Jawaban RSVP ini akan dihapus permanen."
+                              successMessage="RSVP berhasil dihapus."
+                              onDeleted={() => loadInvitationData(
+                                invitationId,
+                                guestPage,
+                                guestbookPage,
+                                visibleRsvps.length === 1 && rsvpPage > 1 ? rsvpPage - 1 : rsvpPage,
+                              )}
+                            />
                           </td>
                         </tr>
                       ))}
@@ -529,6 +552,7 @@ export default function GuestbookManager({
                         <th scope="col" className="px-4 py-3 font-semibold">Nama</th>
                         <th scope="col" className="px-4 py-3 font-semibold">Alamat</th>
                         <th scope="col" className="px-4 py-3 font-semibold">Waktu isi</th>
+                        <th scope="col" className="px-4 py-3 font-semibold">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#eee8de]">
@@ -539,10 +563,24 @@ export default function GuestbookManager({
                           <td className="whitespace-nowrap px-4 py-3 text-xs text-[#827866]">
                             <time dateTime={entry.createdAt}>{formatDateTime(entry.createdAt)}</time>
                           </td>
+                          <td className="px-4 py-3">
+                            <AdminDeleteButton
+                              endpoint={`/api/admin/records/guestbook-entry/${encodeURIComponent(entry.id)}`}
+                              title={`Hapus entri dari ${entry.name}?`}
+                              text="Entri buku tamu ini akan dihapus permanen."
+                              successMessage="Entri buku tamu berhasil dihapus."
+                              onDeleted={() => loadInvitationData(
+                                invitationId,
+                                guestPage,
+                                visibleGuestbookEntries.length === 1 && guestbookPage > 1 ? guestbookPage - 1 : guestbookPage,
+                                rsvpPage,
+                              )}
+                            />
+                          </td>
                         </tr>
                       ))}
                       {visibleGuestbookEntries.length === 0 && (
-                        <tr><td colSpan={3} className="px-4 py-8 text-center text-sm text-[#827866]">Tidak ada entri pada halaman ini.</td></tr>
+                        <tr><td colSpan={4} className="px-4 py-8 text-center text-sm text-[#827866]">Tidak ada entri pada halaman ini.</td></tr>
                       )}
                     </tbody>
                   </table>
@@ -589,6 +627,7 @@ export default function GuestbookManager({
                         <th scope="row" className="px-4 py-4 font-semibold">
                           {guest.name}
                           <p className="mt-1 text-xs font-normal text-[#827866]">{guest.phone || "Tanpa nomor telepon"}</p>
+                          {guest.archived && <span className="mt-2 inline-flex rounded-full bg-[#eee8de] px-2.5 py-1 text-xs font-semibold text-[#756e63]">Diarsipkan</span>}
                         </th>
                         <td className="px-4 py-4">Maks. {guest.maxCompanions}</td>
                         <td className="px-4 py-4">
@@ -600,34 +639,63 @@ export default function GuestbookManager({
                           ) : <span className="text-xs text-[#827866]">Belum check-in</span>}
                         </td>
                         <td className="px-4 py-4">
-                          <div className="mb-2 flex flex-wrap gap-2">
-                            {selectedInvitation?.status === "PUBLISHED" && (
-                              <Button type="button" onClick={() => shareGuestInvitation(guest)} className="rounded-full bg-[#25d366] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1fb95a]">Undangan WA</Button>
-                            )}
-                            <Button type="button" onClick={() => shareGuestCheckIn(guest)} className="rounded-full border border-[#d7cbb7] px-3 py-1.5 text-xs font-semibold">Check-in WA</Button>
-                          </div>
-                          <Button type="button" onClick={() => showQr(guest)} className="rounded-full border border-[#d7cbb7] px-3 py-1.5 text-xs font-semibold hover:border-[#9b4e3f]">
-                            {guest.qr ? "QR ditampilkan" : "Tampilkan QR"}
-                          </Button>
-                          {guest.qr && (
-                            <div className="mt-2 flex items-center gap-2">
-                              <Image src={guest.qr} alt={`QR check-in ${guest.name}`} width={80} height={80} unoptimized />
-                              <a href={guest.qr} download={`check-in-${guest.name}.png`} className="text-xs font-semibold text-[#9b4e3f] underline">Unduh QR</a>
-                            </div>
+                          {guest.archived ? (
+                            <AdminDeleteButton
+                              endpoint={`/api/admin/records/guest/${encodeURIComponent(guest.id)}`}
+                              title={`Hapus data tamu ${guest.name} secara permanen?`}
+                              text="Data tamu, check-in, dan RSVP yang terhubung akan dihapus permanen."
+                              successMessage="Data tamu dan catatan terkait berhasil dihapus."
+                              onDeleted={() => loadInvitationData(
+                                invitationId,
+                                visibleGuests.length === 1 && guestPage > 1 ? guestPage - 1 : guestPage,
+                                guestbookPage,
+                                rsvpPage,
+                              )}
+                            />
+                          ) : (
+                            <>
+                              <div className="mb-2 flex flex-wrap gap-2">
+                                {selectedInvitation?.status === "PUBLISHED" && (
+                                  <Button type="button" onClick={() => shareGuestInvitation(guest)} className="rounded-full bg-[#25d366] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1fb95a]">Undangan WA</Button>
+                                )}
+                                <Button type="button" onClick={() => shareGuestCheckIn(guest)} className="rounded-full border border-[#d7cbb7] px-3 py-1.5 text-xs font-semibold">Check-in WA</Button>
+                              </div>
+                              <Button type="button" onClick={() => showQr(guest)} className="rounded-full border border-[#d7cbb7] px-3 py-1.5 text-xs font-semibold hover:border-[#9b4e3f]">
+                                {guest.qr ? "QR ditampilkan" : "Tampilkan QR"}
+                              </Button>
+                              {guest.qr && (
+                                <div className="mt-2 flex items-center gap-2">
+                                  <Image src={guest.qr} alt={`QR check-in ${guest.name}`} width={80} height={80} unoptimized />
+                                  <a href={guest.qr} download={`check-in-${guest.name}.png`} className="text-xs font-semibold text-[#9b4e3f] underline">Unduh QR</a>
+                                </div>
+                              )}
+                              <details className="mt-2 border-t border-[#eee8de] pt-2">
+                                <summary className="cursor-pointer text-xs font-semibold text-[#9b4e3f]">Edit / arsip / hapus</summary>
+                                <form onSubmit={(event) => void updateGuest(event, guest)} className="mt-3 grid min-w-64 gap-2">
+                                  <Input name="name" required minLength={2} maxLength={120} defaultValue={guest.name} aria-label="Nama tamu" className={fieldClass} />
+                                  <Input name="phone" type="tel" maxLength={30} defaultValue={guest.phone ?? ""} aria-label="Nomor WhatsApp" className={fieldClass} />
+                                  <Input name="maxCompanions" type="number" min={0} max={20} required defaultValue={guest.maxCompanions} aria-label="Maksimal pendamping" className={fieldClass} />
+                                  <Button disabled={pending} className="rounded-full border border-[#d7cbb7] px-3 py-1.5 text-xs font-semibold disabled:opacity-60">Simpan perubahan</Button>
+                                  <Button type="button" disabled={pending} onClick={() => void archiveGuest(guest)} className="rounded-full border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 disabled:opacity-60">Arsipkan tamu</Button>
+                                  <AdminDeleteButton
+                                    endpoint={`/api/admin/records/guest/${encodeURIComponent(guest.id)}`}
+                                    title={`Hapus data tamu ${guest.name} secara permanen?`}
+                                    text="Data tamu, check-in, dan RSVP yang terhubung akan dihapus permanen."
+                                    successMessage="Data tamu dan catatan terkait berhasil dihapus."
+                                    onDeleted={() => loadInvitationData(
+                                      invitationId,
+                                      visibleGuests.length === 1 && guestPage > 1 ? guestPage - 1 : guestPage,
+                                      guestbookPage,
+                                      rsvpPage,
+                                    )}
+                                  />
+                                </form>
+                                <a href={`/check-in/${guest.token}`} target="_blank" rel="noreferrer" className="mt-2 block break-all text-xs text-[#9b4e3f] underline">
+                                  /check-in/{guest.token}
+                                </a>
+                              </details>
+                            </>
                           )}
-                          <details className="mt-2 border-t border-[#eee8de] pt-2">
-                            <summary className="cursor-pointer text-xs font-semibold text-[#9b4e3f]">Edit / arsip</summary>
-                            <form onSubmit={(event) => void updateGuest(event, guest)} className="mt-3 grid min-w-64 gap-2">
-                              <Input name="name" required minLength={2} maxLength={120} defaultValue={guest.name} aria-label="Nama tamu" className={fieldClass} />
-                              <Input name="phone" type="tel" maxLength={30} defaultValue={guest.phone ?? ""} aria-label="Nomor WhatsApp" className={fieldClass} />
-                              <Input name="maxCompanions" type="number" min={0} max={20} required defaultValue={guest.maxCompanions} aria-label="Maksimal pendamping" className={fieldClass} />
-                              <Button disabled={pending} className="rounded-full border border-[#d7cbb7] px-3 py-1.5 text-xs font-semibold disabled:opacity-60">Simpan perubahan</Button>
-                              <Button type="button" disabled={pending} onClick={() => void archiveGuest(guest)} className="rounded-full border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-700 disabled:opacity-60">Arsipkan tamu</Button>
-                            </form>
-                            <a href={`/check-in/${guest.token}`} target="_blank" rel="noreferrer" className="mt-2 block break-all text-xs text-[#9b4e3f] underline">
-                              /check-in/{guest.token}
-                            </a>
-                          </details>
                         </td>
                       </tr>
                     ))}

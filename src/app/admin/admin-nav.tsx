@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 export default function AdminNav() {
   const router = useRouter();
@@ -96,7 +97,7 @@ export default function AdminNav() {
         <Button type="button" onClick={logout} className="rounded-full border border-[#d7cbb7] px-4 py-2 hover:border-[#9b4e3f]">
           Keluar
         </Button>
-        {error && <p role="alert" className="text-right text-xs text-red-700 md:mt-2">{error}</p>}
+        {error && <SweetAlertNotice message={error} icon="error" />}
       </div>
     </aside>
   );

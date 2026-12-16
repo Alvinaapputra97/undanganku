@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useState, type FormEvent } from "react";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 const fieldClass = "mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#9b4e3f]";
 
@@ -48,8 +49,8 @@ export default function GuestbookForm({ slug, title }: { slug: string; title: st
         <form onSubmit={submitEntry} className="mt-6 space-y-4">
           <label className="block text-sm font-medium">Nama<Input name="name" required minLength={2} maxLength={120} autoComplete="name" className={fieldClass} /></label>
           <label className="block text-sm font-medium">Alamat<Textarea name="address" required minLength={3} maxLength={300} autoComplete="street-address" rows={3} className={fieldClass} /></label>
-          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-          {message && <p role="status" className="rounded-xl bg-green-50 p-3 text-sm text-green-800">{message}</p>}
+          {error && <SweetAlertNotice message={error} icon="error" />}
+          {message && <SweetAlertNotice message={message} icon="success" />}
           <Button type="submit" disabled={pending} className="w-full rounded-full bg-[#9b4e3f] px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">
             {pending ? "Menyimpan..." : "Kirim buku tamu"}
           </Button>

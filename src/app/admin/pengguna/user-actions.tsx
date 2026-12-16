@@ -5,6 +5,9 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { sessionFetch } from "@/lib/session-fetch";
+import { confirmAction, showToast } from "@/lib/sweet-alert";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
+import AdminDeleteButton from "../admin-delete-button";
 
 type ManagedUser = {
   id: string;
@@ -54,12 +57,17 @@ export function UserActions({ user }: { user: ManagedUser }) {
   }
 
   async function archive() {
-    if (!window.confirm(`Nonaktifkan akun ${user.email}? Data terkait tetap disimpan.`)) return;
+    if (!(await confirmAction({
+      title: `Nonaktifkan akun ${user.email}?`,
+      text: "Data terkait tetap disimpan.",
+      confirmButtonText: "Nonaktifkan akun",
+    }))) return;
     setPending(true);
     setError("");
     try {
       const response = await sessionFetch(`/api/admin/customers/${user.id}`, { method: "DELETE" });
       if (!response.ok) throw new Error(await responseError(response, "Akun gagal dinonaktifkan."));
+      void showToast("Akun berhasil dinonaktifkan.", "success");
       router.refresh();
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : "Akun gagal dinonaktifkan.");
@@ -74,6 +82,7 @@ export function UserActions({ user }: { user: ManagedUser }) {
     try {
       const response = await sessionFetch(`/api/admin/customers/${user.id}`, { method: "POST" });
       if (!response.ok) throw new Error(await responseError(response, "Akun gagal dipulihkan."));
+      void showToast("Akun berhasil dipulihkan.", "success");
       router.refresh();
     } catch (restoreError) {
       setError(restoreError instanceof Error ? restoreError.message : "Akun gagal dipulihkan.");
@@ -88,7 +97,13 @@ export function UserActions({ user }: { user: ManagedUser }) {
         <Button type="button" variant="outline" disabled={pending} onClick={restore} className="rounded-full border-[#d7cbb7] px-3 py-1.5 text-xs">
           Pulihkan akun
         </Button>
-        {error && <p role="alert" className="max-w-56 text-xs text-red-700">{error}</p>}
+        <AdminDeleteButton
+          endpoint={`/api/admin/records/customer/${encodeURIComponent(user.id)}`}
+          title={`Hapus akun ${user.email} secara permanen?`}
+          text="Akun, undangan, langganan, dan transaksi lokal milik pelanggan ini akan dihapus permanen. Ini tidak membatalkan atau mengembalikan dana di penyedia pembayaran."
+          successMessage="Akun pelanggan dan data terkait berhasil dihapus."
+        />
+        {error && <SweetAlertNotice message={error} icon="error" />}
       </div>
     );
   }
@@ -138,8 +153,14 @@ export function UserActions({ user }: { user: ManagedUser }) {
       <Button type="button" variant="outline" disabled={pending} onClick={archive} className="rounded-full border-red-200 px-3 py-1.5 text-xs text-red-700 hover:bg-red-50">
         Nonaktifkan akun
       </Button>
-      {error && <p role="alert" className="max-w-56 text-xs text-red-700">{error}</p>}
-      {notice && <p role="status" className="max-w-56 text-xs text-green-800">{notice}</p>}
+      <AdminDeleteButton
+        endpoint={`/api/admin/records/customer/${encodeURIComponent(user.id)}`}
+        title={`Hapus akun ${user.email} secara permanen?`}
+        text="Akun, undangan, langganan, dan transaksi lokal milik pelanggan ini akan dihapus permanen. Ini tidak membatalkan atau mengembalikan dana di penyedia pembayaran."
+        successMessage="Akun pelanggan dan data terkait berhasil dihapus."
+      />
+      {error && <SweetAlertNotice message={error} icon="error" />}
+      {notice && <SweetAlertNotice message={notice} icon="success" />}
     </div>
   );
 }

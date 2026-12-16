@@ -40,9 +40,9 @@ export async function GET(request: Request) {
   }
 
   const [guestTotalRows, guestbookTotalRows, rsvpTotalRows, checkInSummary] = await Promise.all([
-    db.select({ value: count() }).from(guests).where(and(
-      eq(guests.invitationId, invitationId), isNull(guests.deletedAt),
-    )).then(([row]) => row.value),
+    db.select({ value: count() }).from(guests)
+      .where(eq(guests.invitationId, invitationId))
+      .then(([row]) => row.value),
     db.select({ value: count() }).from(invitationGuestbookEntries)
       .where(eq(invitationGuestbookEntries.invitationId, invitationId))
       .then(([row]) => row.value),
@@ -69,11 +69,12 @@ export async function GET(request: Request) {
       phone: guests.phone,
       token: guests.token,
       maxCompanions: guests.maxCompanions,
+      deletedAt: guests.deletedAt,
       attendeeCount: guestCheckIns.attendeeCount,
       checkedInAt: guestCheckIns.checkedInAt,
     }).from(guests)
       .leftJoin(guestCheckIns, eq(guestCheckIns.guestId, guests.id))
-      .where(and(eq(guests.invitationId, invitationId), isNull(guests.deletedAt)))
+      .where(eq(guests.invitationId, invitationId))
       .orderBy(desc(guestCheckIns.checkedInAt), asc(guests.name))
       .limit(pageSize)
       .offset((guestPage - 1) * pageSize),
@@ -118,6 +119,7 @@ export async function GET(request: Request) {
       phone: guest.phone,
       token: guest.token,
       maxCompanions: guest.maxCompanions,
+      archived: Boolean(guest.deletedAt),
       checkIn: guest.checkedInAt
         ? {
             attendeeCount: guest.attendeeCount ?? 1,

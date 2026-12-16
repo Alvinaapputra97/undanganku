@@ -90,3 +90,81 @@ a {
     animation: none;
   }
 }
+
+.satu-moment-swal-popup {
+  border: 1px solid #e5dccd;
+  border-radius: 1.5rem;
+  color: #38332e;
+  font-family: var(--font-dm-sans), sans-serif;
+  padding: 1.75rem;
+}
+
+.satu-moment-swal-title {
+  color: #2d261f;
+  font-family: var(--font-cormorant), serif;
+  font-size: 1.875rem;
+  font-weight: 600;
+}
+
+.satu-moment-swal-message {
+  color: #756e63;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+
+.satu-moment-swal-actions {
+  gap: 0.75rem;
+}
+
+.satu-moment-swal-confirm,
+.satu-moment-swal-cancel,
+.satu-moment-swal-danger {
+  border: 0;
+  border-radius: 9999px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  padding: 0.75rem 1.25rem;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.satu-moment-swal-confirm {
+  background: #9b4e3f;
+  color: white;
+}
+
+.satu-moment-swal-confirm:hover {
+  background: #824033;
+}
+
+.satu-moment-swal-danger {
+  background: #b42318;
+  color: white;
+}
+
+.satu-moment-swal-danger:hover {
+  background: #912018;
+}
+
+.satu-moment-swal-cancel {
+  background: #f5efe5;
+  color: #514940;
+}
+
+.satu-moment-swal-cancel:hover {
+  background: #e9dfd0;
+}
+
+.satu-moment-swal-toast {
+  border: 1px solid #e5dccd;
+  border-radius: 1rem;
+  color: #38332e;
+  font-family: var(--font-dm-sans), sans-serif;
+}
+
+.satu-moment-swal-toast-title {
+  color: #38332e;
+  font-size: 0.875rem;
+  font-weight: 600;
+}

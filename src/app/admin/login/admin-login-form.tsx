@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 export default function AdminLoginForm() {
   const router = useRouter();
@@ -75,7 +76,7 @@ export default function AdminLoginForm() {
           {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
         </Button>
       </div>
-      {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
+      {error && <SweetAlertNotice message={error} icon="error" />}
       <Button disabled={pending} className="mt-6 w-full rounded-full bg-[#9b4e3f] px-5 py-3 font-semibold text-white disabled:opacity-60">
         {pending ? "Memeriksa..." : "Masuk"}
       </Button>

@@ -18,6 +18,7 @@ import type { WeddingTheme } from "@/lib/themes";
 import InvitationTemplate, { type InvitationTemplateData } from "@/components/templates/invitation-template";
 import { resolveStarterTemplate } from "@/lib/starter-templates";
 import { findLastEventWithLocation } from "@/lib/event-location";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 type EventDraft = {
   id: string;
@@ -633,11 +634,7 @@ export default function InvitationBuilder({ themes }: { themes: WeddingTheme[] }
                   onChange={(event) => handleGalleryChange(event.target.files)}
                 />
               </label>
-              {uploadError && (
-                <p role="alert" className="mt-2 text-xs text-red-700">
-                  {uploadError}
-                </p>
-              )}
+              {uploadError && <SweetAlertNotice message={uploadError} icon="error" />}
               {gallery.length > 0 && (
                 <div className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-4">
                   {gallery.map((photo) => (

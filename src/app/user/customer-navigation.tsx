@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BookOpen, Boxes, CircleUserRound, LayoutDashboard, LogOut, Palette } from "lucide-react";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 const items = [
   { href: "/user", label: "Ringkasan", icon: LayoutDashboard },
@@ -62,7 +63,7 @@ function LogoutButton() {
         <LogOut aria-hidden="true" className="size-4" />
         Keluar
       </button>
-      {error && <p role="alert" className="mt-2 text-xs text-red-700">{error}</p>}
+      {error && <SweetAlertNotice message={error} icon="error" />}
     </div>
   );
 }

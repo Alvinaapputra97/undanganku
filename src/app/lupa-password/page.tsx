@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 const fieldClass = "mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-4 py-3 text-sm outline-none focus:border-[#9b4e3f]";
 
@@ -53,8 +54,8 @@ export default function ForgotPasswordPage() {
           <form onSubmit={submit} className="mt-6">
             <label htmlFor="email" className="block text-sm font-medium">Email akun</label>
             <Input id="email" type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} className={fieldClass} />
-            {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-            {message && <p role="status" className="mt-3 rounded-xl bg-green-50 p-3 text-sm text-green-800">{message}</p>}
+            {error && <SweetAlertNotice message={error} icon="error" />}
+            {message && <SweetAlertNotice message={message} icon="success" />}
             <Button disabled={pending} className="mt-5 h-12 w-full rounded-xl bg-[#a00058] px-5 font-semibold text-white shadow-sm shadow-[#a00058]/10 transition hover:bg-[#88004a] disabled:opacity-60">
               {pending ? "Mengirim..." : "Kirim tautan reset"}
             </Button>

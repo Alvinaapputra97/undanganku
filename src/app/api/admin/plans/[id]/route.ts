@@ -2,7 +2,7 @@ import { z } from "zod";
 import { count, eq } from "drizzle-orm";
 import { getAdminSession, isSameOrigin } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
-import { auditLogs, subscriptionPlans, subscriptions } from "@/lib/db/schema";
+import { auditLogs, payments, subscriptionPlans, subscriptions } from "@/lib/db/schema";
 
 const planSchema = z.object({
   price: z.number().int().min(0).max(1_000_000_000),
@@ -51,12 +51,14 @@ export async function DELETE(
       }).from(subscriptionPlans).where(eq(subscriptionPlans.id, id)).limit(1);
       if (!plan) return { kind: "missing" as const };
 
-      const [usage] = await tx.select({ value: count() })
-        .from(subscriptions)
+      const [subscriptionCount] = await tx.select({ value: count() })
+        .from(subscriptions).where(eq(subscriptions.planId, id));
+      const [paymentCount] = await tx.select({ value: count() })
+        .from(payments)
+        .innerJoin(subscriptions, eq(payments.subscriptionId, subscriptions.id))
         .where(eq(subscriptions.planId, id));
-      if ((usage?.value ?? 0) > 0) {
-        return { kind: "in-use" as const, count: usage.value };
-      }
+
+      await tx.delete(subscriptions).where(eq(subscriptions.planId, id));
 
       const [deleted] = await tx.delete(subscriptionPlans)
         .where(eq(subscriptionPlans.id, id))
@@ -68,18 +70,17 @@ export async function DELETE(
         action: "DELETE",
         entity: "PLAN",
         entityId: deleted.id,
-        metadata: { name: plan.name },
+        metadata: {
+          name: plan.name,
+          deletedSubscriptionCount: subscriptionCount.value,
+          deletedPaymentCount: paymentCount.value,
+        },
       });
-      return { kind: "deleted" as const };
+      return { kind: "deleted" as const, subscriptionCount: subscriptionCount.value, paymentCount: paymentCount.value };
     });
 
     if (result.kind === "missing") {
       return Response.json({ error: "Paket tidak ditemukan." }, { status: 404 });
-    }
-    if (result.kind === "in-use") {
-      return Response.json({
-        error: `Paket tidak dapat dihapus karena sudah digunakan oleh ${result.count} langganan. Nonaktifkan paket agar tidak dipilih untuk pembelian baru.`,
-      }, { status: 409 });
     }
     return Response.json({ ok: true });
   } catch (error) {

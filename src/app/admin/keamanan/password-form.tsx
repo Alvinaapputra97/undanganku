@@ -6,6 +6,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { sessionFetch } from "@/lib/session-fetch";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 export default function AdminPasswordForm() {
   const router = useRouter();
@@ -140,8 +141,8 @@ export default function AdminPasswordForm() {
           </Button>
         </div>
       </div>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {notice && <p role="status" className="text-sm text-green-800">{notice}</p>}
+      {error && <SweetAlertNotice message={error} icon="error" />}
+      {notice && <SweetAlertNotice message={notice} icon="success" />}
       <Button disabled={pending} className="rounded-full bg-[#9b4e3f] px-6 py-3 text-sm font-semibold text-white disabled:opacity-60">
         {pending ? "Menyimpan..." : "Ganti password"}
       </Button>

@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 const fieldClass = "mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-4 py-3 text-sm outline-none focus:border-[#9b4e3f]";
 
@@ -61,7 +62,7 @@ export default function ResetPasswordForm({ email, token }: { email: string; tok
         <label className="block text-sm font-medium" htmlFor="confirmPassword">Ulangi password baru
           <Input id="confirmPassword" name="confirmPassword" type="password" autoComplete="new-password" minLength={12} maxLength={256} required className={fieldClass} />
         </label>
-        {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+        {error && <SweetAlertNotice message={error} icon="error" />}
         <Button disabled={pending} className="h-12 w-full rounded-xl bg-[#a00058] px-5 font-semibold text-white shadow-sm shadow-[#a00058]/10 transition hover:bg-[#88004a] disabled:opacity-60">
           {pending ? "Menyimpan..." : "Simpan password baru"}
         </Button>

@@ -76,6 +76,7 @@ async function AuditTrailContent({ searchParams }: { searchParams: Promise<Searc
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#9b4e3f]">Keamanan & kepatuhan</p>
           <h1 className="mt-1 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Audit trail</h1>
           <p className="mt-2 text-sm text-[#756e63]">Riwayat perubahan akun, transaksi, langganan, dan data admin.</p>
+          <p className="mt-1 text-xs text-[#827866]">Riwayat audit bersifat permanen dan tidak dapat dihapus agar jejak keamanan tetap utuh.</p>
         </header>
 
         <form method="get" className="mb-4 flex flex-wrap gap-3 rounded-2xl border border-[#dfd5c4] bg-white p-4">

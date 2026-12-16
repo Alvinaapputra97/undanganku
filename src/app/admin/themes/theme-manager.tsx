@@ -10,6 +10,9 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { MediaStorageProvider, VercelBlobUploadMode } from "@/lib/media-storage-types";
+import { confirmAction, showToast } from "@/lib/sweet-alert";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
+import AdminDeleteButton from "../admin-delete-button";
 
 type ThemeItem = {
   id: string;
@@ -18,6 +21,7 @@ type ThemeItem = {
   description: string | null;
   previewUrl: string | null;
   isActive: boolean;
+  deletedAt: Date | null;
   primaryColor: string;
   secondaryColor: string | null;
   category: { name: string };
@@ -81,6 +85,7 @@ export default function ThemeManager({
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Tema gagal disimpan.");
       form.reset();
+      void showToast("Tema berhasil ditambahkan.", "success");
       router.refresh();
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Tema gagal disimpan.");
@@ -99,6 +104,7 @@ export default function ThemeManager({
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Status tema gagal diperbarui.");
+      void showToast(theme.isActive ? "Tema berhasil dinonaktifkan." : "Tema berhasil diaktifkan.", "success");
       router.refresh();
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : "Status tema gagal diperbarui.");
@@ -137,6 +143,7 @@ export default function ThemeManager({
         throw new Error("Respons server tidak valid.");
       }
       if (!response.ok) throw new Error(result.error ?? "Tema gagal diperbarui.");
+      void showToast("Perubahan tema berhasil disimpan.", "success");
       router.refresh();
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : "Tema gagal diperbarui.");
@@ -146,7 +153,11 @@ export default function ThemeManager({
   }
 
   async function archiveTheme(theme: ThemeItem) {
-    if (!window.confirm(`Arsipkan tema ${theme.name}? Tema tidak akan muncul untuk pilihan baru.`)) return;
+    if (!(await confirmAction({
+      title: `Arsipkan tema ${theme.name}?`,
+      text: "Tema tidak akan muncul untuk pilihan baru.",
+      confirmButtonText: "Arsipkan tema",
+    }))) return;
     setError("");
     setPendingThemeId(theme.id);
     try {
@@ -159,6 +170,7 @@ export default function ThemeManager({
         throw new Error("Respons server tidak valid.");
       }
       if (!response.ok) throw new Error(result.error ?? "Tema gagal diarsipkan.");
+      void showToast("Tema berhasil diarsipkan.", "success");
       router.refresh();
     } catch (archiveError) {
       setError(archiveError instanceof Error ? archiveError.message : "Tema gagal diarsipkan.");
@@ -182,7 +194,7 @@ export default function ThemeManager({
           </div>
           <label className="block text-sm">URL gambar (opsional; HTTPS atau path /images/)<Input name="previewUrl" type="text" className={fieldClass} placeholder="https://... atau /images/tema.jpg" /></label>
           <label className="block text-sm">Atau unggah gambar (JPG, PNG, WebP; maks. 5 MB)<Input name="image" type="file" accept="image/jpeg,image/png,image/webp" className={`${fieldClass} file:mr-3 file:rounded-full file:border-0 file:bg-[#f1e8d8] file:px-3 file:py-1.5`} /></label>
-          {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+          {error && <SweetAlertNotice message={error} icon="error" />}
           <Button disabled={pending} className="w-full rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">
             {pending ? "Menyimpan tema..." : "Simpan tema"}
           </Button>
@@ -233,9 +245,13 @@ export default function ThemeManager({
                     <p className="text-xs text-[#827866]">{theme.category.name} · {theme.slug}</p>
                     {theme.description && <p className="mt-2 text-sm text-[#756e63]">{theme.description}</p>}
                   </div>
-                  <Button type="button" onClick={() => toggleTheme(theme)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${theme.isActive ? "bg-[#e2ecdf] text-[#46613d]" : "bg-[#eee8de] text-[#827866]"}`}>
-                    {theme.isActive ? "Aktif" : "Nonaktif"}
-                  </Button>
+                  {theme.deletedAt ? (
+                    <span className="shrink-0 rounded-full bg-[#eee8de] px-3 py-1.5 text-xs font-semibold text-[#827866]">Diarsipkan</span>
+                  ) : (
+                    <Button type="button" onClick={() => toggleTheme(theme)} className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${theme.isActive ? "bg-[#e2ecdf] text-[#46613d]" : "bg-[#eee8de] text-[#827866]"}`}>
+                      {theme.isActive ? "Aktif" : "Nonaktif"}
+                    </Button>
+                  )}
                 </div>
                 <div className="border-t border-[#eee8de] px-4 py-3">
                   <a
@@ -247,8 +263,8 @@ export default function ThemeManager({
                     Lihat demo &amp; preview isi undangan
                   </a>
                 </div>
-                <details className="border-t border-[#eee8de] px-4 py-3">
-                  <summary className="cursor-pointer text-xs font-semibold text-[#9b4e3f]">Edit tema / arsipkan</summary>
+                {!theme.deletedAt ? <details className="border-t border-[#eee8de] px-4 py-3">
+                  <summary className="cursor-pointer text-xs font-semibold text-[#9b4e3f]">Edit tema / arsipkan / hapus</summary>
                   <form onSubmit={(event) => void saveTheme(event, theme)} className="mt-3 space-y-3">
                     <label className="block text-xs">Nama tema<Input name="name" required minLength={2} maxLength={80} defaultValue={theme.name} className={fieldClass} /></label>
                     <label className="block text-xs">Kategori<Input name="category" required minLength={2} maxLength={60} defaultValue={theme.category.name} className={fieldClass} /></label>
@@ -266,9 +282,24 @@ export default function ThemeManager({
                       <Button type="button" variant="outline" disabled={pendingThemeId === theme.id} onClick={() => void archiveTheme(theme)} className="rounded-full border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 hover:text-red-800 disabled:opacity-60">
                         Arsipkan tema
                       </Button>
+                      <AdminDeleteButton
+                        endpoint={`/api/admin/records/theme/${encodeURIComponent(theme.id)}`}
+                        title={`Hapus tema ${theme.name} secara permanen?`}
+                        text="Tema akan dihapus permanen. Undangan yang menggunakannya akan tetap ada tanpa tema."
+                        successMessage="Tema berhasil dihapus."
+                      />
                     </div>
                   </form>
-                </details>
+                </details> : (
+                  <div className="border-t border-[#eee8de] px-4 py-3">
+                    <AdminDeleteButton
+                      endpoint={`/api/admin/records/theme/${encodeURIComponent(theme.id)}`}
+                      title={`Hapus tema ${theme.name} secara permanen?`}
+                      text="Tema yang diarsipkan ini akan dihapus permanen. Undangan yang menggunakannya akan tetap ada tanpa tema."
+                      successMessage="Tema berhasil dihapus."
+                    />
+                  </div>
+                )}
               </article>
             ))}
           </div>

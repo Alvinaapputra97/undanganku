@@ -23,6 +23,7 @@ import {
   type InvitationPhotoKind,
 } from "@/lib/invitation-media";
 import type { MediaStorageProvider, VercelBlobUploadMode } from "@/lib/media-storage-types";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 import { isYouTubeUrl } from "@/lib/youtube";
 import { findLastEventWithLocation } from "@/lib/event-location";
 import { ADAT_CONTENT, adatKeys, adatLabels, type AdatKey } from "@/lib/adat-content";
@@ -743,39 +744,18 @@ export default function InvitationEditor({
             Mulai panduan interaktif
           </Button>
         </div>
-        {tourError && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{tourError}</p>}
-        {(error || notice) && (
-          <div
-            role={error ? "alert" : "status"}
-            aria-live={error ? "assertive" : "polite"}
-            className={`fixed left-1/2 top-4 z-[100] flex w-[min(640px,calc(100vw-2rem))] -translate-x-1/2 items-start justify-between gap-3 rounded-xl border p-4 text-sm shadow-lg ${
-              error
-                ? "border-red-200 bg-red-50 text-red-800"
-                : "border-green-200 bg-green-50 text-green-800"
-            }`}
-          >
-            <span className="min-w-0 break-words">
-              {error || (notice.startsWith("Undangan tayang: ") && publishedUrl ? (
-                <>
-                  Undangan tayang:{" "}
-                  <Link href={publishedUrl} target="_blank" rel="noopener noreferrer" className="underline">
-                    {notice.slice("Undangan tayang: ".length)}
-                  </Link>
-                </>
-              ) : notice)}
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                setError("");
-                setNotice("");
-              }}
-              aria-label="Tutup notifikasi"
-              className="shrink-0 rounded px-1 text-lg leading-none opacity-70 hover:opacity-100"
-            >
-              ×
-            </button>
-          </div>
+        {tourError && <SweetAlertNotice message={tourError} icon="error" />}
+        {error && <SweetAlertNotice message={error} icon="error" />}
+        {notice && <SweetAlertNotice
+          message={notice.startsWith("Undangan tayang: ") ? "Undangan berhasil diterbitkan." : notice}
+          icon="success"
+        />}
+        {publishedUrl && notice.startsWith("Undangan tayang: ") && (
+          <p className="mt-3 text-sm text-green-800">
+            <Link href={publishedUrl} target="_blank" rel="noopener noreferrer" className="underline">
+              Buka undangan yang sudah tayang
+            </Link>
+          </p>
         )}
         {isRemovingBackground && (
           <p role="status" className="mt-4 rounded-xl bg-[#fdfbf7] p-3 text-sm text-[#756e63]">

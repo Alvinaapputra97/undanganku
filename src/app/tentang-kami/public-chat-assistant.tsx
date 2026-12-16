@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Bot, LoaderCircle, MessageCircle, Send, X } from "lucide-react";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -101,7 +102,7 @@ export default function PublicChatAssistant() {
             <p className="mb-2 px-1 text-[10px] leading-4 text-[#827866]">
               Jawaban AI dapat keliru. Pesan diproses Google Gemini; jangan kirim data pribadi atau rahasia.
             </p>
-            {error && <p role="alert" className="mb-2 px-1 text-xs text-red-700">{error}</p>}
+            {error && <SweetAlertNotice message={error} icon="error" />}
             <form onSubmit={sendMessage} className="flex items-end gap-2">
               <textarea
                 value={draft}

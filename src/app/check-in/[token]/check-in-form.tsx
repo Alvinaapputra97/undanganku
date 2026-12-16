@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useState, type FormEvent } from "react";
 import { formatDateTime } from "@/lib/date-format";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 type CheckInData = { attendeeCount: number; checkedInAt: string } | null;
 
@@ -68,7 +69,7 @@ export default function CheckInForm({
                 <option key={count} value={count}>{count} orang</option>
               ))}
             </NativeSelect>
-            {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+            {error && <SweetAlertNotice message={error} icon="error" />}
             <Button disabled={pending} className="mt-5 w-full rounded-full bg-[#9b4e3f] px-5 py-3 font-semibold text-white disabled:opacity-60">
               {pending ? "Mencatat kehadiran..." : "Konfirmasi kehadiran"}
             </Button>

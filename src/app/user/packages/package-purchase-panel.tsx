@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { sessionFetch } from "@/lib/session-fetch";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 type Plan = {
   id: string;
@@ -251,17 +252,24 @@ export default function PackagePurchasePanel({
         </div>
       )}
       {!themes.length && (
-        <p role="alert" className="mt-5 rounded-2xl border border-[#ead9b5] bg-[#fff9eb] px-5 py-4 text-sm text-[#755c35]">
-          Belum ada tema aktif. Pembelian paket akan tersedia setelah admin mengaktifkan tema.
-        </p>
+        <SweetAlertNotice
+          message="Belum ada tema aktif. Pembelian paket akan tersedia setelah admin mengaktifkan tema."
+          icon="warning"
+        />
       )}
-      {paymentNotice && (
+      {paymentNotice && waitingForPayment && (
         <p role="status" className="mt-5 flex items-center gap-2 rounded-2xl border border-[#ead9b5] bg-[#fff9eb] px-5 py-4 text-sm text-[#755c35]">
-          {waitingForPayment && <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin" />}
+          <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin" />
           {paymentNotice}
         </p>
       )}
-      {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+      {paymentNotice && !waitingForPayment && (
+        <SweetAlertNotice
+          message={paymentNotice}
+          icon={paymentNotice.startsWith("Pembayaran berhasil") ? "success" : "info"}
+        />
+      )}
+      {error && <SweetAlertNotice message={error} icon="error" />}
 
       {plans.length ? (
         <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">

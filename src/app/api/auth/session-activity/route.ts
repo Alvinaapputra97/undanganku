@@ -6,7 +6,9 @@ export async function POST(request: Request) {
     return Response.json({ error: "Permintaan tidak valid." }, { status: 403 });
   }
 
-  await refreshAccountSession();
-  await refreshAdminSession();
-  return new Response(null, { status: 204 });
+  const [account, admin] = await Promise.all([
+    refreshAccountSession(),
+    refreshAdminSession(),
+  ]);
+  return Response.json({ account, admin });
 }

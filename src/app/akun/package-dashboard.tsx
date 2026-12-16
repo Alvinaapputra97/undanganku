@@ -11,6 +11,7 @@ import FeedbackDialog from "@/components/feedback-dialog";
 import AccountNavigation from "@/components/account-navigation";
 import { formatDate } from "@/lib/date-format";
 import { groupThemesByCategory } from "@/lib/theme-groups";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 type Plan = {
   id: string;
@@ -333,20 +334,23 @@ export default function PackageDashboard({
           </p>
         </header>
 
-        {notice && <p role="status" className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+        {notice && <SweetAlertNotice message={notice} icon="success" />}
         {paymentReturnStatus === "checking" && (
-          <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            Anda kembali dari DOKU. Kami sedang memeriksa status pembayaran dan menunggu notifikasi. Paket akan aktif otomatis setelah terverifikasi.
-          </p>
+          <SweetAlertNotice
+            message="Kami sedang memeriksa pembayaran DOKU. Paket akan aktif otomatis setelah terverifikasi."
+            icon="info"
+          />
         )}
         {paymentReturnStatus === "confirmed" && (
-          <p role="status" className="mb-4 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800">
-            Pembayaran berhasil diverifikasi. Paket Anda sudah aktif dan bisa digunakan.
-          </p>
+          <SweetAlertNotice message="Pembayaran berhasil diverifikasi. Paket Anda sudah aktif dan bisa digunakan." icon="success" />
         )}
         {paymentReturnStatus === "unconfirmed" && (
-          <div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
             <p>Konfirmasi pembayaran belum diterima. Periksa status langsung ke DOKU sebelum membuat pembayaran baru.</p>
+            <SweetAlertNotice
+              message="Konfirmasi pembayaran belum diterima. Periksa status langsung ke DOKU sebelum membuat pembayaran baru."
+              icon="warning"
+            />
             <Button
               type="button"
               disabled={checkingDokuStatus}
@@ -358,13 +362,14 @@ export default function PackageDashboard({
           </div>
         )}
         {paymentReturnStatus === "closed" && (
-          <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-            {paymentResolution === "expired"
+          <SweetAlertNotice
+            message={paymentResolution === "expired"
               ? "Pembayaran sebelumnya sudah kedaluwarsa. Anda dapat memilih paket lagi untuk membuat pembayaran baru."
               : paymentResolution === "cancelled"
                 ? "Pembayaran sebelumnya berhasil dibatalkan. Anda dapat memilih paket lagi kapan saja."
                 : "Pembayaran sebelumnya telah dikembalikan. Anda dapat memilih paket lagi jika ingin melanjutkan."}
-          </p>
+            icon="info"
+          />
         )}
         {checkoutUrl && !paymentReturn && (
           <a href={checkoutUrl} className="mb-4 inline-block rounded-full bg-[#9b4e3f] px-5 py-3 text-sm font-semibold text-white">
@@ -534,7 +539,7 @@ export default function PackageDashboard({
           </>
         )}
       </div>
-      {error && <FeedbackDialog title="Terjadi kesalahan" message={error} onClose={() => setError("")} />}
+      {error && <FeedbackDialog title="Terjadi kesalahan" message={error} onClose={() => setError("")} icon="error" />}
     </main>
   );
 }

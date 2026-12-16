@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { confirmAction } from "@/lib/sweet-alert";
 
 type Plan = {
   id: string;
@@ -126,9 +127,11 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
   }
 
   async function deletePlan(plan: Plan) {
-    if (!window.confirm(
-      `Hapus paket ${plan.name} secara permanen? Paket yang sudah memiliki riwayat langganan tidak dapat dihapus.`,
-    )) return;
+    if (!(await confirmAction({
+      title: `Hapus paket ${plan.name} secara permanen?`,
+      text: "Paket, langganan, dan transaksi lokal yang terhubung akan dihapus permanen. Ini tidak membatalkan atau mengembalikan dana di penyedia pembayaran.",
+      confirmButtonText: "Hapus paket",
+    }))) return;
     setDialog(null);
     setDeletingId(plan.id);
     try {
@@ -136,7 +139,7 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
       const body = await response.text();
       const result = body ? JSON.parse(body) as { error?: string } : {};
       if (!response.ok) throw new Error(result.error ?? "Paket gagal dihapus.");
-      setDialog({ title: "Paket dihapus", message: `${plan.name} berhasil dihapus.` });
+      setDialog({ title: "Paket dihapus", message: `${plan.name} dan data langganan terkait berhasil dihapus.` });
       router.refresh();
     } catch (deleteError) {
       setDialog({
@@ -195,7 +198,11 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
 
   async function deactivatePlan(plan: Plan) {
     if (!plan.isActive) return;
-    if (!window.confirm(`Nonaktifkan paket ${plan.name}? Paket tidak akan tersedia untuk pilihan baru.`)) return;
+    if (!(await confirmAction({
+      title: `Nonaktifkan paket ${plan.name}?`,
+      text: "Paket tidak akan tersedia untuk pilihan baru.",
+      confirmButtonText: "Nonaktifkan paket",
+    }))) return;
     setDialog(null);
     setDeactivatingId(plan.id);
     try {
@@ -417,6 +424,7 @@ export default function PlanManager({ plans }: { plans: Plan[] }) {
           title={dialog.title}
           message={dialog.message}
           onClose={() => setDialog(null)}
+          icon={dialog.title.toLowerCase().includes("gagal") ? "error" : "success"}
         />
       )}
     </main>

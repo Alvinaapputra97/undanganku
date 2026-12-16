@@ -17,11 +17,13 @@ export default function SessionExpiryRedirect() {
     let expiryTimer: ReturnType<typeof setTimeout>;
 
     function loginDestination() {
-      const { pathname } = window.location;
+      const { pathname, search } = window.location;
       if (pathname.startsWith("/admin") && pathname !== "/admin/login") {
         return "/admin/login";
       }
-      if (pathname.startsWith("/akun")) return "/login";
+      if (pathname.startsWith("/akun") || pathname.startsWith("/user")) {
+        return `/login?redirectTo=${encodeURIComponent(`${pathname}${search}`)}`;
+      }
       return null;
     }
 
@@ -69,6 +71,20 @@ export default function SessionExpiryRedirect() {
         const response = await fetch("/api/auth/session-activity", { method: "POST" });
         if (!response.ok) {
           console.error("Gagal memperbarui aktivitas sesi.");
+          return;
+        }
+        const sessions = await response.json() as { account?: boolean; admin?: boolean };
+        const pathname = window.location.pathname;
+        const hasRelevantSession = pathname.startsWith("/admin")
+          ? sessions.admin === true
+          : pathname.startsWith("/akun") || pathname.startsWith("/user")
+            ? sessions.account === true
+            : true;
+        if (!hasRelevantSession) {
+          const destination = loginDestination();
+          if (destination) {
+            window.dispatchEvent(new CustomEvent("app:session-expired", { detail: destination }));
+          }
         }
       } catch (error) {
         console.error("Gagal memperbarui aktivitas sesi.", error);

@@ -7,6 +7,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import OtpCodeInput from "@/components/otp-code-input";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 const fieldClass = "mt-1.5 w-full rounded-xl border border-[#ded4c2] bg-white px-4 py-3 text-sm outline-none focus:border-[#9b4e3f]";
 
@@ -113,8 +114,8 @@ export default function LoginForm({
       <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#9b4e3f]">Akun pelanggan</p>
       <h1 className="mt-2 font-[family-name:var(--font-cormorant)] text-4xl font-semibold">Masuk ke akun</h1>
       <p className="mt-2 text-sm leading-6 text-[#756e63]">Masuk untuk memilih paket dan mengatur undangan Anda.</p>
-      {authMessage && <p role="alert" className="mt-4 rounded-xl bg-[#fff9eb] p-3 text-sm text-[#766342]">{authMessage}</p>}
-      {notice && <p role="status" className="mt-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+      {authMessage && <SweetAlertNotice message={authMessage} icon="error" />}
+      {notice && <SweetAlertNotice message={notice} icon="success" />}
       {mode === "password" ? (
         <form key="password" onSubmit={passwordLogin} className="mt-6">
           <label htmlFor="login-email" className="block text-sm font-medium">Email</label>
@@ -129,7 +130,7 @@ export default function LoginForm({
               {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
             </Button>
           </div>
-          {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+          {error && <SweetAlertNotice message={error} icon="error" />}
           <Button disabled={pending} className="mt-6 h-12 w-full rounded-xl bg-[#9b4e3f] px-5 font-semibold text-white shadow-sm shadow-[#9b4e3f]/10 transition hover:bg-[#824033] disabled:opacity-60">
             {pending ? "Memeriksa..." : "Masuk"}
           </Button>
@@ -150,8 +151,8 @@ export default function LoginForm({
               <Button type="button" onClick={() => { setCodeSent(false); setOtpCode(""); setError(""); setMessage(""); }} className="mt-3 h-auto p-0 text-xs font-medium text-[#756e63] underline shadow-none hover:bg-transparent">Ubah email</Button>
             </>
           )}
-          {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-          {message && <p role="status" className="mt-3 text-sm text-[#46613d]">{message}</p>}
+          {error && <SweetAlertNotice message={error} icon="error" />}
+          {message && <SweetAlertNotice message={message} icon="success" />}
           <Button disabled={pending || (codeSent && otpCode.length !== 6)} className="mt-5 h-12 w-full rounded-xl bg-[#2d261f] px-5 font-semibold text-white shadow-sm transition hover:bg-[#201b17] disabled:opacity-60">
             {pending ? "Memproses..." : codeSent ? "Verifikasi dan masuk" : "Kirim kode akses"}
           </Button>

@@ -46,9 +46,9 @@ async function GuestbookAdminContent({ searchParams }: { searchParams: Promise<S
 
   const [guestTotalRows, guestbookTotalRows, rsvpTotalRows, checkInSummary] = selectedInvitationId
     ? await Promise.all([
-        db.select({ value: count() }).from(guests).where(and(
-          eq(guests.invitationId, selectedInvitationId), isNull(guests.deletedAt),
-        )).then(([row]) => row.value),
+        db.select({ value: count() }).from(guests)
+          .where(eq(guests.invitationId, selectedInvitationId))
+          .then(([row]) => row.value),
         db.select({ value: count() }).from(invitationGuestbookEntries)
           .where(eq(invitationGuestbookEntries.invitationId, selectedInvitationId))
           .then(([row]) => row.value),
@@ -78,11 +78,12 @@ async function GuestbookAdminContent({ searchParams }: { searchParams: Promise<S
           phone: guests.phone,
           token: guests.token,
           maxCompanions: guests.maxCompanions,
+          deletedAt: guests.deletedAt,
           attendeeCount: guestCheckIns.attendeeCount,
           checkedInAt: guestCheckIns.checkedInAt,
         }).from(guests)
           .leftJoin(guestCheckIns, eq(guestCheckIns.guestId, guests.id))
-          .where(and(eq(guests.invitationId, selectedInvitationId), isNull(guests.deletedAt)))
+          .where(eq(guests.invitationId, selectedInvitationId))
           .orderBy(desc(guestCheckIns.checkedInAt), asc(guests.name))
           .limit(pageSize)
           .offset((guestPage - 1) * pageSize),
@@ -125,6 +126,7 @@ async function GuestbookAdminContent({ searchParams }: { searchParams: Promise<S
           phone: guest.phone,
           token: guest.token,
           maxCompanions: guest.maxCompanions,
+          archived: Boolean(guest.deletedAt),
           checkIn: guest.checkedInAt ? {
             attendeeCount: guest.attendeeCount ?? 1,
             checkedInAt: guest.checkedInAt.toISOString(),

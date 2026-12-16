@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import Image from "next/image";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 import { motion, useReducedMotion } from "framer-motion";
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent } from "react";
 import {
@@ -797,8 +798,8 @@ export default function InvitationTemplate({
                     <Textarea value={rsvpWish} onChange={(event) => setRsvpWish(event.target.value)} maxLength={1000} rows={3} />
                   </label>
                   <p className={styles.emptyState}>Ucapan dan doa yang dikirim akan tampil di bagian Ucapan &amp; Doa.</p>
-                  {rsvpError && <p className={styles.formError} role="alert">{rsvpError}</p>}
-                  {rsvpMessage && <p className={styles.formSuccess} role="status">{rsvpMessage}</p>}
+                  {rsvpError && <SweetAlertNotice message={rsvpError} icon="error" />}
+                  {rsvpMessage && <SweetAlertNotice message={rsvpMessage} icon="success" />}
                   <Button type="submit" disabled={rsvpPending}>
                     {rsvpPending ? "Menyimpan..." : "Kirim RSVP"}
                   </Button>
@@ -855,7 +856,7 @@ export default function InvitationTemplate({
           {musicPlaying ? <Volume2 size={20} /> : <VolumeX size={20} />}
         </Button>
       )}
-      {statusMessage && <p className={styles.statusMessage} role="status">{statusMessage}</p>}
+      {statusMessage && <SweetAlertNotice message={statusMessage} icon="success" />}
     </Container>
   );
 }

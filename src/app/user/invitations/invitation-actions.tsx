@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Check, Copy, ExternalLink, Pencil } from "lucide-react";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 export default function InvitationActions({
   invitationId,
@@ -68,7 +69,10 @@ export default function InvitationActions({
           Bagikan
         </button>
       </div>
-      {message && <p role="status" className="mt-2 text-xs text-[#756e63]">{message}</p>}
+      {message && <SweetAlertNotice
+        message={message}
+        icon={message.includes("tidak dapat") ? "error" : "success"}
+      />}
     </div>
   );
 }

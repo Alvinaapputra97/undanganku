@@ -7,6 +7,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { useState, type FormEvent } from "react";
 import { formatDate } from "@/lib/date-format";
 import { useRouter } from "next/navigation";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
+import AdminDeleteButton from "../admin-delete-button";
 
 type CustomerOption = { id: string; name: string; email: string };
 type PlanOption = { id: string; name: string; guestLimit: number; interval: string; isActive: boolean };
@@ -122,11 +124,11 @@ export default function SubscriptionManager({
 
   return (
     <div>
-      {error && <p role="alert" className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      {notice && <p role="status" className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-800">{notice}</p>}
+      {error && <SweetAlertNotice message={error} icon="error" />}
+      {notice && <SweetAlertNotice message={notice} icon="success" />}
       <form onSubmit={create} className="mt-5 rounded-2xl border border-[#dfd5c4] bg-white p-4">
         <h2 className="font-semibold">Tambahkan langganan manual</h2>
-        <p className="mt-1 text-xs text-[#827866]">Tidak membuat atau mengubah pembayaran. Histori langganan tidak dapat dihapus.</p>
+        <p className="mt-1 text-xs text-[#827866]">Menghapus langganan juga menghapus semua riwayat transaksinya secara permanen.</p>
         <div className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-5">
           <NativeSelect name="userId" required className={fieldClass} defaultValue="">
             <option value="" disabled>Pilih pelanggan</option>
@@ -164,18 +166,26 @@ export default function SubscriptionManager({
                   <td className="px-4 py-4">{formatDate(subscription.endsAt)}</td>
                   <td className="px-4 py-4"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${isActive ? "bg-[#e2ecdf] text-[#46613d]" : isPending ? "bg-[#fff3d3] text-[#8b6723]" : "bg-[#eee8de] text-[#756e63]"}`}>{isActive ? "Aktif" : isPending ? "Menunggu pembayaran" : isExpired ? "Kedaluwarsa" : "Nonaktif"}</span></td>
                   <td className="px-4 py-4">
-                    <details>
-                      <summary className="cursor-pointer text-xs font-semibold text-[#9b4e3f]">Edit / nonaktifkan</summary>
-                      <form onSubmit={(event) => void update(event, subscription.id)} className="mt-3 grid min-w-64 gap-2">
-                        <NativeSelect name="planId" required defaultValue={subscription.planId} className={fieldClass}>
-                          {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}{plan.isActive ? "" : " (nonaktif)"}</option>)}
-                        </NativeSelect>
-                        <label className="text-xs text-[#756e63]">Mulai<Input name="startsAt" type="datetime-local" required defaultValue={localDateTime(subscription.startsAt)} className={`${fieldClass} mt-1`} /></label>
-                        <label className="text-xs text-[#756e63]">Berakhir<Input name="endsAt" type="datetime-local" required defaultValue={localDateTime(subscription.endsAt)} className={`${fieldClass} mt-1`} /></label>
-                        <label className="flex items-center gap-2 text-xs"><Input name="isActive" type="checkbox" defaultChecked={subscription.isActive} />Aktif</label>
-                        <Button disabled={pendingId === subscription.id} className="rounded-full border border-[#d7cbb7] px-3 py-1.5 text-xs font-semibold disabled:opacity-60">{pendingId === subscription.id ? "Menyimpan..." : "Simpan"}</Button>
-                      </form>
-                    </details>
+                    <div className="space-y-3">
+                      <details>
+                        <summary className="cursor-pointer text-xs font-semibold text-[#9b4e3f]">Edit / nonaktifkan</summary>
+                        <form onSubmit={(event) => void update(event, subscription.id)} className="mt-3 grid min-w-64 gap-2">
+                          <NativeSelect name="planId" required defaultValue={subscription.planId} className={fieldClass}>
+                            {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}{plan.isActive ? "" : " (nonaktif)"}</option>)}
+                          </NativeSelect>
+                          <label className="text-xs text-[#756e63]">Mulai<Input name="startsAt" type="datetime-local" required defaultValue={localDateTime(subscription.startsAt)} className={`${fieldClass} mt-1`} /></label>
+                          <label className="text-xs text-[#756e63]">Berakhir<Input name="endsAt" type="datetime-local" required defaultValue={localDateTime(subscription.endsAt)} className={`${fieldClass} mt-1`} /></label>
+                          <label className="flex items-center gap-2 text-xs"><Input name="isActive" type="checkbox" defaultChecked={subscription.isActive} />Aktif</label>
+                          <Button disabled={pendingId === subscription.id} className="rounded-full border border-[#d7cbb7] px-3 py-1.5 text-xs font-semibold disabled:opacity-60">{pendingId === subscription.id ? "Menyimpan..." : "Simpan"}</Button>
+                        </form>
+                      </details>
+                      <AdminDeleteButton
+                        endpoint={`/api/admin/records/subscription/${encodeURIComponent(subscription.id)}`}
+                        title={`Hapus langganan ${subscription.user.email}?`}
+                        text="Langganan dan semua transaksi yang terhubung akan dihapus permanen. Ini tidak membatalkan atau mengembalikan dana di penyedia pembayaran."
+                        successMessage="Langganan dan transaksi terkait berhasil dihapus."
+                      />
+                    </div>
                   </td>
                 </tr>
               );

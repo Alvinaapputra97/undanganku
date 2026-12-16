@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
-import { asc, eq, isNull } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import AdminNav from "../admin-nav";
 import ThemeManager from "./theme-manager";
 import { getAdminSession } from "@/lib/admin-auth";
@@ -18,7 +18,6 @@ async function ThemeAdminContent() {
     .select({ theme: invitationThemes, category: { name: themeCategories.name } })
     .from(invitationThemes)
     .innerJoin(themeCategories, eq(invitationThemes.categoryId, themeCategories.id))
-    .where(isNull(invitationThemes.deletedAt))
     .orderBy(asc(themeCategories.sortOrder), asc(invitationThemes.name));
   const themes = themeRows.map(({ theme, category }) => ({ ...theme, category }));
   const mediaStorageOptions = await getMediaStorageUploadOptions();

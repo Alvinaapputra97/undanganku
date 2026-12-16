@@ -5,6 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { confirmAction, showToast } from "@/lib/sweet-alert";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
+import AdminDeleteButton from "../admin-delete-button";
 
 type CustomerSummary = {
   id: string;
@@ -70,8 +73,8 @@ export function CreateCustomerForm() {
         <Input name="phone" type="tel" inputMode="tel" required maxLength={30} placeholder="Nomor telepon/WhatsApp" className="rounded-xl border border-[#ded4c2] px-3 py-2.5 text-sm" />
         <Input name="password" type="password" required minLength={12} maxLength={256} autoComplete="new-password" placeholder="Password awal (min. 12 karakter)" className="rounded-xl border border-[#ded4c2] px-3 py-2.5 text-sm" />
       </div>
-      {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-      {notice && <p role="status" className="mt-3 text-sm text-green-800">{notice}</p>}
+      {error && <SweetAlertNotice message={error} icon="error" />}
+      {notice && <SweetAlertNotice message={notice} icon="success" />}
       <Button disabled={pending} className="mt-3 rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
         {pending ? "Membuat akun..." : "Buat pelanggan"}
       </Button>
@@ -100,6 +103,7 @@ export function CustomerActions({ customer }: { customer: CustomerSummary }) {
         }),
       });
       if (!response.ok) throw new Error(await responseError(response, "Data pelanggan gagal diperbarui."));
+      void showToast("Data pelanggan berhasil diperbarui.", "success");
       router.refresh();
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : "Data pelanggan gagal diperbarui.");
@@ -109,12 +113,17 @@ export function CustomerActions({ customer }: { customer: CustomerSummary }) {
   }
 
   async function moveToTrash() {
-    if (!window.confirm(`Pindahkan akun ${customer.email} ke trash? Undangan, paket, dan histori tetap tersimpan.`)) return;
+    if (!(await confirmAction({
+      title: `Pindahkan akun ${customer.email} ke trash?`,
+      text: "Undangan, paket, dan histori tetap tersimpan.",
+      confirmButtonText: "Pindahkan ke trash",
+    }))) return;
     setPending(true);
     setError("");
     try {
       const response = await sessionFetch(`/api/admin/customers/${customer.id}`, { method: "DELETE" });
       if (!response.ok) throw new Error(await responseError(response, "Pelanggan gagal dipindahkan ke trash."));
+      void showToast("Akun pelanggan berhasil dipindahkan ke trash.", "success");
       router.refresh();
     } catch (trashError) {
       setError(trashError instanceof Error ? trashError.message : "Pelanggan gagal dipindahkan ke trash.");
@@ -129,6 +138,7 @@ export function CustomerActions({ customer }: { customer: CustomerSummary }) {
     try {
       const response = await sessionFetch(`/api/admin/customers/${customer.id}`, { method: "POST" });
       if (!response.ok) throw new Error(await responseError(response, "Pelanggan gagal dipulihkan."));
+      void showToast("Akun pelanggan berhasil dipulihkan.", "success");
       router.refresh();
     } catch (restoreError) {
       setError(restoreError instanceof Error ? restoreError.message : "Pelanggan gagal dipulihkan.");
@@ -143,7 +153,13 @@ export function CustomerActions({ customer }: { customer: CustomerSummary }) {
         <Button type="button" variant="outline" disabled={pending} onClick={restore} className="rounded-full border-[#d7cbb7] bg-white px-3 py-1.5 text-xs font-semibold disabled:opacity-60">
           Pulihkan
         </Button>
-        {error && <p role="alert" className="max-w-56 text-xs text-red-700">{error}</p>}
+        <AdminDeleteButton
+          endpoint={`/api/admin/records/customer/${encodeURIComponent(customer.id)}`}
+          title={`Hapus akun ${customer.email} secara permanen?`}
+          text="Akun, undangan, langganan, dan transaksi lokal milik pelanggan ini akan dihapus permanen. Ini tidak membatalkan atau mengembalikan dana di penyedia pembayaran."
+          successMessage="Akun pelanggan dan data terkait berhasil dihapus."
+        />
+        {error && <SweetAlertNotice message={error} icon="error" />}
       </div>
     );
   }
@@ -162,7 +178,13 @@ export function CustomerActions({ customer }: { customer: CustomerSummary }) {
       <Button type="button" variant="outline" disabled={pending} onClick={moveToTrash} className="block rounded-full border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-50 hover:text-red-800 disabled:opacity-60">
         Pindahkan ke trash
       </Button>
-      {error && <p role="alert" className="max-w-56 text-xs text-red-700">{error}</p>}
+      <AdminDeleteButton
+        endpoint={`/api/admin/records/customer/${encodeURIComponent(customer.id)}`}
+        title={`Hapus akun ${customer.email} secara permanen?`}
+        text="Akun, undangan, langganan, dan transaksi lokal milik pelanggan ini akan dihapus permanen. Ini tidak membatalkan atau mengembalikan dana di penyedia pembayaran."
+        successMessage="Akun pelanggan dan data terkait berhasil dihapus."
+      />
+      {error && <SweetAlertNotice message={error} icon="error" />}
     </div>
   );
 }

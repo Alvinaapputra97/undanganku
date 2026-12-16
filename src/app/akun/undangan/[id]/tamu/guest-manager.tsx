@@ -10,6 +10,7 @@ import { useState, useSyncExternalStore, type FormEvent, type KeyboardEvent } fr
 import { formatDateTime } from "@/lib/date-format";
 import { useRouter } from "next/navigation";
 import { buildWeddingInvitationMessage, buildWhatsAppShareUrl } from "@/lib/whatsapp-share";
+import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 type Guest = {
   id: string;
@@ -225,7 +226,7 @@ export default function GuestManager({
             <label className="block text-sm">Nama tamu<Input name="name" required minLength={2} maxLength={120} className={fieldClass} /></label>
             <label className="block text-sm">WhatsApp (opsional)<Input name="phone" type="tel" maxLength={30} className={fieldClass} /></label>
             <label className="block text-sm">Maksimal pendamping<Input name="maxCompanions" type="number" min={0} max={20} defaultValue={1} required className={fieldClass} /></label>
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+            {error && <SweetAlertNotice message={error} icon="error" />}
             <Button disabled={pending || !hasActivePlan || guestCount >= guestLimit} className="w-full rounded-full bg-[#9b4e3f] px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">
               {pending ? "Menyimpan..." : guestCount >= guestLimit ? "Kuota tamu habis" : "Tambah tamu"}
             </Button>
