@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { sessionFetch } from "@/lib/session-fetch";
+import { showAlert } from "@/lib/sweet-alert";
 import SweetAlertNotice from "@/components/sweet-alert-notice";
 
 type Plan = {
@@ -89,7 +90,13 @@ export default function PackagePurchasePanel({
         }
         if (cancelled) return;
         if (result.status === "paid") {
-          setPaymentNotice("Pembayaran berhasil. Membuka editor undangan...");
+          setWaitingForPayment(false);
+          await showAlert({
+            title: "Pembayaran berhasil!",
+            text: "Pembayaran telah dikonfirmasi DOKU. Undangan Anda siap untuk diedit.",
+            icon: "success",
+          });
+          if (cancelled) return;
           if (typeof result.invitationId === "string") {
             router.replace(`/user/invitations/${encodeURIComponent(result.invitationId)}/edit`);
           } else {
