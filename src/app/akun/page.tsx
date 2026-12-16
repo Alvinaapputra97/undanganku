@@ -82,8 +82,6 @@ async function AccountContent({
         subscription.payments[0]
           ? [{
               id: subscription.payments[0].id,
-              provider: subscription.payments[0].provider,
-              canCancel: Boolean(subscription.payments[0].providerRequestId),
               checkoutUrl: subscription.payments[0].checkoutUrl,
               plan: subscription.plan,
             }]

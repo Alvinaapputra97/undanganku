@@ -47,7 +47,7 @@ export default function PackagePurchasePanel({
   themes: Theme[];
   dokuEnabled: boolean;
   activePackageCount: number;
-  pendingCheckout: { id: string; planName: string; checkoutUrl: string | null; provider: string | null; canCancel: boolean } | null;
+  pendingCheckout: { planName: string; checkoutUrl: string | null } | null;
   purchaseId: string | null;
   initialPlanId: string | null;
 }) {
@@ -59,7 +59,6 @@ export default function PackagePurchasePanel({
   );
   const [pendingPlanId, setPendingPlanId] = useState("");
   const [error, setError] = useState("");
-  const [cancellingCheckout, setCancellingCheckout] = useState(false);
   const [waitingForPayment, setWaitingForPayment] = useState(Boolean(purchaseId));
   const [paymentNotice, setPaymentNotice] = useState(
     purchaseId ? "Pembayaran sedang diverifikasi. Undangan akan terbuka otomatis setelah konfirmasi diterima." : "",
@@ -189,30 +188,6 @@ export default function PackagePurchasePanel({
     }
   }
 
-  async function cancelPendingCheckout() {
-    if (!pendingCheckout) return;
-    if (!window.confirm("Batalkan pesanan pembayaran ini? Tautan pembayaran DOKU tidak akan bisa digunakan lagi.")) return;
-    setCancellingCheckout(true);
-    setError("");
-    try {
-      const response = await sessionFetch("/api/account/checkout/cancel", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ paymentId: pendingCheckout.id }),
-      });
-      const result = await response.json() as { error?: unknown };
-      if (!response.ok) {
-        throw new Error(typeof result.error === "string" ? result.error : "Pembayaran gagal dibatalkan.");
-      }
-      setPaymentNotice("Pembayaran berhasil dibatalkan. Kamu bisa memilih paket kembali.");
-      router.refresh();
-    } catch (cancelError) {
-      setError(cancelError instanceof Error ? cancelError.message : "Pembayaran gagal dibatalkan.");
-    } finally {
-      setCancellingCheckout(false);
-    }
-  }
-
   return (
     <div>
       <section className="rounded-3xl border border-[#e5dccd] bg-white p-5 sm:p-7">
@@ -268,26 +243,11 @@ export default function PackagePurchasePanel({
                 : "Tautan pembayaran belum tersedia. Hubungi admin untuk memeriksa pesanan ini."}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {pendingCheckout.checkoutUrl && (
-              <a href={pendingCheckout.checkoutUrl} className="rounded-full bg-[#9b4e3f] px-4 py-2.5 text-sm font-semibold text-white">
-                Lanjutkan pembayaran
-              </a>
-            )}
-            {pendingCheckout.provider === "DOKU" && pendingCheckout.canCancel && (
-              <Button
-                type="button"
-                disabled={cancellingCheckout}
-                onClick={() => void cancelPendingCheckout()}
-                className="rounded-full border border-[#d7cbb7] bg-white px-4 py-2.5 text-sm font-semibold text-[#514940] hover:bg-[#fbf8f2] disabled:opacity-60"
-              >
-                {cancellingCheckout ? "Membatalkan..." : "Batalkan pembayaran"}
-              </Button>
-            )}
-            {pendingCheckout.provider === "DOKU" && !pendingCheckout.canCancel && (
-              <span className="self-center text-xs text-[#756e63]">Hubungi admin untuk membatalkan pesanan ini.</span>
-            )}
-          </div>
+          {pendingCheckout.checkoutUrl && (
+            <a href={pendingCheckout.checkoutUrl} className="rounded-full bg-[#9b4e3f] px-4 py-2.5 text-sm font-semibold text-white">
+              Lanjutkan pembayaran
+            </a>
+          )}
         </div>
       )}
       {!themes.length && (

@@ -35,8 +35,6 @@ type ActiveSubscription = {
 
 type PendingPayment = {
   id: string;
-  provider: string | null;
-  canCancel: boolean;
   checkoutUrl: string | null;
   plan: Plan;
 };
@@ -116,7 +114,6 @@ export default function PackageDashboard({
   const [paymentConfirmationTimedOut, setPaymentConfirmationTimedOut] = useState(false);
   const [paymentResolution, setPaymentResolution] = useState<"expired" | "cancelled" | "refunded" | null>(null);
   const [checkingDokuStatus, setCheckingDokuStatus] = useState(false);
-  const [cancellingPaymentId, setCancellingPaymentId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [title, setTitle] = useState("");
@@ -277,30 +274,6 @@ export default function PackageDashboard({
       setError(selectionError instanceof Error ? selectionError.message : "Paket gagal dipilih.");
     } finally {
       setPending(false);
-    }
-  }
-
-  async function cancelPayment(paymentId: string) {
-    if (!window.confirm("Batalkan pesanan pembayaran ini? Tautan pembayaran DOKU tidak akan bisa digunakan lagi.")) return;
-    setError("");
-    setNotice("");
-    setCancellingPaymentId(paymentId);
-    try {
-      const response = await sessionFetch("/api/account/checkout/cancel", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ paymentId }),
-      });
-      const result = await response.json() as { error?: unknown };
-      if (!response.ok) {
-        throw new Error(typeof result.error === "string" ? result.error : "Pembayaran gagal dibatalkan.");
-      }
-      setNotice("Pembayaran berhasil dibatalkan.");
-      router.refresh();
-    } catch (cancelError) {
-      setError(cancelError instanceof Error ? cancelError.message : "Pembayaran gagal dibatalkan.");
-    } finally {
-      setCancellingPaymentId("");
     }
   }
 
@@ -548,26 +521,11 @@ export default function PackageDashboard({
                     {paymentReturn ? (
                       <span className="font-medium text-[#756e63]">Menunggu verifikasi DOKU</span>
                     ) : (
-                      <div className="flex flex-wrap gap-2">
-                        {payment.checkoutUrl && (
-                          <a href={payment.checkoutUrl} className="rounded-full bg-[#9b4e3f] px-4 py-2 font-semibold text-white">
-                            Lanjutkan pembayaran
-                          </a>
-                        )}
-                        {payment.provider === "DOKU" && payment.canCancel && (
-                          <Button
-                            type="button"
-                            disabled={Boolean(cancellingPaymentId)}
-                            onClick={() => void cancelPayment(payment.id)}
-                            className="rounded-full border border-[#d7cbb7] bg-white px-4 py-2 font-semibold text-[#514940] hover:bg-[#fbf8f2] disabled:opacity-60"
-                          >
-                            {cancellingPaymentId === payment.id ? "Membatalkan..." : "Batalkan"}
-                          </Button>
-                        )}
-                        {payment.provider === "DOKU" && !payment.canCancel && (
-                          <span className="self-center text-xs text-[#756e63]">Hubungi admin untuk membatalkan pesanan ini.</span>
-                        )}
-                      </div>
+                      payment.checkoutUrl && (
+                        <a href={payment.checkoutUrl} className="rounded-full bg-[#9b4e3f] px-4 py-2 font-semibold text-white">
+                          Lanjutkan pembayaran
+                        </a>
+                      )
                     )}
                   </div>
                 ))}

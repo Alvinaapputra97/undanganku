@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import AdminNav from "../admin-nav";
+import PaymentActions from "./payment-actions";
 import { getAdminSession } from "@/lib/admin-auth";
 import { db } from "@/lib/db";
 import { paymentStatus, payments } from "@/lib/db/schema";
@@ -58,13 +59,14 @@ async function PaymentsContent({ searchParams }: { searchParams: Promise<SearchP
             <option value="PAID">Berhasil</option>
             <option value="FAILED">Gagal</option>
             <option value="REFUNDED">Refund</option>
+            <option value="CANCELLED">Dibatalkan</option>
           </NativeSelect>
           <Button className="rounded-full bg-[#9b4e3f] px-5 py-2.5 text-sm font-semibold text-white">Filter</Button>
         </form>
         <section className="mt-4 overflow-x-auto rounded-2xl border border-[#dfd5c4] bg-white">
-          <table className="w-full min-w-[950px] text-left text-sm">
+          <table className="w-full min-w-[1050px] text-left text-sm">
             <thead className="bg-[#f5efe5] text-xs uppercase text-[#756e63]">
-              <tr><th className="px-4 py-3">Pelanggan</th><th className="px-4 py-3">Paket</th><th className="px-4 py-3">Jumlah</th><th className="px-4 py-3">Provider / order</th><th className="px-4 py-3">Waktu</th><th className="px-4 py-3">Status</th></tr>
+              <tr><th className="px-4 py-3">Pelanggan</th><th className="px-4 py-3">Paket</th><th className="px-4 py-3">Jumlah</th><th className="px-4 py-3">Provider / order</th><th className="px-4 py-3">Waktu</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Aksi</th></tr>
             </thead>
             <tbody className="divide-y divide-[#eee8de]">
               {paymentRows.map((payment) => (
@@ -75,9 +77,16 @@ async function PaymentsContent({ searchParams }: { searchParams: Promise<SearchP
                   <td className="px-4 py-4"><p>{payment.provider ?? "—"}</p><p className="mt-1 max-w-48 truncate text-xs text-[#827866]">{payment.providerRef ?? "—"}</p></td>
                   <td className="px-4 py-4">{formatDate(payment.createdAt)}</td>
                   <td className="px-4 py-4"><span className={`rounded-full px-3 py-1 text-xs font-semibold ${payment.status === "PAID" ? "bg-[#e2ecdf] text-[#46613d]" : payment.status === "PENDING" ? "bg-[#fff3d3] text-[#8b6723]" : "bg-[#eee8de] text-[#756e63]"}`}>{payment.status}</span></td>
+                  <td className="px-4 py-4">
+                    {payment.status === "PENDING" && payment.provider === "DOKU"
+                      ? payment.providerRequestId
+                        ? <PaymentActions paymentId={payment.id} />
+                        : <span className="text-xs text-[#756e63]">Order lama: ID request DOKU tidak tersedia</span>
+                      : "—"}
+                  </td>
                 </tr>
               ))}
-              {paymentRows.length === 0 && <tr><td colSpan={6} className="px-4 py-10 text-center text-[#827866]">Belum ada transaksi.</td></tr>}
+              {paymentRows.length === 0 && <tr><td colSpan={7} className="px-4 py-10 text-center text-[#827866]">Belum ada transaksi.</td></tr>}
             </tbody>
           </table>
         </section>

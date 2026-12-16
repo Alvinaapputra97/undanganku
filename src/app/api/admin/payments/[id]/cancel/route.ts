@@ -1,40 +1,27 @@
 import { Buffer } from "node:buffer";
 import { randomUUID } from "node:crypto";
-import { z } from "zod";
 import { and, eq, sql } from "drizzle-orm";
-import { getAccountSession } from "@/lib/account-auth";
-import { isSameOrigin } from "@/lib/admin-auth";
+import { getAdminSession, isSameOrigin } from "@/lib/admin-auth";
 import { createDokuSignature, dokuApiBaseUrl, hasValidDokuSignature } from "@/lib/doku";
 import { getDokuConfig } from "@/lib/integration-settings";
 import { db } from "@/lib/db";
 import { auditLogs, payments, subscriptions } from "@/lib/db/schema";
 
-const cancelRequestSchema = z.object({
-  paymentId: z.string().min(1).max(64),
-}).strict();
-
 const requestTarget = "/checkout/v3/cancellations";
 
-export async function POST(request: Request) {
+export async function POST(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
   if (!isSameOrigin(request)) {
     return Response.json({ error: "Permintaan tidak valid." }, { status: 403 });
   }
-  const user = await getAccountSession();
-  if (!user) {
-    return Response.json({ error: "Silakan login terlebih dahulu." }, { status: 401 });
+  const admin = await getAdminSession();
+  if (!admin) {
+    return Response.json({ error: "Silakan login sebagai admin." }, { status: 401 });
   }
 
-  let payload: unknown;
-  try {
-    payload = await request.json();
-  } catch {
-    return Response.json({ error: "Permintaan pembatalan tidak valid." }, { status: 400 });
-  }
-  const parsed = cancelRequestSchema.safeParse(payload);
-  if (!parsed.success) {
-    return Response.json({ error: "Permintaan pembatalan tidak valid." }, { status: 400 });
-  }
-
+  const { id } = await params;
   const [payment] = await db.select({
     id: payments.id,
     subscriptionId: payments.subscriptionId,
@@ -42,13 +29,7 @@ export async function POST(request: Request) {
     provider: payments.provider,
     invoiceNumber: payments.providerRef,
     originalRequestId: payments.providerRequestId,
-  }).from(payments)
-    .innerJoin(subscriptions, eq(subscriptions.id, payments.subscriptionId))
-    .where(and(
-      eq(payments.id, parsed.data.paymentId),
-      eq(subscriptions.userId, user.id),
-    ))
-    .limit(1);
+  }).from(payments).where(eq(payments.id, id)).limit(1);
   if (!payment) {
     return Response.json({ error: "Pembayaran tidak ditemukan." }, { status: 404 });
   }
@@ -59,7 +40,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Pembatalan otomatis hanya tersedia untuk pembayaran DOKU." }, { status: 409 });
   }
   if (!payment.invoiceNumber || !payment.originalRequestId) {
-    return Response.json({ error: "Pesanan ini belum mendukung pembatalan otomatis. Hubungi admin." }, { status: 409 });
+    return Response.json({ error: "Pesanan lama ini tidak memiliki ID request DOKU untuk dibatalkan." }, { status: 409 });
   }
 
   const doku = await getDokuConfig();
@@ -144,15 +125,15 @@ export async function POST(request: Request) {
       responseSignatureValid,
       bodyBytes: Buffer.byteLength(responseBody),
     });
-    return Response.json({ error: "Respons pembatalan DOKU belum dapat diverifikasi. Coba periksa status pembayaran." }, { status: 502 });
+    return Response.json({ error: "Respons pembatalan DOKU belum dapat diverifikasi. Periksa kembali status pembayaran." }, { status: 502 });
   }
   if (!response.ok) {
     return Response.json({
       error: "DOKU tidak dapat membatalkan pesanan. Pesanan mungkin sudah dibayar, kedaluwarsa, atau metode pembayarannya tidak mendukung pembatalan.",
-    }, { status: response.status === 400 || response.status === 409 ? 409 : 502 });
+    }, { status: response.status >= 400 && response.status < 500 ? 409 : 502 });
   }
 
-  const result = await db.transaction(async (tx) => {
+  const cancelled = await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT id FROM payments WHERE id = ${payment.id} FOR UPDATE`);
     const [currentPayment] = await tx.select({ status: payments.status })
       .from(payments).where(eq(payments.id, payment.id)).limit(1);
@@ -163,16 +144,16 @@ export async function POST(request: Request) {
     await tx.update(subscriptions).set({ isActive: false })
       .where(eq(subscriptions.id, payment.subscriptionId));
     await tx.insert(auditLogs).values({
-      actorId: user.id,
+      actorId: admin.id,
       action: "PAYMENT_STATUS_CHANGED",
       entity: "PAYMENT",
       entityId: payment.id,
-      metadata: { from: "PENDING", to: "CANCELLED", provider: "DOKU", reason: "CUSTOMER_CANCELLED" },
+      metadata: { from: "PENDING", to: "CANCELLED", provider: "DOKU", reason: "ADMIN_CANCELLED" },
     });
     return true;
   });
 
-  if (!result) {
+  if (!cancelled) {
     return Response.json({ error: "Status pembayaran berubah sebelum pembatalan selesai. Periksa kembali status pesanan." }, { status: 409 });
   }
   return Response.json({ status: "cancelled" });

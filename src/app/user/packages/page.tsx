@@ -39,11 +39,8 @@ export default async function CustomerPackagesPage({
     )),
     isDokuEnabled(),
     db.select({
-      id: payments.id,
       planName: subscriptionPlans.name,
       checkoutUrl: payments.checkoutUrl,
-      provider: payments.provider,
-      providerRequestId: payments.providerRequestId,
     }).from(payments)
       .innerJoin(subscriptions, eq(subscriptions.id, payments.subscriptionId))
       .innerJoin(subscriptionPlans, eq(subscriptionPlans.id, subscriptions.planId))
@@ -88,7 +85,7 @@ export default async function CustomerPackagesPage({
         themes={themes.map((theme) => ({ id: theme.id, name: theme.name, categoryName: theme.category.name }))}
         dokuEnabled={dokuEnabled}
         activePackageCount={activePackageCount?.value ?? 0}
-        pendingCheckout={pending ? { ...pending, canCancel: Boolean(pending.providerRequestId) } : null}
+        pendingCheckout={pending ?? null}
         purchaseId={purchaseId}
         initialPlanId={initialPlanId}
       />
