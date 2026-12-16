@@ -275,6 +275,7 @@ export async function POST(request: Request) {
         status: "PENDING",
         provider: "DOKU",
         providerRef: invoiceNumber,
+        providerRequestId: requestId,
       }).returning({ id: payments.id });
       if (!payment) throw new Error("PAYMENT_CREATION_FAILED");
       return { kind: "created", subscriptionId: created.id, paymentId: payment.id };

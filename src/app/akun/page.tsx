@@ -80,7 +80,13 @@ async function AccountContent({
       invitations={invitations}
       pendingPayments={pending.flatMap((subscription) =>
         subscription.payments[0]
-          ? [{ id: subscription.payments[0].id, checkoutUrl: subscription.payments[0].checkoutUrl, plan: subscription.plan }]
+          ? [{
+              id: subscription.payments[0].id,
+              provider: subscription.payments[0].provider,
+              canCancel: Boolean(subscription.payments[0].providerRequestId),
+              checkoutUrl: subscription.payments[0].checkoutUrl,
+              plan: subscription.plan,
+            }]
           : [],
       )}
       plans={plans.map((plan) => {

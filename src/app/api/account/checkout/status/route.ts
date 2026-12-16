@@ -79,6 +79,9 @@ export async function POST(request: Request) {
   if (payment?.status === "REFUNDED") {
     return Response.json({ status: "refunded", invitationId: payment.invitationId });
   }
+  if (payment?.status === "CANCELLED") {
+    return Response.json({ status: "cancelled", invitationId: payment.invitationId });
+  }
   if (payment?.status === "FAILED") {
     return Response.json({ status: "expired", invitationId: payment.invitationId });
   }

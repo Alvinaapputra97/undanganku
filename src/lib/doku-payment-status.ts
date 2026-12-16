@@ -9,6 +9,7 @@ import { createInvitationSlug } from "@/lib/invitation-slug";
 export type DokuPaymentStatus =
   | "paid"
   | "refunded"
+  | "cancelled"
   | "expired"
   | "pending"
   | "not_found"
@@ -58,15 +59,20 @@ export async function applyDokuPaymentStatus({
   const normalizedOrderStatus = orderStatus?.toUpperCase();
   const isPaid = normalizedTransactionStatus === "SUCCESS";
   const isRefunded = normalizedTransactionStatus === "REFUNDED";
+  const isCancelled =
+    normalizedOrderStatus === "CANCELLED" ||
+    normalizedOrderStatus === "ORDER_CANCELLED" ||
+    normalizedTransactionStatus === "CANCELLED";
   const isExpired = normalizedOrderStatus === "ORDER_EXPIRED" || normalizedTransactionStatus === "EXPIRED";
 
-  if (!isPaid && !isRefunded && !isExpired) return "pending";
+  if (!isPaid && !isRefunded && !isCancelled && !isExpired) return "pending";
 
   return db.transaction(async (tx) => {
     await tx.execute(sql`SELECT id FROM payments WHERE id = ${payment.id} FOR UPDATE`);
     const [currentPayment] = await tx.select({ status: payments.status })
       .from(payments).where(eq(payments.id, payment.id)).limit(1);
     if (!currentPayment) throw new Error("Payment disappeared during DOKU status processing.");
+    if (currentPayment.status === "CANCELLED") return "cancelled";
 
     if (isPaid) {
       if (currentPayment.status === "PAID") return "paid";
@@ -104,8 +110,9 @@ export async function applyDokuPaymentStatus({
 
     if (currentPayment.status === "REFUNDED") return "refunded";
     if (isExpired && currentPayment.status === "PAID") return "paid";
+    if (isCancelled && currentPayment.status === "PAID") return "paid";
 
-    const nextStatus = isRefunded ? "REFUNDED" : "FAILED";
+    const nextStatus = isRefunded ? "REFUNDED" : isCancelled ? "CANCELLED" : "FAILED";
     if (currentPayment.status !== nextStatus) {
       await tx.update(payments).set({ status: nextStatus }).where(eq(payments.id, payment.id));
       await tx.insert(auditLogs).values({
@@ -119,6 +126,6 @@ export async function applyDokuPaymentStatus({
           .where(eq(subscriptions.id, payment.subscriptionId));
       }
     }
-    return isRefunded ? "refunded" : "expired";
+    return isRefunded ? "refunded" : isCancelled ? "cancelled" : "expired";
   });
 }

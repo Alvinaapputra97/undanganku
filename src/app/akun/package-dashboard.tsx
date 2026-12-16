@@ -35,6 +35,8 @@ type ActiveSubscription = {
 
 type PendingPayment = {
   id: string;
+  provider: string | null;
+  canCancel: boolean;
   checkoutUrl: string | null;
   plan: Plan;
 };
@@ -61,7 +63,7 @@ function formatPrice(amount: number, currency: string) {
 }
 
 type DokuStatusResult = {
-  status: "paid" | "expired" | "refunded" | "pending" | "none";
+  status: "paid" | "expired" | "cancelled" | "refunded" | "pending" | "none";
   retryAfterSeconds?: number;
 };
 
@@ -74,6 +76,7 @@ async function requestDokuPaymentStatus(): Promise<DokuStatusResult> {
   if (
     result.status !== "paid" &&
     result.status !== "expired" &&
+    result.status !== "cancelled" &&
     result.status !== "refunded" &&
     result.status !== "pending" &&
     result.status !== "none"
@@ -111,8 +114,9 @@ export default function PackageDashboard({
   const [pending, setPending] = useState(false);
   const [checkoutUrl, setCheckoutUrl] = useState("");
   const [paymentConfirmationTimedOut, setPaymentConfirmationTimedOut] = useState(false);
-  const [paymentResolution, setPaymentResolution] = useState<"expired" | "refunded" | null>(null);
+  const [paymentResolution, setPaymentResolution] = useState<"expired" | "cancelled" | "refunded" | null>(null);
   const [checkingDokuStatus, setCheckingDokuStatus] = useState(false);
+  const [cancellingPaymentId, setCancellingPaymentId] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [title, setTitle] = useState("");
@@ -156,7 +160,7 @@ export default function PackageDashboard({
           setPaymentResolution(null);
           setPaymentConfirmationTimedOut(false);
           router.refresh();
-        } else if (result.status === "expired" || result.status === "refunded") {
+        } else if (result.status === "expired" || result.status === "cancelled" || result.status === "refunded") {
           setPaymentResolution(result.status);
           setPaymentConfirmationTimedOut(true);
           router.refresh();
@@ -220,7 +224,7 @@ export default function PackageDashboard({
         setPaymentResolution(null);
         setPaymentConfirmationTimedOut(false);
         router.refresh();
-      } else if (result.status === "expired" || result.status === "refunded") {
+      } else if (result.status === "expired" || result.status === "cancelled" || result.status === "refunded") {
         setPaymentResolution(result.status);
         setPaymentConfirmationTimedOut(true);
         router.refresh();
@@ -251,6 +255,7 @@ export default function PackageDashboard({
       if (!response.ok) {
         throw new Error(typeof result.error === "string" ? result.error : "Paket gagal dipilih.");
       }
+
       if (dokuEnabled) {
         if (typeof result.redirectUrl !== "string") {
           throw new Error("Tautan pembayaran DOKU tidak valid.");
@@ -272,6 +277,30 @@ export default function PackageDashboard({
       setError(selectionError instanceof Error ? selectionError.message : "Paket gagal dipilih.");
     } finally {
       setPending(false);
+    }
+  }
+
+  async function cancelPayment(paymentId: string) {
+    if (!window.confirm("Batalkan pesanan pembayaran ini? Tautan pembayaran DOKU tidak akan bisa digunakan lagi.")) return;
+    setError("");
+    setNotice("");
+    setCancellingPaymentId(paymentId);
+    try {
+      const response = await sessionFetch("/api/account/checkout/cancel", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ paymentId }),
+      });
+      const result = await response.json() as { error?: unknown };
+      if (!response.ok) {
+        throw new Error(typeof result.error === "string" ? result.error : "Pembayaran gagal dibatalkan.");
+      }
+      setNotice("Pembayaran berhasil dibatalkan.");
+      router.refresh();
+    } catch (cancelError) {
+      setError(cancelError instanceof Error ? cancelError.message : "Pembayaran gagal dibatalkan.");
+    } finally {
+      setCancellingPaymentId("");
     }
   }
 
@@ -359,7 +388,9 @@ export default function PackageDashboard({
           <p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
             {paymentResolution === "expired"
               ? "Pembayaran sebelumnya sudah kedaluwarsa. Anda dapat memilih paket lagi untuk membuat pembayaran baru."
-              : "Pembayaran sebelumnya telah dikembalikan. Anda dapat memilih paket lagi jika ingin melanjutkan."}
+              : paymentResolution === "cancelled"
+                ? "Pembayaran sebelumnya berhasil dibatalkan. Anda dapat memilih paket lagi kapan saja."
+                : "Pembayaran sebelumnya telah dikembalikan. Anda dapat memilih paket lagi jika ingin melanjutkan."}
           </p>
         )}
         {checkoutUrl && !paymentReturn && (
@@ -516,10 +547,27 @@ export default function PackageDashboard({
                     <span>{payment.plan.name}</span>
                     {paymentReturn ? (
                       <span className="font-medium text-[#756e63]">Menunggu verifikasi DOKU</span>
-                    ) : payment.checkoutUrl && (
-                      <a href={payment.checkoutUrl} className="rounded-full bg-[#9b4e3f] px-4 py-2 font-semibold text-white">
-                        Lanjutkan pembayaran
-                      </a>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {payment.checkoutUrl && (
+                          <a href={payment.checkoutUrl} className="rounded-full bg-[#9b4e3f] px-4 py-2 font-semibold text-white">
+                            Lanjutkan pembayaran
+                          </a>
+                        )}
+                        {payment.provider === "DOKU" && payment.canCancel && (
+                          <Button
+                            type="button"
+                            disabled={Boolean(cancellingPaymentId)}
+                            onClick={() => void cancelPayment(payment.id)}
+                            className="rounded-full border border-[#d7cbb7] bg-white px-4 py-2 font-semibold text-[#514940] hover:bg-[#fbf8f2] disabled:opacity-60"
+                          >
+                            {cancellingPaymentId === payment.id ? "Membatalkan..." : "Batalkan"}
+                          </Button>
+                        )}
+                        {payment.provider === "DOKU" && !payment.canCancel && (
+                          <span className="self-center text-xs text-[#756e63]">Hubungi admin untuk membatalkan pesanan ini.</span>
+                        )}
+                      </div>
                     )}
                   </div>
                 ))}

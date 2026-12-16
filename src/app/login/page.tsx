@@ -16,7 +16,7 @@ async function LoginContent({ searchParams }: { searchParams: Promise<{ error?: 
   await connection();
   const { error, registered, reset, redirectTo: requestedRedirect } = await searchParams;
   const redirectTo = safeInternalPath(requestedRedirect);
-  if (await getAccountSession()) redirect(redirectTo ?? "/user");
+  if (await getAccountSession()) redirect("/user");
   return (
     <LoginForm
       emailEnabled={await isAuthEmailConfigured()}

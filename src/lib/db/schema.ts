@@ -24,7 +24,7 @@ const nullableTimestamp = (name: string) => timestamp(name, { precision: 3 });
 export const userRole = pgEnum("UserRole", ["CUSTOMER", "ADMIN"]);
 export const invitationStatus = pgEnum("InvitationStatus", ["DRAFT", "PUBLISHED", "ARCHIVED"]);
 export const rsvpStatus = pgEnum("RsvpStatus", ["PENDING", "ATTENDING", "NOT_ATTENDING"]);
-export const paymentStatus = pgEnum("PaymentStatus", ["PENDING", "PAID", "FAILED", "REFUNDED"]);
+export const paymentStatus = pgEnum("PaymentStatus", ["PENDING", "PAID", "FAILED", "REFUNDED", "CANCELLED"]);
 
 export const users = pgTable("users", {
   id: id(),
@@ -506,6 +506,7 @@ export const payments = pgTable("payments", {
   status: paymentStatus("status").notNull().default("PENDING"),
   provider: text("provider"),
   providerRef: text("providerRef"),
+  providerRequestId: text("providerRequestId"),
   checkoutUrl: text("checkoutUrl"),
   paidAt: nullableTimestamp("paidAt"),
   createdAt: createdAt(),
