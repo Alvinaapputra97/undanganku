@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { connection } from "next/server";
 import { and, asc, desc, eq, gt } from "drizzle-orm";
 import { getPlanPrice, getPlanPromoStatus } from "@/lib/plan-pricing";
@@ -12,46 +13,29 @@ const paymentGroups = [
   {
     title: "Virtual Account",
     methods: [
-      { name: "BCA", mark: "BCA", color: "#0066ae" },
-      { name: "Bank Mandiri", mark: "mandiri", color: "#003d79" },
-      { name: "Bank Syariah Indonesia", mark: "BSI", color: "#00a39d" },
-      { name: "BRI", mark: "BRI", color: "#00529c" },
-      { name: "BNI", mark: "BNI", color: "#f15a23" },
-      { name: "DOKU", mark: "DOKU", color: "#e31e24" },
-      { name: "Permata", mark: "Permata", color: "#00a3ad" },
-      { name: "CIMB Niaga", mark: "CIMB", color: "#ed1b2f" },
-      { name: "Danamon", mark: "danamon", color: "#009b3a" },
-      { name: "BTN", mark: "BTN", color: "#00a0e3" },
-      { name: "BNC", mark: "BNC", color: "#d4a20b" },
-      { name: "BSS", mark: "BSS", color: "#006f74" },
-      { name: "BJB", mark: "bjb", color: "#0075ba" },
-      { name: "Sinarmas", mark: "Sinarmas", color: "#f58220" },
+      { name: "BCA", image: "/images/payment-methods/bca-transparent.png" },
+      { name: "Bank Mandiri", image: "/images/payment-methods/mandiri-transparent.png" },
+      { name: "Bank Syariah Indonesia", image: "/images/payment-methods/bsi-transparent.png" },
+      { name: "BRI", image: "/images/payment-methods/bri-transparent.png" },
+      { name: "BNI", image: "/images/payment-methods/bni-transparent.png" },
+      { name: "DOKU", image: "/images/payment-methods/doku-transparent.png" },
+      { name: "Permata", image: "/images/payment-methods/permata-transparent.png" },
+      { name: "CIMB Niaga", image: "/images/payment-methods/cimb-transparent.png" },
+      { name: "Danamon", image: "/images/payment-methods/danamon-transparent.png" },
+      { name: "BTN", image: "/images/payment-methods/btn-transparent.png" },
+      { name: "BJB", image: "/images/payment-methods/bjb-transparent.png" },
+      { name: "Sinarmas", image: "/images/payment-methods/sinarmas-transparent.png" },
     ],
   },
   {
     title: "QRIS & dompet digital",
     methods: [
-      { name: "QRIS", mark: "QRIS", color: "#006cb7" },
-      { name: "OVO", mark: "OVO", color: "#4c2a86" },
-      { name: "ShopeePay", mark: "ShopeePay", color: "#ee4d2d" },
-      { name: "DOKU Wallet", mark: "DOKU", color: "#e31e24" },
-      { name: "LinkAja", mark: "LinkAja", color: "#e42313" },
-      { name: "DANA", mark: "DANA", color: "#108ee9" },
-    ],
-  },
-  {
-    title: "Kanal pembayaran lainnya",
-    methods: [
-      { name: "Alfa Group", mark: "Alfa", color: "#ed1c24", channel: "Alfamart, Alfamidi, Dan+Dan" },
-      { name: "Indomaret", mark: "Indomaret", color: "#ed1c24" },
-      { name: "Kartu kredit", mark: "Kartu", color: "#385a70" },
-      { name: "Google Pay", mark: "Google Pay", color: "#4285f4" },
-      { name: "Akulaku", mark: "Akulaku", color: "#e62e2e" },
-      { name: "Kredivo", mark: "Kredivo", color: "#242b57" },
-      { name: "Indodana", mark: "Indodana", color: "#00a4a6" },
-      { name: "Direct Debit BRI", mark: "BRI", color: "#00529c" },
-      { name: "Jenius Pay", mark: "Jenius", color: "#e8397b" },
-      { name: "Kartu Kredit Indonesia", mark: "KKI", color: "#385a70" },
+      { name: "QRIS", image: "/images/payment-methods/qris-transparent.png" },
+      { name: "OVO", image: "/images/payment-methods/ovo-transparent.png" },
+      { name: "ShopeePay", image: "/images/payment-methods/shopeepay-transparent.png" },
+      { name: "DOKU Wallet", image: "/images/payment-methods/doku-transparent.png" },
+      { name: "LinkAja", image: "/images/payment-methods/link-aja-transparent.png" },
+      { name: "DANA", image: "/images/payment-methods/dana-transparent.png" },
     ],
   },
 ];
@@ -153,17 +137,17 @@ export default async function PublicPricingSection() {
                 <div key={title}>
                   <h3 className="mb-3 text-sm font-semibold text-[#2d3d53]">{title}</h3>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-                    {methods.map(({ name, mark, color, channel }) => (
-                      <div key={name} className="flex min-h-28 flex-col items-center justify-center rounded-2xl border border-[#e5e9f1] bg-white px-3 py-4 text-center shadow-sm">
-                        <span
+                    {methods.map(({ name, image }) => (
+                      <div key={name} className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl border border-[#e5e9f1] bg-white px-3 py-4 text-center shadow-sm">
+                        <Image
+                          src={image}
+                          alt=""
                           aria-hidden="true"
-                          className="flex h-9 items-center justify-center text-lg font-extrabold tracking-tight"
-                          style={{ color }}
-                        >
-                          {mark}
-                        </span>
-                        <p className="mt-2 text-sm font-bold text-[#2d3d53]">{name}</p>
-                        {channel && <p className="mt-1 text-[11px] text-[#756e63]">{channel}</p>}
+                          width={120}
+                          height={48}
+                          className="h-10 w-28 object-contain"
+                        />
+                        <p className="text-sm font-bold text-[#2d3d53]">{name}</p>
                       </div>
                     ))}
                   </div>
